@@ -22,6 +22,7 @@ Aturan yang berlaku untuk semua langkah:
 | --- | --- | --- | --- |
 | 1 | Enkripsi Rahasia, tempat sampah, pencarian | US-12, US-13, US-14 | Demo 2 |
 | 2 | Unit pengguna dan permintaan dokumen | US-15 sampai US-18 | Demo 2 |
+| 2b | Pemisahan Kepala SPI dan Pengawas SPI, peran ganda, penanda Ketua, ZIP bersandi | Rancangan r2 P1, P4, P6 | Demo 2 |
 | 3 | Berbagi, persetujuan Rahasia, laporan baca saja | US-19, US-20, US-21 | Demo 2 |
 | 4 | Pengendalian Super Admin dan log audit | US-22 sampai US-27 | Serah terima |
 | 5 | Dasbor, pengaturan, notifikasi, cabut sesi | US-28, US-29, US-30, US-04 | Serah terima |
@@ -52,6 +53,21 @@ Aturan yang berlaku untuk semua langkah:
   - Tambahan r2 (P5, F-21, KF-12, UC-17): slot yang belum Diterima 10 hari kerja setelah tenggat diteruskan ke Dewan Pengawas, tercatat di tabel escalations dan log, tampil di dasbor Dewan Pengawas sampai Diterima. Hari kerja = Senin–Jumat dikurangi tabel holidays (diisi HolidaySeeder sampai Pengaturan di US-29).
   - Ubah tenggat dengan alasan wajib, untuk sementara oleh Auditor penugasan dan Dewan Pengawas. Kepala SPI (pemberitahuan eskalasi dan ubah tenggat) menyusul di Langkah 2b.
 - **Perlu diputuskan:** apakah satu unit boleh punya lebih dari satu PIC (rekomendasi: boleh).
+
+## Langkah 2b: Pemisahan Kepala SPI dan Pengawas SPI (Rancangan r2)
+
+- Peran disimpan di `role_user` (satu pengguna bisa memegang lebih dari satu peran), dengan penanda Ketua Dewan Pengawas `role_user.is_chair`. Migrasi menyalin `users.role_id` dulu, baru menghapus kolomnya; rollback menyimpan satu peran per pengguna.
+- Peran baru Kepala SPI (2FA wajib). Kepala SPI membuat, menutup, dan mengatur tim penugasan, memeriksa slot, mengubah tenggat, memulihkan berkas, dan diberi tahu eskalasi; Dewan Pengawas mengawasi, diberi tahu saat penugasan dibuat dan ditutup, dan menghapus permanen.
+- **Keputusan (30 Nov 2026):**
+  1. Kepala SPI melihat dan mengelola semua penugasan termasuk Rahasia; "Jika ditunjuk" berlaku untuk Auditor SPI.
+  2. Satu-satunya peran ganda adalah kepala-spi+auditor-spi. Kombinasi lain ditolak dengan pesan yang jelas di DemoAccountSeeder, `akun:tetapkan-peran`, dan nanti di US-22.
+  3. Semua peran hanya menghapus berkas yang semua versinya ia unggah; penghapusan berkas milik orang lain menunggu alur pengajuan hapus di Langkah 4 (log deviasi).
+  4. Untuk sementara Dewan Pengawas membuka kembali penugasan langsung, dengan alasan wajib, tercatat di log, dan Kepala SPI diberi tahu (log deviasi, sampai Langkah 4).
+  5. Hapus permanen manual hanya oleh Dewan Pengawas sampai Langkah 4.
+  6. `berkas:kosongkan-sampah` dan jadwalnya dihapus; "Siap dihapus permanen" dihitung dari tanggal hapus + 30 hari; berkas buangan dari penugasan yang kemudian ditutup tetap di Tempat Sampah sampai penugasan dibuka kembali.
+  7. `config/peran.php` `dewan_pengawas_operasional` = true: Dewan Pengawas tetap membuat subfolder, mengunggah, dan membuat permintaan dokumen. Nilainya menunggu keputusan pimpinan (r2 Bagian 10.3). Memeriksa slot dan mengubah tenggat tidak termasuk.
+  8. DEMO_ACCOUNTS memakai `email:peran[+peran][:kode-unit|ketua]`, misalnya `salsa@vidatra.sch.id:dewan-pengawas:ketua`, `adminyayasan2@vidatra.sch.id:kepala-spi+auditor-spi`. Bootstrap: `akun:tetapkan-peran <email> super-admin` atau `akun:tetapkan-peran <email> dewan-pengawas:ketua`. Kepala SPI di produksi lewat US-22.
+  9. ZIP bersandi ditolak saat validasi unggah, juga ZIP dengan lebih dari 10.000 entri atau lebih dari 100 MB setelah diekstrak. ZIP bersandi bertingkat ditangkap clamd (`AlertEncryptedArchive yes`, README bagian ClamAV dan skrip deploy Langkah 6).
 
 ## Langkah 3: Berbagi, persetujuan Rahasia, laporan baca saja (US-19 sampai US-21)
 
@@ -85,7 +101,7 @@ Setelah Langkah 3: **Demo 2** ke pimpinan (lokal atau staging).
 - **Keamanan:** Content-Security-Policy, HSTS, X-Frame-Options, Referrer-Policy lewat middleware; halaman galat 403/404/419/429/500 berbahasa Indonesia tanpa detail teknis, mengikuti tampilan aplikasi (saat ini masih halaman bawaan Laravel, misalnya "This action is unauthorized.", temuan uji browser US-15); cek `APP_DEBUG=false` di produksi; `composer audit` dan `npm audit` bersih.
 - **Cadangan (NF-04):** cadangan harian basis data dan berkas, terenkripsi, ke luar VPS, retensi 30 hari; perintah uji pulihkan; kunci enkripsi berkas Rahasia tidak ikut cadangan. **Perlu diputuskan:** tujuan cadangan (rekomendasi: Google Drive Shared Drive yayasan lewat mekanisme yang sama dengan Langkah 4, atau object storage) dan apakah memakai paket (`spatie/laravel-backup`) atau skrip sendiri.
 - **CI:** GitHub Actions dengan service MySQL 8 menjalankan seluruh test, Pint (`--test`), dan `npm run build` di setiap PR.
-- **Skrip deploy:** folder `deploy/` berisi skrip pemasangan untuk Ubuntu 24.04 yang **berbagi server dengan SIGAP** (srv1.vidatra.sch.id): pengguna sistem `spi`, basis data dan pengguna MySQL sendiri, pool PHP-FPM sendiri, vhost Nginx `spi.vidatra.sch.id` dengan `client_max_body_size 64M`, Let's Encrypt, Supervisor untuk queue worker, cron untuk scheduler, `robots.txt` dan header noindex. Skrip tidak boleh mengubah konfigurasi SIGAP; bagian bersama (PHP, MySQL, Redis, ClamAV dengan StreamMaxLength 105M) hanya diperiksa, dan dipasang bila belum ada. Skrip pembaruan (pull, composer install --no-dev, migrate --force, build, `php artisan queue:restart` wajib di setiap deploy agar worker tidak menjalankan kode lama) terpisah dari skrip pemasangan.
+- **Skrip deploy:** folder `deploy/` berisi skrip pemasangan untuk Ubuntu 24.04 yang **berbagi server dengan SIGAP** (srv1.vidatra.sch.id): pengguna sistem `spi`, basis data dan pengguna MySQL sendiri, pool PHP-FPM sendiri, vhost Nginx `spi.vidatra.sch.id` dengan `client_max_body_size 64M`, Let's Encrypt, Supervisor untuk queue worker, cron untuk scheduler, `robots.txt` dan header noindex. Skrip tidak boleh mengubah konfigurasi SIGAP; bagian bersama (PHP, MySQL, Redis, ClamAV dengan StreamMaxLength 105M dan AlertEncryptedArchive yes) hanya diperiksa, dan dipasang bila belum ada. Skrip pembaruan (pull, composer install --no-dev, migrate --force, build, `php artisan queue:restart` wajib di setiap deploy agar worker tidak menjalankan kode lama) terpisah dari skrip pemasangan.
 - **Dokumen operasional:** README bagian Deploy dilengkapi langkah lengkap, termasuk bootstrap Super Admin dan Dewan Pengawas pertama dan tempat menyimpan kunci enkripsi.
 
 ## Langkah 7: Deploy ke VPS
@@ -94,7 +110,7 @@ Setelah Langkah 3: **Demo 2** ke pimpinan (lokal atau staging).
 2. **DNS:** A record `spi.vidatra.sch.id` ke IP VPS. Surel Google Workspace tidak terpengaruh.
 3. **Google Cloud:** di OAuth client, tambahkan redirect URI `https://spi.vidatra.sch.id/auth/google/callback` (atau buat client baru "SPI Vidatra (produksi)").
 4. **Pasang** dengan skrip Langkah 6, `APP_ENV=staging` untuk UAT. Isi `.env` server (bukan dari repo), kunci enkripsi berkas, `BERKAS_SCANNER=clamav`.
-5. **Bootstrap peran:** `akun:tetapkan-peran` untuk Super Admin dan Dewan Pengawas yang sebenarnya; akun uji lewat DemoAccountSeeder (staging saja).
+5. **Bootstrap peran:** `akun:tetapkan-peran <email> super-admin` dan `akun:tetapkan-peran <email> dewan-pengawas:ketua` untuk Super Admin dan Ketua Dewan Pengawas yang sebenarnya; Kepala SPI lewat US-22; akun uji lewat DemoAccountSeeder (staging saja).
 6. **UAT 2 minggu** bersama SPI dan satu unit memakai daftar periksa demo di PRD Bagian 8; hasilnya berita acara UAT.
 7. **Peluncuran:** `APP_ENV=production`, `APP_DEBUG=false`; hapus atau tangguhkan akun uji dan data uji; aktifkan cadangan dan uji pulihkan sekali; pelatihan pengguna; SOP disahkan.
 
@@ -104,8 +120,9 @@ Supaya pengerjaan tidak tertahan, keputusan berikut sebaiknya dijawab sebelum La
 
 - [x] Penyimpanan kunci enkripsi berkas Rahasia di server (Langkah 1).
 - [ ] Satu unit boleh punya lebih dari satu PIC (Langkah 2).
+- [ ] Hak operasional Dewan Pengawas (Langkah 2b, r2 Bagian 10.3; sementara aktif lewat `config/peran.php`).
 - [ ] Cara watermark laporan untuk Pengurus (Langkah 3).
 - [ ] Cara ekspor log ke Google Drive (Langkah 4).
 - [ ] Akun pengirim surel dan cara kirimnya (Langkah 5).
 - [ ] Tujuan dan cara cadangan (Langkah 6).
-- [ ] Pertanyaan terbuka PRD Bagian 9: Kepala SPI = Ketua Dewan Pengawas saja atau semua anggota; masa simpan dokumen arsip; pemegang kata sandi root VPS; teks final pernyataan kerahasiaan; templat subfolder final.
+- [ ] Pertanyaan terbuka PRD Bagian 9: masa simpan dokumen arsip; pemegang kata sandi root VPS; teks final pernyataan kerahasiaan; templat subfolder final.
