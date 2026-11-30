@@ -197,7 +197,7 @@ class AssignmentController extends Controller
     {
         return User::query()
             ->where('is_active', true)
-            ->whereRelation('role', 'slug', RoleSlug::AuditorSpi)
+            ->whereRelation('roles', 'slug', RoleSlug::AuditorSpi)
             ->orderBy('name')
             ->get();
     }

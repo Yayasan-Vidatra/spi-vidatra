@@ -20,7 +20,7 @@ class EscalationRecipients
     {
         return User::query()
             ->where('is_active', true)
-            ->whereRelation('role', 'slug', RoleSlug::DewanPengawas)
+            ->whereRelation('roles', 'slug', RoleSlug::DewanPengawas)
             ->get();
     }
 

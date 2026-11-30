@@ -3,7 +3,6 @@
 namespace Tests\Feature\Console\Commands;
 
 use App\Enums\RoleSlug;
-use App\Models\Role;
 use App\Models\User;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Log;
@@ -33,10 +32,7 @@ class AssignInitialRoleTest extends TestCase
         $this->artisan('akun:tetapkan-peran', ['email' => 'Admin@Vidatra.sch.id', 'peran' => $roleSlug->value])
             ->assertSuccessful();
 
-        $this->assertDatabaseHas('users', [
-            'email' => 'admin@vidatra.sch.id',
-            'role_id' => Role::query()->where('slug', $roleSlug)->value('id'),
-        ]);
+        $this->assertTrue(User::query()->where('email', 'admin@vidatra.sch.id')->sole()->hasRole($roleSlug));
         Log::shouldHaveReceived('notice')
             ->once()
             ->withArgs(fn (string $message, array $context): bool => str_contains($message, 'akun:tetapkan-peran')

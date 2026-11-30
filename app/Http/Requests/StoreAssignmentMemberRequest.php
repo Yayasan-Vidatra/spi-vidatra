@@ -28,7 +28,10 @@ class StoreAssignmentMemberRequest extends FormRequest
                 'integer',
                 Rule::exists('users', 'id')->where(fn (Builder $query) => $query
                     ->where('is_active', true)
-                    ->where('role_id', Role::query()->where('slug', RoleSlug::AuditorSpi)->value('id'))),
+                    ->whereIn('id', fn (Builder $roleUser) => $roleUser
+                        ->select('user_id')
+                        ->from('role_user')
+                        ->where('role_id', Role::query()->where('slug', RoleSlug::AuditorSpi)->value('id')))),
                 Rule::unique('assignment_members', 'user_id')->where('assignment_id', $this->assignment()->id),
             ],
             'can_access_confidential' => ['boolean'],

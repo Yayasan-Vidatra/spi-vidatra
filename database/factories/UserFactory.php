@@ -35,22 +35,23 @@ class UserFactory extends Factory
             'email' => fake()->unique()->userName().'@vidatra.sch.id',
             'google_id' => (string) fake()->unique()->numberBetween(100000000000, 999999999999),
             'email_verified_at' => now(),
-            'role_id' => null,
             'unit_id' => null,
             'is_active' => true,
         ];
     }
 
     /**
-     * Assign one of the seeded roles. Requires RoleSeeder to have run. A PIC Unit also gets a new unit, because
-     * a PIC without one cannot sign in; use picOf() to choose the unit.
+     * Assign one of the seeded roles; call again to add another. Requires RoleSeeder to have run. A PIC Unit
+     * also gets a new unit, because a PIC without one cannot sign in; use picOf() to choose the unit.
      */
-    public function withRole(RoleSlug $roleSlug): static
+    public function withRole(RoleSlug $roleSlug, bool $isChair = false): static
     {
-        return $this->state(fn (array $attributes) => [
-            'role_id' => Role::query()->where('slug', $roleSlug)->value('id'),
-            'unit_id' => $roleSlug === RoleSlug::PicUnit ? Unit::factory() : null,
-        ]);
+        return $this
+            ->state(fn (array $attributes) => $roleSlug === RoleSlug::PicUnit ? ['unit_id' => Unit::factory()] : [])
+            ->afterCreating(fn (User $user) => $user->roles()->attach(
+                Role::query()->where('slug', $roleSlug)->value('id'),
+                ['is_chair' => $isChair],
+            ));
     }
 
     /**

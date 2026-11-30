@@ -67,7 +67,7 @@ class DemoAccountSeeder extends Seeder
     {
         $superAdminEmails = User::query()
             ->whereIn('email', $emails)
-            ->whereRelation('role', 'slug', RoleSlug::SuperAdmin)
+            ->whereRelation('roles', 'slug', RoleSlug::SuperAdmin)
             ->pluck('email');
 
         if ($superAdminEmails->isNotEmpty()) {
@@ -154,7 +154,7 @@ class DemoAccountSeeder extends Seeder
         DB::transaction(function () use ($email, $roleSlug, $unit): void {
             $role = Role::query()->where('slug', $roleSlug)->firstOrFail();
             $user = User::query()->firstOrCreate(['email' => $email], ['name' => Str::before($email, '@')]);
-            $previousRoleSlug = $user->role?->slug;
+            $previousRoleSlug = $user->roles->first()?->slug;
             $previousUnitCode = $user->unit?->code;
             $unitLabel = $unit === null ? '' : " (unit {$unit->code})";
 
@@ -164,7 +164,7 @@ class DemoAccountSeeder extends Seeder
                 return;
             }
 
-            $user->role()->associate($role);
+            $user->roles()->sync([$role->id]);
             $user->unit()->associate($unit);
             $user->save();
 

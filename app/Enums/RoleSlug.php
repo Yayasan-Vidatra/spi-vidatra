@@ -11,6 +11,7 @@ namespace App\Enums;
 enum RoleSlug: string
 {
     case DewanPengawas = 'dewan-pengawas';
+    case KepalaSpi = 'kepala-spi';
     case AuditorSpi = 'auditor-spi';
     case PicUnit = 'pic-unit';
     case PengurusYayasan = 'pengurus-yayasan';

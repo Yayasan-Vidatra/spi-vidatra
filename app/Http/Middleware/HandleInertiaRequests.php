@@ -47,7 +47,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user === null ? null : [
                     'name' => $user->name,
                     'email' => $user->email,
-                    'role' => $user->role?->name,
+                    'role' => $user->roles->pluck('name')->implode(', '),
                     'unread_notification_count' => $user->unreadNotifications()->count(),
                 ],
                 'can' => [

@@ -61,11 +61,11 @@ class AssignInitialRole extends Command
                 ['name' => Str::before($email, '@')],
             );
 
-            if ($user->role_id !== null) {
+            if ($user->roles()->exists()) {
                 return 'Pengguna ini sudah memiliki peran. Perubahan peran harus lewat persetujuan Dewan Pengawas (US-22).';
             }
 
-            $user->role()->associate($role)->save();
+            $user->roles()->attach($role);
 
             return null;
         });
