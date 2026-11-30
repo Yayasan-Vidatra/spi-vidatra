@@ -32,6 +32,11 @@ export default function AppLayout({ children }) {
                                 Permintaan untuk Unit
                             </Link>
                         )}
+                        {auth.can?.viewSharedWithMe && (
+                            <Link href="/dibagikan" className="text-sm font-medium text-gray-700 hover:text-gray-900">
+                                Dibagikan kepada Saya
+                            </Link>
+                        )}
                         {auth.can?.viewGeneralFolders && (
                             <Link href="/folder-umum" className="text-sm font-medium text-gray-700 hover:text-gray-900">
                                 Regulasi dan Templat

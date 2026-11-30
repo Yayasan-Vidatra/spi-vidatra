@@ -4,13 +4,14 @@ namespace App\Services;
 
 use App\Models\Assignment;
 use App\Models\DocumentRequest;
+use App\Models\Share;
 use App\Models\User;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 
 /**
  * Halaman tujuan notifikasi: permintaan yang dirujuk notifikasi, di H-07 atau H-08 sesuai hak pengguna saat ini, atau
- * penugasannya (H-05) untuk notifikasi tanpa permintaan.
+ * penugasannya (H-05) untuk notifikasi tanpa permintaan, atau H-10 untuk notifikasi berbagi.
  */
 class NotificationLinks
 {
@@ -31,12 +32,22 @@ class NotificationLinks
 
         return $notifications
             ->mapWithKeys(fn (DatabaseNotification $notification): array => [
-                $notification->id => isset($notification->data['document_request_id'])
-                    ? $this->requestUrl($user, $documentRequests->get($notification->data['document_request_id']))
-                    : $this->assignmentUrl($user, $assignments->get($notification->data['assignment_id'] ?? null)),
+                $notification->id => match (true) {
+                    isset($notification->data['share_id']) => $this->shareUrl($user),
+                    isset($notification->data['document_request_id']) => $this->requestUrl($user, $documentRequests->get($notification->data['document_request_id'])),
+                    default => $this->assignmentUrl($user, $assignments->get($notification->data['assignment_id'] ?? null)),
+                },
             ])
             ->filter()
             ->all();
+    }
+
+    /**
+     * Notifikasi berbagi untuk penerima mengarah ke H-10.
+     */
+    private function shareUrl(User $user): ?string
+    {
+        return $user->can('viewSharedWithMe', Share::class) ? route('dibagikan.index') : null;
     }
 
     private function assignmentUrl(User $user, ?Assignment $assignment): ?string

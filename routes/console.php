@@ -20,3 +20,7 @@ Schedule::command('permintaan:kirim-pengingat')->dailyAt('07:00')->timezone(conf
 // Slot yang belum Diterima setelah 10 hari kerja sesudah tenggat diteruskan ke Dewan Pengawas (US-18, F-21).
 // Perintahnya sendiri juga berhenti di hari libur nasional dan cuti bersama.
 Schedule::command('permintaan:eskalasi')->weekdays()->dailyAt('07:00')->timezone(config('app.business_timezone'))->withoutOverlapping();
+
+// Share yang lewat tanggal kedaluwarsanya ditandai Kedaluwarsa dan dicatat (US-19); aksesnya sudah berhenti saat
+// tanggalnya lewat karena dicek di setiap permintaan.
+Schedule::command('berbagi:akhiri-kedaluwarsa')->dailyAt('00:05')->timezone(config('app.business_timezone'))->withoutOverlapping();

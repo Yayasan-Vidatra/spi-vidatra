@@ -76,6 +76,17 @@ Aturan yang berlaku untuk semua langkah:
 - **US-21:** Pengurus Yayasan dan PIC membaca laporan yang dibagikan di H-10 dalam mode baca saja: tanpa tombol unduh atau cetak, rute unduh menolak peran ini, watermark nama, surel, dan waktu di setiap halaman (R7).
 - **Perlu diputuskan:** cara watermark tanpa dependensi baru. Pilihan: (a) render halaman PDF ke gambar di server dengan Imagick/Ghostscript lalu tumpuk teks, (b) pdf.js di browser dengan lapisan watermark (lebih ringan tetapi isi PDF asli tetap terkirim ke browser). Rekomendasi: (a) bila Imagick tersedia di VPS, karena PDF asli tidak pernah sampai ke browser Pengurus. Keduanya butuh persetujuan dependensi atau ekstensi.
 
+- **Keputusan (1 Des 2026):**
+  1. Watermark: halaman PDF dirender di server dengan Ghostscript (program sistem, bukan paket composer; path di `GHOSTSCRIPT_PATH`) lalu teks ditumpuk dengan GD. `-dSAFER -dBATCH -dNOPAUSE`, batas waktu proses, sekitar 110 dpi, hanya halaman yang diminta. Berkas Rahasia didekripsi ke berkas sementara di storage privat dan dihapus di `finally`; tidak ada cache PNG tanpa watermark. Rute render dibatasi per pengguna; tampilan halaman pertama per sesi dicatat di log audit. Skrip deploy Langkah 6 memeriksa dan memasang `ghostscript`.
+  2. Huruf watermark DejaVu Sans disertakan di `resources/fonts`.
+  3. Penerima baca saja hanya dibagikan PDF dan gambar.
+  4. Pengurus Yayasan selalu baca saja; PIC baca saja untuk laporan yang dibagikan (berkas slot unitnya tetap bisa diunduh, US-16); Peninjau Tamu baca saja kecuali pembagi mencentang izinkan unduh.
+  5. Persetujuan berbagi Rahasia oleh Ketua Dewan Pengawas; anggota lain boleh menyetujui dengan alasan wajib (Ketua berhalangan), tercatat dan Ketua diberi tahu; bila pembaginya Ketua, anggota lain menyetujui. Pengaju tidak menyetujui pengajuannya sendiri.
+  6. Akses berlaku sampai akhir tanggal kedaluwarsa (23.59 WITA); `berbagi:akhiri-kedaluwarsa` berjalan 00.05 WITA; pengajuan yang belum diputuskan sampai tanggal itu batal (Kedaluwarsa).
+  7. Penerima: pengguna, peran (Auditor SPI, Pengurus Yayasan), atau semua PIC satu unit (PIC yang ditambahkan belakangan ikut). Unggah dan kelola hanya untuk penerima di tim SPI.
+  8. Share folder tidak membuka isi Rahasia di dalamnya; isi Rahasia dibagikan langsung, hanya oleh Kepala SPI dan Dewan Pengawas.
+  9. Penutupan penugasan hanya mencabut share Peninjau Tamu, tidak dipulihkan saat dibuka kembali.
+
 Setelah Langkah 3: **Demo 2** ke pimpinan (lokal atau staging).
 
 ## Langkah 4: Pengendalian Super Admin dan log audit (US-22 sampai US-27)
@@ -121,7 +132,7 @@ Supaya pengerjaan tidak tertahan, keputusan berikut sebaiknya dijawab sebelum La
 - [x] Penyimpanan kunci enkripsi berkas Rahasia di server (Langkah 1).
 - [ ] Satu unit boleh punya lebih dari satu PIC (Langkah 2).
 - [ ] Hak operasional Dewan Pengawas (Langkah 2b, r2 Bagian 10.3; sementara aktif lewat `config/peran.php`).
-- [ ] Cara watermark laporan untuk Pengurus (Langkah 3).
+- [x] Cara watermark laporan untuk Pengurus (Langkah 3): Ghostscript (program sistem) + GD, diputuskan 1 Des 2026.
 - [ ] Cara ekspor log ke Google Drive (Langkah 4).
 - [ ] Akun pengirim surel dan cara kirimnya (Langkah 5).
 - [ ] Tujuan dan cara cadangan (Langkah 6).

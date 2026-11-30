@@ -4,6 +4,7 @@ import ClassificationBadge from '../../components/ClassificationBadge';
 import EncryptionStatusBadge from '../../components/EncryptionStatusBadge';
 import { formatBytes, formatDateTime } from '../../components/fileFormat';
 import ScanStatusBadge from '../../components/ScanStatusBadge';
+import SharePanel from '../../components/SharePanel';
 import AppLayout from '../../layouts/AppLayout';
 
 const primaryButton = 'rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50';
@@ -162,7 +163,7 @@ function AccessHistory({ entries }) {
     );
 }
 
-export default function Show({ file, preview, versions, allowedLabels, accessHistory, can }) {
+export default function Show({ file, preview, versions, allowedLabels, accessHistory, sharing, can }) {
     const currentVersion = versions.find((version) => version.is_current);
 
     return (
@@ -215,6 +216,8 @@ export default function Show({ file, preview, versions, allowedLabels, accessHis
                 </div>
 
                 <div className="space-y-6">
+                    <SharePanel sharing={sharing} />
+
                     {can.changeLabel && allowedLabels.length > 1 && (
                         <section className="rounded-lg border bg-white p-4">
                             <h2 className="font-semibold">Label</h2>

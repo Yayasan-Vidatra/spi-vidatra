@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Assignment;
 use App\Models\File;
 use App\Models\Folder;
+use App\Models\Share;
 use App\Models\User;
 use App\Services\Encryption\FileCipher;
 use App\Services\Scanning\ClamAvScanner;
@@ -45,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
             'folder' => Folder::class,
             'berkas' => File::class,
             'pengguna' => User::class,
+            'berbagi' => Share::class,
         ]);
     }
 

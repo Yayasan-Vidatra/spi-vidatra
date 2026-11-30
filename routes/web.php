@@ -19,6 +19,8 @@ use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\RequestItemReviewController;
 use App\Http\Controllers\RequestItemUploadController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\ShareController;
+use App\Http\Controllers\SharedWithMeController;
 use App\Http\Controllers\TrashController;
 use App\Http\Controllers\TwoFactorChallengeController;
 use App\Http\Controllers\TwoFactorRecoveryCodeController;
@@ -134,6 +136,11 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
 
             Route::get('/cari', [SearchController::class, 'index'])->name('cari.index');
 
+            // US-19: berbagi folder atau berkas dan H-10 Dibagikan kepada Saya.
+            Route::post('/folder/{folder}/bagikan', [ShareController::class, 'storeForFolder'])->whereNumber('folder')->name('folder.bagikan');
+            Route::delete('/bagikan/{share}', [ShareController::class, 'destroy'])->whereNumber('share')->name('bagikan.destroy');
+            Route::get('/dibagikan', [SharedWithMeController::class, 'index'])->name('dibagikan.index');
+
             // H-14: rute ini memuat berkas di Tempat Sampah; controller menolak berkas yang belum dihapus.
             Route::get('/tempat-sampah', [TrashController::class, 'index'])->name('tempat-sampah.index');
             Route::post('/tempat-sampah/{file}/pulihkan', [TrashController::class, 'restore'])
@@ -159,6 +166,7 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                     Route::get('/', [FileController::class, 'show'])->name('show');
                     Route::patch('/', [FileController::class, 'update'])->name('update');
                     Route::delete('/', [FileController::class, 'destroy'])->name('destroy');
+                    Route::post('/bagikan', [ShareController::class, 'storeForFile'])->name('bagikan');
 
                     Route::post('/versi/{version}/pulihkan', [FileVersionController::class, 'restore'])
                         ->whereNumber('version')

@@ -8,6 +8,7 @@ use App\Models\DocumentRequest;
 use App\Models\File;
 use App\Models\Folder;
 use App\Models\Role;
+use App\Models\Share;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -57,6 +58,7 @@ class HandleInertiaRequests extends Middleware
                     'viewGeneralFolders' => (bool) $user?->can('viewAnyGeneral', Folder::class),
                     'searchFiles' => (bool) $user?->can('viewAny', File::class),
                     'viewUnitRequests' => (bool) $user?->can('viewAnyForUnit', DocumentRequest::class),
+                    'viewSharedWithMe' => (bool) $user?->can('viewSharedWithMe', Share::class),
                 ],
             ],
         ];

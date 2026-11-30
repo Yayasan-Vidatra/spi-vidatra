@@ -43,6 +43,9 @@ enum AuditAction: string
     case DocumentRequestDueDateChanged = 'permintaan.tenggat_diubah';
     case RequestItemEscalated = 'permintaan.slot_dieskalasi';
     case RequestItemEscalationResolved = 'permintaan.eskalasi_selesai';
+    case ShareCreated = 'berbagi.dibuat';
+    case ShareRevoked = 'berbagi.dicabut';
+    case ShareExpired = 'berbagi.kedaluwarsa';
 
     /**
      * Label aksi berkas untuk riwayat akses di H-06.

@@ -4,6 +4,7 @@ import EncryptionStatusBadge from './EncryptionStatusBadge';
 import FileDropzone from './FileDropzone';
 import { formatBytes, formatDateTime } from './fileFormat';
 import ScanStatusBadge from './ScanStatusBadge';
+import SharePanel from './SharePanel';
 
 /**
  * Daftar berkas satu folder beserta area unggah (US-09), dipakai di H-05 dan halaman folder umum.
@@ -19,6 +20,8 @@ export default function FolderFiles({ folder, uploadRules }) {
                 <h3 className="font-medium">{folder.name}</h3>
                 {folder.is_locked && <span className="text-xs text-gray-500">Terkunci, baca saja</span>}
             </div>
+
+            <SharePanel key={folder.id} sharing={folder.sharing} />
 
             {folder.can.upload && <FileDropzone uploadUrl={`/folder/${folder.id}/berkas`} rules={uploadRules} />}
 
