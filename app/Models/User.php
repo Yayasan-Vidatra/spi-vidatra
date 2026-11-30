@@ -8,14 +8,16 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 /**
- * Pengguna yang masuk lewat Google. `role_id` sengaja tidak fillable:
+ * Pengguna yang masuk lewat Google. Peran disimpan di role_user dan tidak diubah lewat mass assignment:
  * perubahan peran melewati alur persetujuan (US-22). `unit_id` juga tidak fillable karena
  * menentukan data unit yang dilihat PIC Unit (US-16).
  */
@@ -59,11 +61,14 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
-     * @return BelongsTo<Role, $this>
+     * Satu pengguna dapat memegang lebih dari satu peran (Rancangan r2 Bagian 2). `is_chair` menandai
+     * Ketua Dewan Pengawas.
+     *
+     * @return BelongsToMany<Role, $this>
      */
-    public function role(): BelongsTo
+    public function roles(): BelongsToMany
     {
-        return $this->belongsTo(Role::class);
+        return $this->belongsToMany(Role::class)->withPivot('is_chair')->withTimestamps();
     }
 
     /**
@@ -84,9 +89,43 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(ConfidentialityAcceptance::class);
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
+    public function scopeActiveWithRole(Builder $query, RoleSlug $roleSlug): void
+    {
+        $query->where('is_active', true)->whereRelation('roles', 'slug', $roleSlug);
+    }
+
     public function hasRole(RoleSlug $roleSlug): bool
     {
-        return $this->role?->slug === $roleSlug;
+        return $this->roles->contains('slug', $roleSlug);
+    }
+
+    /**
+     * Dewan Pengawas (pengawas) dan Kepala SPI (pemilik ruang kerja) melihat semua penugasan, folder umum, dan isi
+     * Rahasia (Rancangan r2 Bagian 4). Auditor SPI hanya penugasan tempat ia ditunjuk.
+     */
+    public function seesAllAssignments(): bool
+    {
+        return $this->hasRole(RoleSlug::DewanPengawas) || $this->hasRole(RoleSlug::KepalaSpi);
+    }
+
+    /**
+     * Dewan Pengawas yang masih boleh membuat subfolder, mengunggah, dan membuat permintaan dokumen, selama
+     * config('peran.dewan_pengawas_operasional') aktif (Rancangan r2 Bagian 10.3).
+     */
+    public function hasOversightOperationalRights(): bool
+    {
+        return $this->hasRole(RoleSlug::DewanPengawas) && config('peran.dewan_pengawas_operasional');
+    }
+
+    /**
+     * Ketua Dewan Pengawas, yang menyetujui perubahan peran dan reset 2FA (US-22).
+     */
+    public function isOversightChair(): bool
+    {
+        return $this->roles->contains(fn (Role $role): bool => $role->slug === RoleSlug::DewanPengawas && (bool) $role->pivot->is_chair);
     }
 
     /**
@@ -94,7 +133,7 @@ class User extends Authenticatable implements FilamentUser
      */
     public function canSignIn(): bool
     {
-        if (! $this->is_active || $this->role_id === null) {
+        if (! $this->is_active || $this->roles->isEmpty()) {
             return false;
         }
 
@@ -103,7 +142,7 @@ class User extends Authenticatable implements FilamentUser
 
     public function requiresTwoFactor(): bool
     {
-        return (bool) $this->role?->requires_two_factor;
+        return $this->roles->contains('requires_two_factor', true);
     }
 
     public function hasConfirmedTwoFactor(): bool

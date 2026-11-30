@@ -7,7 +7,6 @@ use App\Enums\DocumentRequestStatus;
 use App\Enums\EscalationStatus;
 use App\Enums\EscalationType;
 use App\Enums\RequestItemStatus;
-use App\Enums\RoleSlug;
 use App\Models\Assignment;
 use App\Models\Escalation;
 use App\Models\RequestItem;
@@ -80,7 +79,7 @@ class DashboardController extends Controller
                 ->whereHas('assignment', fn (Builder $assignments) => $assignments
                     ->where('status', AssignmentStatus::Aktif)
                     // Sama dengan AssignmentPolicy::view: auditor hanya melihat penugasan tempat ia ditunjuk.
-                    ->unless($user->hasRole(RoleSlug::DewanPengawas), fn (Builder $query) => $query->whereMember($user))));
+                    ->unless($user->seesAllAssignments(), fn (Builder $query) => $query->whereMember($user))));
 
         $items = (clone $query)
             ->with(['documentRequest.assignment', 'documentRequest.unit'])

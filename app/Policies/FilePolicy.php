@@ -6,6 +6,7 @@ use App\Enums\Classification;
 use App\Enums\RoleSlug;
 use App\Models\File;
 use App\Models\FileVersion;
+use App\Models\Folder;
 use App\Models\RequestItem;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -19,11 +20,11 @@ use Illuminate\Support\Facades\Gate;
 class FilePolicy
 {
     /**
-     * Pencarian berkas (US-14) dan Tempat Sampah (US-13): Dewan Pengawas dan Auditor SPI.
+     * Pencarian berkas (US-14) dan Tempat Sampah (US-13): Dewan Pengawas, Kepala SPI, dan Auditor SPI.
      */
     public function viewAny(User $user): bool
     {
-        return $user->hasRole(RoleSlug::DewanPengawas) || $user->hasRole(RoleSlug::AuditorSpi);
+        return $user->seesAllAssignments() || $user->hasRole(RoleSlug::AuditorSpi);
     }
 
     /**
@@ -84,7 +85,7 @@ class FilePolicy
 
     /**
      * Aturannya sama dengan label folder: label Rahasia hanya oleh yang punya akses Rahasia,
-     * menurunkan dari Rahasia hanya oleh Dewan Pengawas.
+     * menurunkan dari Rahasia hanya oleh Kepala SPI dan Dewan Pengawas.
      */
     public function changeLabel(User $user, File $file, ?Classification $newClassification = null): bool
     {
@@ -101,44 +102,44 @@ class FilePolicy
         }
 
         return ! $file->classification->isLoweredFromConfidential($newClassification)
-            || $user->hasRole(RoleSlug::DewanPengawas);
+            || $user->seesAllAssignments();
     }
 
     /**
-     * Auditor hanya menghapus berkas yang semua versinya ia unggah, agar pekerjaan orang lain tidak ikut
-     * terhapus; Dewan Pengawas menghapus berkas apa pun. Ditolak di folder terkunci atau terarsip (US-13).
+     * Siapa pun yang boleh mengunggah ke foldernya hanya menghapus berkas yang semua versinya ia unggah
+     * ("berkas miliknya", Rancangan r2 Bagian 4), agar pekerjaan orang lain tidak ikut terhapus. Menghapus berkas
+     * milik orang lain menunggu alur pengajuan hapus di Langkah 4 (log deviasi). Ditolak di folder terkunci atau
+     * terarsip dan di penugasan yang ditutup (US-13, KF-13).
      */
     public function delete(User $user, File $file): bool
     {
-        if (! $this->uploadVersion($user, $file)) {
-            return false;
-        }
-
-        if ($user->hasRole(RoleSlug::DewanPengawas)) {
-            return true;
-        }
-
-        return $user->hasRole(RoleSlug::AuditorSpi)
+        return $this->uploadVersion($user, $file)
             && ! $file->versions()->where('uploaded_by', '!=', $user->id)->exists();
     }
 
     /**
-     * Hanya Dewan Pengawas yang memulihkan berkas dari Tempat Sampah, ke folder yang belum terkunci.
+     * Kepala SPI dan Dewan Pengawas memulihkan berkas dari Tempat Sampah (Rancangan r2 Bagian 4). Berkas dari
+     * penugasan yang ditutup tetap di Tempat Sampah sampai penugasan dibuka kembali.
      */
     public function restore(User $user, File $file): bool
     {
         return $file->trashed()
-            && $user->hasRole(RoleSlug::DewanPengawas)
+            && $user->seesAllAssignments()
             && $this->canSee($user, $file)
-            && Gate::forUser($user)->allows('uploadFile', $file->folder);
+            && $this->folderAcceptsChanges($file->folder);
     }
 
     /**
-     * Hanya Dewan Pengawas yang menghapus permanen sebelum 30 hari, dengan aturan folder yang sama seperti pulihkan.
+     * Hapus permanen manual hanya oleh Dewan Pengawas (US-13) sampai alur persetujuan hapus di Langkah 4, dan baru
+     * setelah 30 hari di Tempat Sampah (F-12 r2), dengan aturan folder yang sama seperti pulihkan: tidak untuk
+     * berkas penugasan yang ditutup (KF-13).
      */
     public function forceDelete(User $user, File $file): bool
     {
-        return $this->restore($user, $file);
+        return $file->isReadyForPurge()
+            && $user->hasRole(RoleSlug::DewanPengawas)
+            && $this->canSee($user, $file)
+            && $this->folderAcceptsChanges($file->folder);
     }
 
     /**
@@ -162,6 +163,18 @@ class FilePolicy
             ->where('file_id', $file->id)
             ->whereRelation('documentRequest', 'unit_id', $user->unit_id)
             ->exists();
+    }
+
+    /**
+     * Folder yang terkunci, terarsip, atau milik penugasan yang ditutup tidak menerima berkas yang dipulihkan,
+     * terlepas dari peran pemulih.
+     */
+    private function folderAcceptsChanges(Folder $folder): bool
+    {
+        return ! $folder->is_locked
+            && ! $folder->isArchived()
+            && ! $folder->isRequestFolder()
+            && ! (bool) $folder->assignment?->isClosed();
     }
 
     private function canSee(User $user, File $file): bool

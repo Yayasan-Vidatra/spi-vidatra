@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Classification;
 use App\Enums\EncryptionSyncStatus;
 use App\Enums\RoleSlug;
+use Carbon\CarbonInterface;
 use Database\Factories\FileFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -103,6 +104,19 @@ class File extends Model
     }
 
     /**
+     * Saat berkas di Tempat Sampah boleh dihapus permanen: tanggal hapus + masa simpan (F-12 r2).
+     */
+    public function readyForPurgeAt(): ?CarbonInterface
+    {
+        return $this->deleted_at?->copy()->addDays(config('berkas.trash_retention_days'));
+    }
+
+    public function isReadyForPurge(): bool
+    {
+        return $this->trashed() && ! $this->readyForPurgeAt()->isFuture();
+    }
+
+    /**
      * Isi berkas berlabel Rahasia, atau berkas mana pun di bawah folder Rahasia, disimpan terenkripsi (US-12).
      */
     public function requiresEncryption(): bool
@@ -169,7 +183,7 @@ class File extends Model
      */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
-        if ($user->hasRole(RoleSlug::DewanPengawas)) {
+        if ($user->seesAllAssignments()) {
             return;
         }
 

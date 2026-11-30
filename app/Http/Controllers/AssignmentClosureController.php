@@ -4,16 +4,22 @@ namespace App\Http\Controllers;
 
 use App\Enums\AssignmentStatus;
 use App\Enums\AuditAction;
+use App\Enums\RoleSlug;
+use App\Http\Requests\ReopenAssignmentRequest;
 use App\Models\Assignment;
+use App\Models\User;
+use App\Notifications\AssignmentStatusChanged;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 
 /**
- * Menutup dan membuka kembali penugasan (US-08, UC-13).
+ * Menutup penugasan oleh Kepala SPI, dengan Dewan Pengawas diberi tahu (US-08, UC-13), dan membuka kembali oleh
+ * Dewan Pengawas dengan alasan wajib, dengan Kepala SPI diberi tahu (sementara sampai Langkah 4, log deviasi).
  */
 class AssignmentClosureController extends Controller
 {
@@ -35,16 +41,21 @@ class AssignmentClosureController extends Controller
             $this->auditLogger->record(AuditAction::AssignmentClosed, $assignment, ['code' => $assignment->code]);
         });
 
+        Notification::send(
+            User::query()->activeWithRole(RoleSlug::DewanPengawas)->get(),
+            new AssignmentStatusChanged($assignment, AuditAction::AssignmentClosed, $request->user()),
+        );
+
         Inertia::flash('success', 'Penugasan ditutup. Semua folder kini baca saja dan penugasan pindah ke Arsip.');
 
         return redirect()->route('penugasan.show', $assignment);
     }
 
-    public function destroy(Assignment $assignment): RedirectResponse
+    public function destroy(ReopenAssignmentRequest $request, Assignment $assignment): RedirectResponse
     {
-        Gate::authorize('reopen', $assignment);
+        $reason = $request->validated('reason');
 
-        DB::transaction(function () use ($assignment): void {
+        DB::transaction(function () use ($assignment, $reason): void {
             $assignment->forceFill([
                 'status' => AssignmentStatus::Aktif,
                 'closed_at' => null,
@@ -53,10 +64,15 @@ class AssignmentClosureController extends Controller
 
             $assignment->folders()->update(['is_locked' => false]);
 
-            $this->auditLogger->record(AuditAction::AssignmentReopened, $assignment, ['code' => $assignment->code]);
+            $this->auditLogger->record(AuditAction::AssignmentReopened, $assignment, ['code' => $assignment->code, 'reason' => $reason]);
         });
 
-        Inertia::flash('success', 'Penugasan dibuka kembali.');
+        Notification::send(
+            User::query()->activeWithRole(RoleSlug::KepalaSpi)->get(),
+            new AssignmentStatusChanged($assignment, AuditAction::AssignmentReopened, $request->user(), $reason),
+        );
+
+        Inertia::flash('success', 'Penugasan dibuka kembali. Kepala SPI diberi tahu beserta alasannya.');
 
         return redirect()->route('penugasan.show', $assignment);
     }

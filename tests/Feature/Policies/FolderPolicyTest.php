@@ -146,7 +146,7 @@ class FolderPolicyTest extends TestCase
         $this->assertTrue($auditor->can('changeLabel', [$folder, Classification::Rahasia]));
     }
 
-    public function test_only_dewan_pengawas_can_lower_a_rahasia_label(): void
+    public function test_only_kepala_spi_and_dewan_pengawas_can_lower_a_rahasia_label(): void
     {
         $auditor = $this->auditor();
         $assignment = Assignment::factory()->withAuditor($auditor, canAccessConfidential: true)->create();
@@ -155,9 +155,10 @@ class FolderPolicyTest extends TestCase
         $this->assertFalse($auditor->can('changeLabel', [$confidentialFolder, Classification::Internal]));
         $this->assertFalse($auditor->can('applyLabelUnder', [$confidentialFolder, Classification::Internal]));
         $this->assertTrue($this->dewanPengawas()->can('changeLabel', [$confidentialFolder, Classification::Internal]));
+        $this->assertTrue(User::factory()->withRole(RoleSlug::KepalaSpi)->create()->can('changeLabel', [$confidentialFolder, Classification::Internal]));
     }
 
-    public function test_only_dewan_pengawas_can_move_a_folder_out_of_a_rahasia_parent(): void
+    public function test_only_kepala_spi_and_dewan_pengawas_can_move_a_folder_out_of_a_rahasia_parent(): void
     {
         $auditor = $this->auditor();
         $assignment = Assignment::factory()->withAuditor($auditor, canAccessConfidential: true)->create();
@@ -167,17 +168,59 @@ class FolderPolicyTest extends TestCase
 
         $this->assertFalse($auditor->can('moveTo', [$internalChild, $internalTarget]));
         $this->assertTrue($this->dewanPengawas()->can('moveTo', [$internalChild, $internalTarget]));
+        $this->assertTrue(User::factory()->withRole(RoleSlug::KepalaSpi)->create()->can('moveTo', [$internalChild, $internalTarget]));
     }
 
-    public function test_general_folders_are_managed_by_dewan_pengawas_and_viewed_by_auditors(): void
+    public function test_kepala_spi_sees_and_manages_rahasia_folders_of_every_assignment_without_being_assigned(): void
     {
+        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->create();
+        $confidentialFolder = Folder::factory()->for(Assignment::factory())->confidential()->create();
+        $generalConfidentialFolder = Folder::factory()->create([
+            'assignment_id' => null,
+            'parent_id' => Folder::query()->whereNull('assignment_id')->where('name', 'Templat')->value('id'),
+            'classification' => Classification::Rahasia,
+        ]);
+
+        foreach ([$confidentialFolder, $generalConfidentialFolder] as $folder) {
+            $this->assertTrue($headOfSpi->can('view', $folder));
+            $this->assertTrue($headOfSpi->can('accessConfidential', $folder));
+            $this->assertTrue($headOfSpi->can('createSubfolder', $folder));
+            $this->assertTrue($headOfSpi->can('uploadFile', $folder));
+        }
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function oversightOperationalSwitch(): array
+    {
+        return [
+            'hak operasional aktif' => [true],
+            'hak operasional nonaktif' => [false],
+        ];
+    }
+
+    #[DataProvider('oversightOperationalSwitch')]
+    public function test_general_folders_are_managed_by_kepala_spi_and_by_dewan_pengawas_only_while_the_switch_is_on(bool $isOperational): void
+    {
+        config(['peran.dewan_pengawas_operasional' => $isOperational]);
         $generalFolder = Folder::query()->whereNull('assignment_id')->where('name', 'Regulasi dan Pedoman')->sole();
+        $assignmentFolder = Folder::factory()->for(Assignment::factory())->create();
         $auditor = $this->auditor();
+        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->create();
         $dewanPengawas = $this->dewanPengawas();
 
         $this->assertTrue($auditor->can('view', $generalFolder));
         $this->assertFalse($auditor->can('createSubfolder', $generalFolder));
-        $this->assertTrue($dewanPengawas->can('createSubfolder', $generalFolder));
+        $this->assertTrue($headOfSpi->can('createSubfolder', $generalFolder));
+        $this->assertTrue($headOfSpi->can('uploadFile', $generalFolder));
+        $this->assertFalse($headOfSpi->can('rename', $generalFolder));
+        $this->assertTrue($dewanPengawas->can('view', $generalFolder));
+        $this->assertTrue($dewanPengawas->can('view', $assignmentFolder));
+        foreach ([$generalFolder, $assignmentFolder] as $folder) {
+            $this->assertSame($isOperational, $dewanPengawas->can('createSubfolder', $folder));
+            $this->assertSame($isOperational, $dewanPengawas->can('uploadFile', $folder));
+        }
         $this->assertFalse($dewanPengawas->can('rename', $generalFolder));
         $this->assertFalse($dewanPengawas->can('archive', $generalFolder));
     }

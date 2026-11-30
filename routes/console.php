@@ -8,9 +8,6 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-// Berkas yang sudah 30 hari di Tempat Sampah dihapus permanen (US-13).
-Schedule::command('berkas:kosongkan-sampah')->dailyAt('02:00')->withoutOverlapping();
-
 // Enkripsi ulang yang tertahan lebih dari 10 menit dijadwalkan ulang (US-12).
 Schedule::command('berkas:periksa-enkripsi')->everyFiveMinutes()->withoutOverlapping();
 

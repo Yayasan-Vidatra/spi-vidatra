@@ -45,7 +45,7 @@ class Unit extends Model
     {
         return $this->users()
             ->where('is_active', true)
-            ->whereRelation('role', 'slug', RoleSlug::PicUnit);
+            ->whereRelation('roles', 'slug', RoleSlug::PicUnit);
     }
 
     /**

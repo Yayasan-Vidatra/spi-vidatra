@@ -16,7 +16,6 @@ use App\Notifications\RequestItemsEscalated;
 use App\Services\EscalationRecipients;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Tests\Concerns\AssertsAuditLog;
@@ -188,10 +187,7 @@ class EscalateOverdueRequestItemsTest extends TestCase
 
     public function test_heads_of_spi_are_notified_alongside_dewan_pengawas_once_each(): void
     {
-        $headOfSpi = User::factory()->withRole(RoleSlug::AuditorSpi)->create();
-        $this->mock(EscalationRecipients::class, function ($mock) use ($headOfSpi): void {
-            $mock->shouldReceive('all')->andReturn(new Collection([$this->overseer, $headOfSpi]));
-        });
+        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->create();
         $this->requestDueOn('2027-04-05');
 
         $this->travelToMorning('2027-04-20');
@@ -201,14 +197,16 @@ class EscalateOverdueRequestItemsTest extends TestCase
         Notification::assertSentToTimes($headOfSpi, RequestItemsEscalated::class, 1);
     }
 
-    public function test_recipients_are_active_dewan_pengawas_without_duplicates_and_no_heads_of_spi_yet(): void
+    public function test_recipients_are_active_dewan_pengawas_and_kepala_spi(): void
     {
         User::factory()->withRole(RoleSlug::DewanPengawas)->create(['is_active' => false]);
+        User::factory()->withRole(RoleSlug::KepalaSpi)->create(['is_active' => false]);
         User::factory()->withRole(RoleSlug::AuditorSpi)->create();
+        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->create();
         $recipients = app(EscalationRecipients::class);
 
-        $this->assertSame([$this->overseer->id], $recipients->all()->modelKeys());
-        $this->assertTrue($recipients->headsOfSpi()->isEmpty());
+        $this->assertSame([$this->overseer->id, $headOfSpi->id], $recipients->all()->modelKeys());
+        $this->assertSame([$headOfSpi->id], $recipients->headsOfSpi()->modelKeys());
     }
 
     public function test_command_is_scheduled_on_weekday_mornings_in_the_business_timezone(): void

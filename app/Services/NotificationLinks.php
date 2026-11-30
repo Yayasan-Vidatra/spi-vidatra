@@ -2,13 +2,15 @@
 
 namespace App\Services;
 
+use App\Models\Assignment;
 use App\Models\DocumentRequest;
 use App\Models\User;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 
 /**
- * Halaman tujuan notifikasi: permintaan yang dirujuk notifikasi, di H-07 atau H-08 sesuai hak pengguna saat ini.
+ * Halaman tujuan notifikasi: permintaan yang dirujuk notifikasi, di H-07 atau H-08 sesuai hak pengguna saat ini, atau
+ * penugasannya (H-05) untuk notifikasi tanpa permintaan.
  */
 class NotificationLinks
 {
@@ -23,12 +25,23 @@ class NotificationLinks
             ->findMany($notifications->pluck('data.document_request_id')->filter()->unique()->values())
             ->keyBy('id');
 
+        $assignments = Assignment::query()
+            ->findMany($notifications->whereNull('data.document_request_id')->pluck('data.assignment_id')->filter()->unique()->values())
+            ->keyBy('id');
+
         return $notifications
             ->mapWithKeys(fn (DatabaseNotification $notification): array => [
-                $notification->id => $this->requestUrl($user, $documentRequests->get($notification->data['document_request_id'] ?? null)),
+                $notification->id => isset($notification->data['document_request_id'])
+                    ? $this->requestUrl($user, $documentRequests->get($notification->data['document_request_id']))
+                    : $this->assignmentUrl($user, $assignments->get($notification->data['assignment_id'] ?? null)),
             ])
             ->filter()
             ->all();
+    }
+
+    private function assignmentUrl(User $user, ?Assignment $assignment): ?string
+    {
+        return $assignment !== null && $user->can('view', $assignment) ? route('penugasan.show', $assignment) : null;
     }
 
     private function requestUrl(User $user, ?DocumentRequest $documentRequest): ?string

@@ -13,7 +13,8 @@ use Throwable;
 
 /**
  * Menghapus permanen berkas dari Tempat Sampah (US-13): baris berkas dan versinya serta isinya di disk,
- * termasuk yang dikarantina. Log audit tetap utuh.
+ * termasuk yang dikarantina. Log audit tetap utuh. Hanya lewat tindakan Dewan Pengawas; tidak ada penghapusan
+ * otomatis (F-12, Rancangan r2).
  */
 class PurgeFile
 {
@@ -22,12 +23,9 @@ class PurgeFile
         private FileVersionContent $fileContent,
     ) {}
 
-    /**
-     * @param  bool  $isAutomatic  true when run by the scheduler after the retention period
-     */
-    public function handle(File $file, bool $isAutomatic = false): void
+    public function handle(File $file): void
     {
-        $paths = DB::transaction(function () use ($file, $isAutomatic): array {
+        $paths = DB::transaction(function () use ($file): array {
             $locked = File::onlyTrashed()->lockForUpdate()->findOrFail($file->id);
             $versions = FileVersion::query()->where('file_id', $locked->id);
             $paths = $versions->pluck('storage_path')->all();
@@ -41,7 +39,6 @@ class PurgeFile
                 'name' => $locked->original_name,
                 'folder_id' => $locked->folder_id,
                 'version_count' => count($paths),
-                'automatic' => $isAutomatic,
             ]);
 
             return $paths;

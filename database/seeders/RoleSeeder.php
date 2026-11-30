@@ -19,6 +19,7 @@ class RoleSeeder extends Seeder
     {
         $roles = [
             [RoleSlug::DewanPengawas, 'Dewan Pengawas', true],
+            [RoleSlug::KepalaSpi, 'Kepala SPI', true],
             [RoleSlug::AuditorSpi, 'Auditor SPI', true],
             [RoleSlug::PicUnit, 'PIC Unit', false],
             [RoleSlug::PengurusYayasan, 'Pengurus Yayasan', false],

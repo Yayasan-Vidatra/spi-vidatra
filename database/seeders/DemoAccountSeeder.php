@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AuditLogger;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -15,8 +16,9 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * Menetapkan peran akun uji dari DEMO_ACCOUNTS, di luar alur persetujuan US-22, beserta unit untuk PIC Unit
- * (format `email:peran:kode-unit`).
+ * Menetapkan peran akun uji dari DEMO_ACCOUNTS, di luar alur persetujuan US-22, dengan format
+ * `email:peran[+peran][:kode-unit|ketua]`: kode unit wajib untuk PIC Unit, `ketua` menandai Ketua Dewan Pengawas,
+ * dan satu-satunya peran ganda adalah kepala-spi+auditor-spi (RoleSlug::combinationRefusal()).
  *
  * Jalur sementara khusus non-produksi (tercatat di log deviasi PRD). Seeder ini tidak
  * menetapkan peran super-admin dan tidak mengubah peran akun yang sudah Super Admin;
@@ -52,9 +54,10 @@ class DemoAccountSeeder extends Seeder
         }
 
         $this->ensureNoSuperAdminIsChanged(array_keys($accounts));
+        $this->ensureSingleOversightChair($accounts);
 
-        foreach ($accounts as $email => ['role' => $roleSlug, 'unit' => $unit]) {
-            $this->assignRole($email, $roleSlug, $unit);
+        foreach ($accounts as $email => ['roles' => $roleSlugs, 'unit' => $unit, 'is_chair' => $isChair]) {
+            $this->assignRoles($email, $roleSlugs, $unit, $isChair);
         }
     }
 
@@ -67,7 +70,7 @@ class DemoAccountSeeder extends Seeder
     {
         $superAdminEmails = User::query()
             ->whereIn('email', $emails)
-            ->whereRelation('role', 'slug', RoleSlug::SuperAdmin)
+            ->whereRelation('roles', 'slug', RoleSlug::SuperAdmin)
             ->pluck('email');
 
         if ($superAdminEmails->isNotEmpty()) {
@@ -79,9 +82,36 @@ class DemoAccountSeeder extends Seeder
     }
 
     /**
+     * Hanya ada satu Ketua Dewan Pengawas, dan Ketua yang sudah ada tidak diganti lewat seeder ini.
+     *
+     * @param  array<string, array{roles: list<RoleSlug>, unit: Unit|null, is_chair: bool}>  $accounts
+     */
+    private function ensureSingleOversightChair(array $accounts): void
+    {
+        $chairEmails = array_keys(array_filter($accounts, fn (array $account): bool => $account['is_chair']));
+
+        if (count($chairEmails) > 1) {
+            throw new RuntimeException(
+                'DEMO_ACCOUNTS tidak valid: hanya satu akun yang boleh bertanda ketua ('.implode(', ', $chairEmails).').'
+            );
+        }
+
+        $otherChair = $chairEmails === [] ? null : User::query()
+            ->whereNotIn('email', $chairEmails)
+            ->whereHas('roles', fn (Builder $roles) => $roles->where('role_user.is_chair', true))
+            ->value('email');
+
+        if ($otherChair !== null) {
+            throw new RuntimeException(
+                "DEMO_ACCOUNTS tidak valid: {$otherChair} sudah menjadi Ketua Dewan Pengawas. Ketua tidak bisa diganti lewat DemoAccountSeeder."
+            );
+        }
+    }
+
+    /**
      * Parse and validate every entry before anything is written, so a typo changes nothing.
      *
-     * @return array<string, array{role: RoleSlug, unit: Unit|null}>
+     * @return array<string, array{roles: list<RoleSlug>, unit: Unit|null, is_chair: bool}>
      */
     private function parseAccounts(string $value): array
     {
@@ -90,22 +120,22 @@ class DemoAccountSeeder extends Seeder
         $accounts = [];
 
         foreach (array_filter(array_map('trim', explode(',', $value))) as $entry) {
-            [$email, $role, $unitCode] = array_pad(array_map('trim', explode(':', $entry, 3)), 3, '');
+            [$email, $roles, $suffix] = array_pad(array_map('trim', explode(':', $entry, 3)), 3, '');
             $email = Str::lower($email);
-            $roleSlug = RoleSlug::tryFrom($role);
+            $roleSlugs = RoleSlug::tryFromCombination($roles);
 
             if (! filter_var($email, FILTER_VALIDATE_EMAIL) || ! Str::endsWith($email, '@'.$domain)) {
                 throw new RuntimeException("DEMO_ACCOUNTS tidak valid: \"{$entry}\". Email harus akun @{$domain}.");
             }
 
-            if ($roleSlug === RoleSlug::SuperAdmin) {
+            if (in_array(RoleSlug::SuperAdmin, $roleSlugs ?? [], true)) {
                 throw new RuntimeException(
                     "DEMO_ACCOUNTS tidak valid: \"{$entry}\". Peran super-admin tidak bisa ditetapkan lewat DemoAccountSeeder; "
                     .'gunakan php artisan akun:tetapkan-peran.'
                 );
             }
 
-            if ($roleSlug === null) {
+            if ($roleSlugs === null) {
                 $validRoles = collect(RoleSlug::cases())
                     ->reject(fn (RoleSlug $slug): bool => $slug === RoleSlug::SuperAdmin)
                     ->map(fn (RoleSlug $slug): string => $slug->value)
@@ -114,9 +144,24 @@ class DemoAccountSeeder extends Seeder
                 throw new RuntimeException("DEMO_ACCOUNTS tidak valid: \"{$entry}\". Peran harus salah satu dari: {$validRoles}.");
             }
 
+            $refusal = RoleSlug::combinationRefusal($roleSlugs);
+
+            if ($refusal !== null) {
+                throw new RuntimeException("DEMO_ACCOUNTS tidak valid: \"{$entry}\". {$refusal}");
+            }
+
+            $isChair = Str::lower($suffix) === 'ketua';
+
+            if ($isChair && $roleSlugs !== [RoleSlug::DewanPengawas]) {
+                throw new RuntimeException(
+                    "DEMO_ACCOUNTS tidak valid: \"{$entry}\". Penanda ketua hanya untuk peran ".RoleSlug::DewanPengawas->value.'.'
+                );
+            }
+
             $accounts[$email] = [
-                'role' => $roleSlug,
-                'unit' => $this->parseUnit($entry, $roleSlug, Str::upper($unitCode), $units),
+                'roles' => $roleSlugs,
+                'unit' => $this->parseUnit($entry, $roleSlugs[0], $isChair ? '' : Str::upper($suffix), $units),
+                'is_chair' => $isChair,
             ];
         }
 
@@ -124,7 +169,8 @@ class DemoAccountSeeder extends Seeder
     }
 
     /**
-     * PIC Unit wajib punya unit (US-16); peran lain tidak punya unit.
+     * PIC Unit wajib punya unit (US-16); peran lain tidak punya unit. PIC Unit tidak bisa digabung dengan peran
+     * lain, jadi peran pertama sudah menentukan.
      *
      * @param  Collection<string, Unit>  $units
      */
@@ -149,22 +195,28 @@ class DemoAccountSeeder extends Seeder
         ));
     }
 
-    private function assignRole(string $email, RoleSlug $roleSlug, ?Unit $unit): void
+    /**
+     * @param  list<RoleSlug>  $roleSlugs
+     */
+    private function assignRoles(string $email, array $roleSlugs, ?Unit $unit, bool $isChair): void
     {
-        DB::transaction(function () use ($email, $roleSlug, $unit): void {
-            $role = Role::query()->where('slug', $roleSlug)->firstOrFail();
+        DB::transaction(function () use ($email, $roleSlugs, $unit, $isChair): void {
+            $roleIds = Role::query()->whereIn('slug', $roleSlugs)->pluck('id', 'slug');
             $user = User::query()->firstOrCreate(['email' => $email], ['name' => Str::before($email, '@')]);
-            $previousRoleSlug = $user->role?->slug;
+            $previousRoleLabel = $this->currentRoleLabel($user);
+            $roleLabel = RoleSlug::combinationLabel($roleSlugs).($isChair ? ':ketua' : '');
             $previousUnitCode = $user->unit?->code;
             $unitLabel = $unit === null ? '' : " (unit {$unit->code})";
 
-            if ($previousRoleSlug === $roleSlug && $user->unit_id === $unit?->id) {
-                $this->command?->line("{$email} sudah berperan {$roleSlug->value}{$unitLabel}; dilewati.");
+            if ($previousRoleLabel === $roleLabel && $user->unit_id === $unit?->id) {
+                $this->command?->line("{$email} sudah berperan {$roleLabel}{$unitLabel}; dilewati.");
 
                 return;
             }
 
-            $user->role()->associate($role);
+            $user->roles()->sync(collect($roleSlugs)
+                ->mapWithKeys(fn (RoleSlug $roleSlug): array => [$roleIds[$roleSlug->value] => ['is_chair' => $isChair]])
+                ->all());
             $user->unit()->associate($unit);
             $user->save();
 
@@ -173,11 +225,11 @@ class DemoAccountSeeder extends Seeder
                 'environment' => app()->environment(),
             ];
 
-            if ($previousRoleSlug !== $roleSlug) {
+            if ($previousRoleLabel !== $roleLabel) {
                 $this->auditLogger->record(AuditAction::DemoRoleAssigned, $user, [
                     'email' => $email,
-                    'from' => $previousRoleSlug?->value,
-                    'to' => $roleSlug->value,
+                    'from' => $previousRoleLabel,
+                    'to' => $roleLabel,
                     'from_unit' => $previousUnitCode,
                     'to_unit' => $unit?->code,
                     ...$context,
@@ -185,14 +237,31 @@ class DemoAccountSeeder extends Seeder
             } else {
                 $this->auditLogger->record(AuditAction::DemoUnitAssigned, $user, [
                     'email' => $email,
-                    'role' => $roleSlug->value,
+                    'role' => $roleLabel,
                     'from_unit' => $previousUnitCode,
                     'to_unit' => $unit?->code,
                     ...$context,
                 ]);
             }
 
-            $this->command?->info("{$email} ditetapkan sebagai {$roleSlug->value}{$unitLabel}.");
+            $this->command?->info("{$email} ditetapkan sebagai {$roleLabel}{$unitLabel}.");
         });
+    }
+
+    /**
+     * Peran akun dalam format DEMO_ACCOUNTS, misalnya "kepala-spi+auditor-spi" atau "dewan-pengawas:ketua".
+     */
+    private function currentRoleLabel(User $user): ?string
+    {
+        $roles = $user->roles()->get();
+
+        if ($roles->isEmpty()) {
+            return null;
+        }
+
+        $roleSlugs = RoleSlug::tryFromCombination($roles->map(fn (Role $role): string => $role->slug->value)->implode('+'));
+
+        return RoleSlug::combinationLabel($roleSlugs)
+            .($roles->contains(fn (Role $role): bool => (bool) $role->pivot->is_chair) ? ':ketua' : '');
     }
 }

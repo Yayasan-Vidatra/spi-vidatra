@@ -51,6 +51,8 @@ class FileTest extends TestCase
         $users = [
             ...$this->fileMatrix(),
             'dewanPengawas' => User::factory()->withRole(RoleSlug::DewanPengawas)->create(),
+            'kepalaSpi' => User::factory()->withRole(RoleSlug::KepalaSpi)->create(),
+            'kepalaSpiDanAuditor' => User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->create(),
             'outsideAuditor' => User::factory()->withRole(RoleSlug::AuditorSpi)->create(),
             'superAdmin' => User::factory()->withRole(RoleSlug::SuperAdmin)->create(),
             'picUnit' => User::factory()->withRole(RoleSlug::PicUnit)->create(),

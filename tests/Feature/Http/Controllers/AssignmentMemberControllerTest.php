@@ -16,13 +16,13 @@ class AssignmentMemberControllerTest extends TestCase
     use InteractsWithRoles;
     use LazilyRefreshDatabase;
 
-    public function test_dewan_pengawas_assigns_an_auditor_who_then_sees_the_assignment(): void
+    public function test_kepala_spi_assigns_an_auditor_who_then_sees_the_assignment(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
         $assignment = Assignment::factory()->create();
 
-        $response = $this->actingAsVerified($dewanPengawas)->post(route('penugasan.auditor.store', $assignment), [
+        $response = $this->actingAsVerified($headOfSpi)->post(route('penugasan.auditor.store', $assignment), [
             'user_id' => $auditor->id,
             'can_access_confidential' => '1',
         ]);
@@ -32,24 +32,24 @@ class AssignmentMemberControllerTest extends TestCase
             'assignment_id' => $assignment->id,
             'user_id' => $auditor->id,
             'can_access_confidential' => true,
-            'assigned_by' => $dewanPengawas->id,
+            'assigned_by' => $headOfSpi->id,
         ]);
         $this->assertAuditLogged(AuditAction::AuditorAssigned, $assignment, [
             'user_id' => $auditor->id,
             'email' => $auditor->email,
             'can_access_confidential' => true,
-        ], $dewanPengawas);
+        ], $headOfSpi);
         $this->actingAsVerified($auditor)->get(route('penugasan.show', $assignment))->assertOk();
     }
 
     public function test_revoked_auditor_loses_access_and_the_revocation_is_logged(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
         $assignment = Assignment::factory()->withAuditor($auditor)->create(['team_lead_id' => $auditor->id]);
         $member = $assignment->members()->sole();
 
-        $response = $this->actingAsVerified($dewanPengawas)->delete(route('penugasan.auditor.destroy', [$assignment, $member]));
+        $response = $this->actingAsVerified($headOfSpi)->delete(route('penugasan.auditor.destroy', [$assignment, $member]));
 
         $response->assertRedirect(route('penugasan.show', $assignment));
         $this->assertModelMissing($member);
@@ -58,18 +58,18 @@ class AssignmentMemberControllerTest extends TestCase
             'user_id' => $auditor->id,
             'email' => $auditor->email,
             'team_lead' => true,
-        ], $dewanPengawas);
+        ], $headOfSpi);
         $this->actingAsVerified($auditor)->get(route('penugasan.show', $assignment))->assertForbidden();
     }
 
-    public function test_dewan_pengawas_grants_confidential_access_and_the_change_is_logged(): void
+    public function test_kepala_spi_grants_confidential_access_and_the_change_is_logged(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
         $assignment = Assignment::factory()->withAuditor($auditor)->create();
         $member = $assignment->members()->sole();
 
-        $response = $this->actingAsVerified($dewanPengawas)->patch(route('penugasan.auditor.update', [$assignment, $member]), [
+        $response = $this->actingAsVerified($headOfSpi)->patch(route('penugasan.auditor.update', [$assignment, $member]), [
             'can_access_confidential' => '1',
         ]);
 
@@ -85,11 +85,11 @@ class AssignmentMemberControllerTest extends TestCase
 
     public function test_rejects_assigning_a_user_who_is_not_an_auditor(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $picUnit = $this->userWithRole(RoleSlug::PicUnit);
         $assignment = Assignment::factory()->create();
 
-        $response = $this->actingAsVerified($dewanPengawas)->post(route('penugasan.auditor.store', $assignment), ['user_id' => $picUnit->id]);
+        $response = $this->actingAsVerified($headOfSpi)->post(route('penugasan.auditor.store', $assignment), ['user_id' => $picUnit->id]);
 
         $response->assertSessionHasErrors(['user_id' => 'Hanya Auditor SPI yang aktif yang bisa ditunjuk.']);
         $this->assertDatabaseCount('assignment_members', 0);
@@ -97,11 +97,11 @@ class AssignmentMemberControllerTest extends TestCase
 
     public function test_rejects_assigning_the_same_auditor_twice(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
         $assignment = Assignment::factory()->withAuditor($auditor)->create();
 
-        $response = $this->actingAsVerified($dewanPengawas)->post(route('penugasan.auditor.store', $assignment), ['user_id' => $auditor->id]);
+        $response = $this->actingAsVerified($headOfSpi)->post(route('penugasan.auditor.store', $assignment), ['user_id' => $auditor->id]);
 
         $response->assertSessionHasErrors(['user_id' => 'Auditor ini sudah ditunjuk di penugasan ini.']);
     }
@@ -129,12 +129,12 @@ class AssignmentMemberControllerTest extends TestCase
 
     public function test_member_of_another_assignment_returns_404(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $assignment = Assignment::factory()->create();
         $otherAssignment = Assignment::factory()->withAuditor($this->userWithRole(RoleSlug::AuditorSpi))->create();
         $otherMember = $otherAssignment->members()->sole();
 
-        $response = $this->actingAsVerified($dewanPengawas)->delete(route('penugasan.auditor.destroy', [$assignment, $otherMember]));
+        $response = $this->actingAsVerified($headOfSpi)->delete(route('penugasan.auditor.destroy', [$assignment, $otherMember]));
 
         $response->assertNotFound();
         $this->assertModelExists($otherMember);

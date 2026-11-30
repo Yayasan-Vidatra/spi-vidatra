@@ -18,23 +18,17 @@ class EscalationRecipients
      */
     public function overseers(): Collection
     {
-        return User::query()
-            ->where('is_active', true)
-            ->whereRelation('role', 'slug', RoleSlug::DewanPengawas)
-            ->get();
+        return User::query()->activeWithRole(RoleSlug::DewanPengawas)->get();
     }
 
     /**
-     * Kepala SPI yang diberi tahu setiap eskalasi (UC-17 langkah 2).
-     *
-     * TODO(Langkah 2b): peran Kepala SPI belum ada. Setelah ditambahkan, kembalikan pemegang aktif peran itu di
-     * sini; pemanggil sudah mengirim notifikasi yang sama ke mereka tanpa perubahan lain.
+     * Kepala SPI aktif yang diberi tahu setiap eskalasi (UC-17 langkah 2).
      *
      * @return Collection<int, User>
      */
     public function headsOfSpi(): Collection
     {
-        return new Collection;
+        return User::query()->activeWithRole(RoleSlug::KepalaSpi)->get();
     }
 
     /**

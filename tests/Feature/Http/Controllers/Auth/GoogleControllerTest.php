@@ -90,9 +90,9 @@ class GoogleControllerTest extends TestCase
         $this->assertDatabaseHas('users', [
             'email' => 'baru@vidatra.sch.id',
             'google_id' => '109876543210',
-            'role_id' => null,
             'is_active' => true,
         ]);
+        $this->assertDatabaseCount('role_user', 0);
     }
 
     public function test_pic_unit_without_a_unit_sees_pending_access_page_without_being_logged_in(): void

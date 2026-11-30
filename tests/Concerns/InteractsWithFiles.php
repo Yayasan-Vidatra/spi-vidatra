@@ -62,7 +62,7 @@ trait InteractsWithFiles
     /**
      * @param  array<string, string>  $entries
      */
-    protected function zipContent(array $entries = ['catatan.txt' => 'isi catatan']): string
+    protected function zipContent(array $entries = ['catatan.txt' => 'isi catatan'], ?string $password = null): string
     {
         $path = tempnam(sys_get_temp_dir(), 'berkas-zip');
         $zip = new ZipArchive;
@@ -70,6 +70,10 @@ trait InteractsWithFiles
 
         foreach ($entries as $name => $content) {
             $zip->addFromString($name, $content);
+
+            if ($password !== null) {
+                $zip->setEncryptionName($name, ZipArchive::EM_AES_256, $password);
+            }
         }
 
         $zip->close();

@@ -10,12 +10,32 @@ function ClosureControls({ assignment, can }) {
     const [isConfirming, setIsConfirming] = useState(false);
 
     if (can.reopen) {
+        if (!isConfirming) {
+            return (
+                <button type="button" onClick={() => setIsConfirming(true)} className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-gray-100">
+                    Buka kembali
+                </button>
+            );
+        }
+
         return (
-            <Form action={`/penugasan/${assignment.id}/penutupan`} method="delete">
-                {({ processing }) => (
-                    <button type="submit" disabled={processing} className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-gray-100">
-                        Buka kembali
-                    </button>
+            <Form action={`/penugasan/${assignment.id}/penutupan`} method="delete" className="w-full max-w-md space-y-2 rounded-md border bg-gray-50 p-3">
+                {({ processing, errors }) => (
+                    <>
+                        <label className="block text-sm">
+                            Alasan membuka kembali (wajib, tercatat di log dan dikirim ke Kepala SPI)
+                            <textarea name="reason" rows={2} maxLength={500} className="mt-1 w-full rounded-md border px-2 py-1.5 text-sm" />
+                        </label>
+                        {errors.reason && <p className="text-sm text-red-600">{errors.reason}</p>}
+                        <div className="flex flex-wrap items-center gap-3">
+                            <button type="submit" disabled={processing} className={primaryButton}>
+                                Buka kembali
+                            </button>
+                            <button type="button" onClick={() => setIsConfirming(false)} className="text-sm text-gray-700 underline">
+                                Batal
+                            </button>
+                        </div>
+                    </>
                 )}
             </Form>
         );

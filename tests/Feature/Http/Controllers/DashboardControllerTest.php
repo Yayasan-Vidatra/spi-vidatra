@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Enums\AuditAction;
 use App\Enums\DocumentRequestStatus;
 use App\Enums\RequestItemStatus;
 use App\Enums\RoleSlug;
@@ -9,13 +10,16 @@ use App\Models\Assignment;
 use App\Models\DocumentRequest;
 use App\Models\Escalation;
 use App\Models\RequestItem;
+use App\Models\Role;
 use App\Models\Unit;
 use App\Models\User;
+use App\Notifications\AssignmentStatusChanged;
 use App\Notifications\DocumentRequestReceived;
 use App\Notifications\RequestItemsEscalated;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Inertia\Testing\AssertableInertia;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\InteractsWithRoles;
 use Tests\TestCase;
 
@@ -92,9 +96,21 @@ class DashboardControllerTest extends TestCase
         );
     }
 
-    public function test_dewan_pengawas_sees_overdue_slots_of_all_assignments_and_open_escalations(): void
+    /**
+     * @return array<string, array{RoleSlug}>
+     */
+    public static function escalationRecipientRoles(): array
     {
-        $overseer = $this->userWithRole(RoleSlug::DewanPengawas);
+        return [
+            'dewan pengawas' => [RoleSlug::DewanPengawas],
+            'kepala spi' => [RoleSlug::KepalaSpi],
+        ];
+    }
+
+    #[DataProvider('escalationRecipientRoles')]
+    public function test_dewan_pengawas_and_kepala_spi_see_overdue_slots_of_all_assignments_and_open_escalations(RoleSlug $roleSlug): void
+    {
+        $overseer = $this->userWithRole($roleSlug);
         $assignment = Assignment::factory()->create();
         $heldAtSpi = $this->slot($assignment, '2027-04-05', RequestItemStatus::Diunggah, 'Rekap gaji');
         $heldAtUnit = $this->slot(Assignment::factory()->create(), '2027-04-05');
@@ -126,6 +142,27 @@ class DashboardControllerTest extends TestCase
         $this->actingAsVerified($overseer)->get(route('dasbor'))->assertInertia(fn (AssertableInertia $page) => $page
             ->where('notifications.0.url', route('notifikasi.buka', $overseer->notifications()->sole()->id))
         );
+    }
+
+    /**
+     * Kepala SPI dibuat ulang dengan id lebih besar dari Auditor SPI, seperti di basis data yang sudah ada sebelum
+     * Langkah 2b, agar urutan id berbeda dari urutan baku RoleSlug.
+     */
+    public function test_assignment_notification_links_to_the_assignment_room_and_dual_roles_are_shown_in_standard_order(): void
+    {
+        Role::query()->where('slug', RoleSlug::KepalaSpi)->delete();
+        Role::factory()->create(['slug' => RoleSlug::KepalaSpi, 'name' => 'Kepala SPI', 'requires_two_factor' => true]);
+        $headOfSpi = User::factory()->withRole(RoleSlug::AuditorSpi)->withRole(RoleSlug::KepalaSpi)->withTwoFactor()->acceptedConfidentiality()->create();
+        $assignment = Assignment::factory()->create();
+        $headOfSpi->notify(new AssignmentStatusChanged($assignment, AuditAction::AssignmentReopened, $this->userWithRole(RoleSlug::DewanPengawas), 'Bukti baru.'));
+
+        $this->actingAsVerified($headOfSpi)->get(route('dasbor'))->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('auth.user.role', 'Kepala SPI, Auditor SPI')
+            ->where('notifications.0.url', route('notifikasi.buka', $headOfSpi->notifications()->sole()->id))
+        );
+        $this->actingAsVerified($headOfSpi)
+            ->get(route('notifikasi.buka', $headOfSpi->notifications()->sole()->id))
+            ->assertRedirect(route('penugasan.show', $assignment));
     }
 
     public function test_opening_a_notification_marks_it_read_and_goes_to_its_page(): void

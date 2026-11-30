@@ -35,18 +35,43 @@ class DocumentRequestPolicyTest extends TestCase
         return [$assignment, $requestsFolder];
     }
 
-    public function test_dewan_pengawas_and_assigned_auditor_can_create_and_view_requests(): void
+    public function test_kepala_spi_and_assigned_auditor_can_create_view_and_change_the_deadline_of_requests(): void
     {
         $auditor = User::factory()->withRole(RoleSlug::AuditorSpi)->create();
-        $dewanPengawas = User::factory()->withRole(RoleSlug::DewanPengawas)->create();
+        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->create();
         [$assignment] = $this->assignmentWithRequestsFolder($auditor);
         $documentRequest = DocumentRequest::factory()->for($assignment)->create();
 
-        foreach ([$auditor, $dewanPengawas] as $user) {
+        foreach ([$auditor, $headOfSpi] as $user) {
             $this->assertTrue($user->can('create', [DocumentRequest::class, $assignment]));
             $this->assertTrue($user->can('viewAny', [DocumentRequest::class, $assignment]));
             $this->assertTrue($user->can('view', $documentRequest));
+            $this->assertTrue($user->can('updateDueDate', $documentRequest));
         }
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function oversightOperationalSwitch(): array
+    {
+        return [
+            'hak operasional aktif' => [true],
+            'hak operasional nonaktif' => [false],
+        ];
+    }
+
+    #[DataProvider('oversightOperationalSwitch')]
+    public function test_dewan_pengawas_creates_requests_only_while_the_switch_is_on_and_never_changes_the_deadline(bool $isOperational): void
+    {
+        config(['peran.dewan_pengawas_operasional' => $isOperational]);
+        $dewanPengawas = User::factory()->withRole(RoleSlug::DewanPengawas)->create();
+        [$assignment] = $this->assignmentWithRequestsFolder();
+        $documentRequest = DocumentRequest::factory()->for($assignment)->create();
+
+        $this->assertSame($isOperational, $dewanPengawas->can('create', [DocumentRequest::class, $assignment]));
+        $this->assertTrue($dewanPengawas->can('view', $documentRequest));
+        $this->assertFalse($dewanPengawas->can('updateDueDate', $documentRequest));
     }
 
     public function test_auditor_not_assigned_to_the_assignment_cannot_create_or_view_requests(): void

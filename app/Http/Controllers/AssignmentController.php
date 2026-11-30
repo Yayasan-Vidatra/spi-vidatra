@@ -37,7 +37,7 @@ class AssignmentController extends Controller
             ->with(['unit', 'teamLead'])
             ->where('status', $isArchiveTab ? AssignmentStatus::Ditutup : AssignmentStatus::Aktif)
             // Sama dengan AssignmentPolicy::view: auditor hanya melihat penugasan tempat ia ditunjuk.
-            ->unless($user->hasRole(RoleSlug::DewanPengawas), fn (Builder $query) => $query->whereMember($user))
+            ->unless($user->seesAllAssignments(), fn (Builder $query) => $query->whereMember($user))
             ->orderByDesc('year')
             ->orderByDesc('sequence_number')
             ->get();
@@ -197,7 +197,7 @@ class AssignmentController extends Controller
     {
         return User::query()
             ->where('is_active', true)
-            ->whereRelation('role', 'slug', RoleSlug::AuditorSpi)
+            ->whereRelation('roles', 'slug', RoleSlug::AuditorSpi)
             ->orderBy('name')
             ->get();
     }

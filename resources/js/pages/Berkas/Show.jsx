@@ -122,7 +122,7 @@ function DeleteFile({ file }) {
             {({ processing }) => (
                 <>
                     <span className="text-sm text-red-800">
-                        Berkas dan semua versinya pindah ke Tempat Sampah. Hanya Dewan Pengawas yang bisa memulihkannya dalam 30 hari.
+                        Berkas dan semua versinya pindah ke Tempat Sampah. Kepala SPI atau Dewan Pengawas bisa memulihkannya.
                     </span>
                     <button type="submit" disabled={processing} className="rounded-md bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-800">
                         Ya, hapus
