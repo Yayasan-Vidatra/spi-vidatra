@@ -34,6 +34,19 @@ return [
     'preview_mime_types' => ['application/pdf', 'image/jpeg', 'image/png'],
 
     /*
+    | ZIP bersandi ditolak karena isinya tidak bisa dipindai (Rancangan r2
+    | Bagian 6.4, P6). Batas jumlah entri dan ukuran total hasil ekstrak
+    | menolak ZIP bom sebelum sampai ke clamd, dan tidak boleh melebihi
+    | MaxFiles (bawaan 10000) dan MaxScanSize (105M) di clamd.conf agar seluruh
+    | isi ZIP terpindai. ZIP bersandi di dalam ZIP ditangkap clamd
+    | (AlertEncryptedArchive yes). Lihat README bagian ClamAV.
+    */
+
+    'zip_max_entries' => 10_000,
+
+    'zip_max_uncompressed_mb' => 100,
+
+    /*
     |--------------------------------------------------------------------------
     | Format slot permintaan dokumen (US-15)
     |--------------------------------------------------------------------------

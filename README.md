@@ -885,9 +885,12 @@ ClamAV dipakai bersama SIGAP, jadi batas di `/etc/clamav/clamd.conf` harus **min
 StreamMaxLength 105M
 MaxFileSize 105M
 MaxScanSize 105M
+AlertEncryptedArchive yes
 ```
 
 Lalu `sudo systemctl restart clamav-daemon`. Jika batas ini lebih kecil dari berkas yang diunggah, clamd membalas `INSTREAM size limit exceeded` dan berkas tetap berstatus **Menunggu pindai** (tidak pernah dianggap bersih), sehingga tidak bisa dibuka atau diunduh.
+
+ZIP bersandi (Rancangan r2 Bagian 6.4, P6): aplikasi menolak ZIP yang entrinya bersandi saat validasi unggah, juga ZIP yang berisi lebih dari 10.000 entri atau lebih dari 100 MB setelah diekstrak (`berkas.zip_max_entries`, `berkas.zip_max_uncompressed_mb`; keduanya tidak boleh melebihi `MaxFiles` dan `MaxScanSize` di atas agar seluruh isi ZIP terpindai). ZIP bersandi yang tersembunyi di dalam ZIP lain hanya terlihat oleh clamd, jadi `AlertEncryptedArchive yes` wajib: clamd melaporkannya sebagai `Heuristics.Encrypted.Zip` dan berkas dikarantina. Skrip deploy Langkah 6 harus memeriksa baris ini. Karena clamd dipakai bersama, opsi ini juga berlaku untuk unggahan SIGAP.
 
 ### Queue worker
 

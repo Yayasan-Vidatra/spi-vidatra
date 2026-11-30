@@ -231,6 +231,51 @@ class FileControllerTest extends TestCase
         Storage::disk(config('berkas.disk'))->assertDirectoryEmpty('/');
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>, array<string, string>, ?string, string}>
+     */
+    public static function refusedZipFiles(): array
+    {
+        return [
+            'password protected' => [[], ['catatan.txt' => 'isi'], 'sandi', 'Berkas ZIP Bukti.zip dilindungi sandi sehingga isinya tidak bisa dipindai antivirus. Unggah ZIP tanpa sandi.'],
+            'too many entries' => [['berkas.zip_max_entries' => 2], ['a.txt' => 'a', 'b.txt' => 'b', 'c.txt' => 'c'], null, 'Berkas ZIP Bukti.zip berisi lebih dari 2 berkas. Pecah menjadi beberapa ZIP.'],
+            'too large once extracted' => [['berkas.zip_max_uncompressed_mb' => 1], ['besar.txt' => str_repeat('a', 1024 * 1024 + 1)], null, 'Isi berkas ZIP Bukti.zip lebih dari 1 MB setelah diekstrak. Pecah menjadi beberapa ZIP.'],
+        ];
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     * @param  array<string, string>  $entries
+     */
+    #[DataProvider('refusedZipFiles')]
+    public function test_rejects_zip_files_that_cannot_be_fully_scanned(array $config, array $entries, ?string $password, string $expectedMessage): void
+    {
+        config($config);
+        $this->fakeFileDisk();
+        [$auditor, , $folder] = $this->auditorWithFolder();
+
+        $response = $this->actingAsVerified($auditor)->post(route('folder.berkas.store', $folder), [
+            'files' => [UploadedFile::fake()->createWithContent('Bukti.zip', $this->zipContent($entries, $password))],
+        ]);
+
+        $response->assertSessionHasErrors(['files.0' => $expectedMessage]);
+        $this->assertSame(0, File::query()->count());
+    }
+
+    public function test_accepts_a_zip_within_the_limits(): void
+    {
+        config(['berkas.zip_max_entries' => 2]);
+        $this->fakeFileDisk();
+        [$auditor, , $folder] = $this->auditorWithFolder();
+
+        $response = $this->actingAsVerified($auditor)->post(route('folder.berkas.store', $folder), [
+            'files' => [UploadedFile::fake()->createWithContent('Bukti.zip', $this->zipContent(['a.txt' => 'a', 'b.txt' => 'b']))],
+        ]);
+
+        $response->assertSessionHasNoErrors();
+        $this->assertSame(1, File::query()->count());
+    }
+
     public function test_rejects_a_file_type_that_is_not_allowed(): void
     {
         $this->fakeFileDisk();
