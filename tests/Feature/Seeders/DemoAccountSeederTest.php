@@ -156,6 +156,12 @@ class DemoAccountSeederTest extends TestCase
             'pic unit without a unit' => ['auditor@vidatra.sch.id:auditor-spi,tu@vidatra.sch.id:pic-unit', 'wajib memakai format email:pic-unit:kode-unit'],
             'pic unit with an unknown unit' => ['tu@vidatra.sch.id:pic-unit:SMK', 'kode unit salah satu dari: SD, SMP, SMA, PH, YYS'],
             'unit for a role other than pic unit' => ['auditor@vidatra.sch.id:auditor-spi:SD', 'Kode unit hanya untuk peran pic-unit'],
+            'unknown role in a combination' => ['kepala@vidatra.sch.id:kepala-spi+root', 'Peran harus salah satu dari'],
+            'dewan pengawas with kepala spi' => ['dp@vidatra.sch.id:dewan-pengawas+kepala-spi', 'Kombinasi peran dewan-pengawas+kepala-spi tidak diizinkan. Satu akun hanya memegang satu peran, kecuali kepala-spi+auditor-spi'],
+            'auditor spi with pic unit' => ['tu@vidatra.sch.id:auditor-spi+pic-unit:SD', 'Kombinasi peran auditor-spi+pic-unit tidak diizinkan'],
+            'kepala spi with pengurus yayasan' => ['k@vidatra.sch.id:kepala-spi+pengurus-yayasan', 'Kombinasi peran kepala-spi+pengurus-yayasan tidak diizinkan'],
+            'chair marker on another role' => ['kepala@vidatra.sch.id:kepala-spi:ketua', 'Penanda ketua hanya untuk peran dewan-pengawas'],
+            'two chairs' => ['a@vidatra.sch.id:dewan-pengawas:ketua,b@vidatra.sch.id:dewan-pengawas:ketua', 'hanya satu akun yang boleh bertanda ketua'],
         ];
     }
 
@@ -204,6 +210,58 @@ class DemoAccountSeederTest extends TestCase
         $this->assertTrue($superAdmin->fresh()->hasRole(RoleSlug::SuperAdmin));
         $this->assertDatabaseMissing('users', ['email' => 'auditor@vidatra.sch.id']);
         $this->assertDatabaseCount('audit_logs', 0);
+    }
+
+    public function test_assigns_the_example_accounts_including_dual_roles_and_the_oversight_chair(): void
+    {
+        $this->runSeederIn('local', implode(',', [
+            'salsa@vidatra.sch.id:dewan-pengawas:ketua',
+            'adminyayasan1@vidatra.sch.id:auditor-spi',
+            'adminyayasan2@vidatra.sch.id:auditor-spi+kepala-spi',
+            'adminyayasan3@vidatra.sch.id:pic-unit:SMP',
+        ]));
+
+        $chair = User::query()->where('email', 'salsa@vidatra.sch.id')->sole();
+        $headOfSpi = User::query()->where('email', 'adminyayasan2@vidatra.sch.id')->sole();
+        $this->assertTrue($chair->isOversightChair());
+        $this->assertFalse(User::query()->where('email', 'adminyayasan1@vidatra.sch.id')->sole()->isOversightChair());
+        $this->assertTrue($headOfSpi->hasRole(RoleSlug::KepalaSpi));
+        $this->assertTrue($headOfSpi->hasRole(RoleSlug::AuditorSpi));
+        $this->assertCount(2, $headOfSpi->roles);
+        $this->assertSame($this->unit('SMP')->id, User::query()->where('email', 'adminyayasan3@vidatra.sch.id')->sole()->unit_id);
+        $this->assertSame('dewan-pengawas:ketua', $this->assertAuditLogged(AuditAction::DemoRoleAssigned, $chair)->properties['to']);
+        $this->assertSame('kepala-spi+auditor-spi', $this->assertAuditLogged(AuditAction::DemoRoleAssigned, $headOfSpi)->properties['to']);
+
+        $this->runSeederIn('local', 'salsa@vidatra.sch.id:dewan-pengawas:ketua,adminyayasan2@vidatra.sch.id:kepala-spi+auditor-spi');
+
+        $this->assertDatabaseCount('audit_logs', 4);
+    }
+
+    public function test_changing_from_one_role_to_the_dual_role_replaces_the_roles_and_logs_both(): void
+    {
+        $user = User::factory()->withRole(RoleSlug::AuditorSpi)->create(['email' => 'auditor@vidatra.sch.id']);
+
+        $this->runSeederIn('local', 'auditor@vidatra.sch.id:kepala-spi+auditor-spi');
+
+        $this->assertEqualsCanonicalizing(['kepala-spi', 'auditor-spi'], $user->fresh()->roles->map(fn ($role) => $role->slug->value)->all());
+        $log = $this->assertAuditLogged(AuditAction::DemoRoleAssigned, $user);
+        $this->assertSame('auditor-spi', $log->properties['from']);
+        $this->assertSame('kepala-spi+auditor-spi', $log->properties['to']);
+    }
+
+    public function test_refuses_a_second_oversight_chair_before_changing_anything(): void
+    {
+        User::factory()->withRole(RoleSlug::DewanPengawas, isChair: true)->create(['email' => 'ketua@vidatra.sch.id']);
+
+        try {
+            $this->runSeederIn('local', 'auditor@vidatra.sch.id:auditor-spi,dp@vidatra.sch.id:dewan-pengawas:ketua');
+            $this->fail('DemoAccountSeeder seharusnya menolak Ketua kedua.');
+        } catch (RuntimeException $exception) {
+            $this->assertStringContainsString('ketua@vidatra.sch.id sudah menjadi Ketua Dewan Pengawas', $exception->getMessage());
+        }
+
+        $this->assertDatabaseMissing('users', ['email' => 'dp@vidatra.sch.id']);
+        $this->assertDatabaseMissing('users', ['email' => 'auditor@vidatra.sch.id']);
     }
 
     private function unit(string $code): Unit
