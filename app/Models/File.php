@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\Classification;
 use App\Enums\EncryptionSyncStatus;
 use App\Enums\RoleSlug;
+use Carbon\CarbonInterface;
 use Database\Factories\FileFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -100,6 +101,19 @@ class File extends Model
     public function deleter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'deleted_by');
+    }
+
+    /**
+     * Saat berkas di Tempat Sampah boleh dihapus permanen: tanggal hapus + masa simpan (F-12 r2).
+     */
+    public function readyForPurgeAt(): ?CarbonInterface
+    {
+        return $this->deleted_at?->copy()->addDays(config('berkas.trash_retention_days'));
+    }
+
+    public function isReadyForPurge(): bool
+    {
+        return $this->trashed() && ! $this->readyForPurgeAt()->isFuture();
     }
 
     /**

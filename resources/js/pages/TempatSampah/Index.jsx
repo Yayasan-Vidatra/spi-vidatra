@@ -53,8 +53,8 @@ export default function Index({ files, retentionDays }) {
             <Head title="Tempat Sampah" />
             <h1 className="text-2xl font-semibold">Tempat Sampah</h1>
             <p className="mt-1 text-sm text-gray-600">
-                Kepala SPI dan Dewan Pengawas bisa memulihkan berkas terhapus. Setelah {retentionDays} hari berkas berstatus siap dihapus permanen;
-                penghapusan permanen hanya oleh Dewan Pengawas, tidak otomatis. Berkas dari penugasan yang ditutup tetap di sini sampai penugasan dibuka
+                Kepala SPI dan Dewan Pengawas bisa memulihkan berkas terhapus. Setelah {retentionDays} hari berkas berstatus siap dihapus permanen
+                dan baru saat itu bisa dihapus permanen, hanya oleh Dewan Pengawas dan tidak otomatis. Berkas dari penugasan yang ditutup tetap di sini sampai penugasan dibuka
                 kembali.
             </p>
 

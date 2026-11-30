@@ -2,10 +2,12 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\RoleSlug;
 use App\Models\Assignment;
 use App\Models\DocumentRequest;
 use App\Models\File;
 use App\Models\Folder;
+use App\Models\Role;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -47,7 +49,7 @@ class HandleInertiaRequests extends Middleware
                 'user' => $user === null ? null : [
                     'name' => $user->name,
                     'email' => $user->email,
-                    'role' => $user->roles->pluck('name')->implode(', '),
+                    'role' => $user->roles->sortBy(fn (Role $role): int => array_search($role->slug, RoleSlug::cases(), true))->pluck('name')->implode(', '),
                     'unread_notification_count' => $user->unreadNotifications()->count(),
                 ],
                 'can' => [

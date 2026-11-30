@@ -230,6 +230,7 @@ class FilePolicyTest extends TestCase
         $file->delete();
 
         $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->create();
+        $this->travel(30)->days();
 
         $this->assertFalse($dewanPengawas->can('view', $file));
         $this->assertFalse($dewanPengawas->can('delete', $file));
@@ -258,6 +259,7 @@ class FilePolicyTest extends TestCase
         config(['peran.dewan_pengawas_operasional' => $isOperational]);
         $file = File::factory()->for(Folder::factory()->for(Assignment::factory()))->withVersion()->create();
         $file->delete();
+        $this->travel(30)->days();
 
         $this->assertTrue($this->dewanPengawas()->can('restore', $file));
         $this->assertTrue($this->dewanPengawas()->can('forceDelete', $file));
@@ -275,11 +277,30 @@ class FilePolicyTest extends TestCase
         $assignment->forceFill(['status' => 'ditutup', 'closed_at' => now()])->save();
         $folder->forceFill(['is_locked' => true])->save();
         $file->setRelation('folder', $folder->fresh());
+        $this->travel(30)->days();
 
         foreach ([$this->dewanPengawas(), User::factory()->withRole(RoleSlug::KepalaSpi)->create()] as $user) {
             $this->assertFalse($user->can('restore', $file));
             $this->assertFalse($user->can('forceDelete', $file));
         }
+    }
+
+    public function test_dewan_pengawas_purges_only_after_thirty_days_in_the_trash(): void
+    {
+        $this->freezeSecond();
+        $file = File::factory()->for(Folder::factory()->create())->withVersion()->create();
+        $file->delete();
+        $dewanPengawas = $this->dewanPengawas();
+
+        $this->travel(30)->days();
+        $this->travel(-1)->second();
+        $this->assertFalse($file->isReadyForPurge());
+        $this->assertFalse($dewanPengawas->can('forceDelete', $file));
+        $this->assertTrue($dewanPengawas->can('restore', $file));
+
+        $this->travel(1)->second();
+        $this->assertTrue($file->isReadyForPurge());
+        $this->assertTrue($dewanPengawas->can('forceDelete', $file));
     }
 
     public function test_active_file_cannot_be_restored_or_purged(): void

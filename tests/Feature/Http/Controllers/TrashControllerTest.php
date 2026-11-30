@@ -67,7 +67,23 @@ class TrashControllerTest extends TestCase
             ->where('files.data.1.is_ready_for_purge', false)
             ->where('files.data.1.is_in_closed_assignment', false)
             ->where('files.data.1.can.restore', true)
-            ->where('files.data.1.can.forceDelete', true));
+            ->where('files.data.1.can.forceDelete', false));
+    }
+
+    public function test_dewan_pengawas_cannot_purge_before_thirty_days_in_the_trash(): void
+    {
+        $this->fakeFileDisk();
+        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $file = $this->trashedFile(Folder::factory()->create(), $dewanPengawas);
+        $this->travel(29)->days();
+
+        $this->actingAsVerified($dewanPengawas)->get(route('tempat-sampah.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('files.data.0.is_ready_for_purge', false)
+            ->where('files.data.0.can.forceDelete', false));
+        $this->actingAsVerified($dewanPengawas)->delete(route('tempat-sampah.destroy', $file))->assertForbidden();
+
+        $this->assertTrue($file->fresh()->trashed());
+        $this->assertDatabaseMissing('audit_logs', ['action' => AuditAction::FilePurged->value]);
     }
 
     public function test_auditor_sees_only_trashed_files_of_their_assignments_without_actions(): void
@@ -199,6 +215,7 @@ class TrashControllerTest extends TestCase
         $quarantined = FileVersion::factory()->for($file)->create(['storage_path' => 'karantina/'.fake()->uuid()]);
         Storage::disk(config('berkas.disk'))->put($quarantined->storage_path, 'virus');
         $paths = [$file->currentVersion->storage_path, $quarantined->storage_path];
+        $this->travel(30)->days();
 
         $response = $this->actingAsVerified($dewanPengawas)->delete(route('tempat-sampah.destroy', $file));
 

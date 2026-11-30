@@ -63,7 +63,7 @@ Aturan yang berlaku untuk semua langkah:
   2. Satu-satunya peran ganda adalah kepala-spi+auditor-spi. Kombinasi lain ditolak dengan pesan yang jelas di DemoAccountSeeder, `akun:tetapkan-peran`, dan nanti di US-22.
   3. Semua peran hanya menghapus berkas yang semua versinya ia unggah; penghapusan berkas milik orang lain menunggu alur pengajuan hapus di Langkah 4 (log deviasi).
   4. Untuk sementara Dewan Pengawas membuka kembali penugasan langsung, dengan alasan wajib, tercatat di log, dan Kepala SPI diberi tahu (log deviasi, sampai Langkah 4).
-  5. Hapus permanen manual hanya oleh Dewan Pengawas sampai Langkah 4.
+  5. Hapus permanen manual hanya oleh Dewan Pengawas sampai Langkah 4, dan baru setelah 30 hari di Tempat Sampah (F-12 r2; diputuskan 30 Nov 2026).
   6. `berkas:kosongkan-sampah` dan jadwalnya dihapus; "Siap dihapus permanen" dihitung dari tanggal hapus + 30 hari; berkas buangan dari penugasan yang kemudian ditutup tetap di Tempat Sampah sampai penugasan dibuka kembali.
   7. `config/peran.php` `dewan_pengawas_operasional` = true: Dewan Pengawas tetap membuat subfolder, mengunggah, dan membuat permintaan dokumen. Nilainya menunggu keputusan pimpinan (r2 Bagian 10.3). Memeriksa slot dan mengubah tenggat tidak termasuk.
   8. DEMO_ACCOUNTS memakai `email:peran[+peran][:kode-unit|ketua]`, misalnya `salsa@vidatra.sch.id:dewan-pengawas:ketua`, `adminyayasan2@vidatra.sch.id:kepala-spi+auditor-spi`. Bootstrap: `akun:tetapkan-peran <email> super-admin` atau `akun:tetapkan-peran <email> dewan-pengawas:ketua`. Kepala SPI di produksi lewat US-22.

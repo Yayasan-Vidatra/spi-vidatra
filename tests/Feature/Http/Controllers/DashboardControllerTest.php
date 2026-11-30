@@ -10,6 +10,7 @@ use App\Models\Assignment;
 use App\Models\DocumentRequest;
 use App\Models\Escalation;
 use App\Models\RequestItem;
+use App\Models\Role;
 use App\Models\Unit;
 use App\Models\User;
 use App\Notifications\AssignmentStatusChanged;
@@ -143,9 +144,15 @@ class DashboardControllerTest extends TestCase
         );
     }
 
-    public function test_assignment_notification_links_to_the_assignment_room_and_dual_roles_are_shown(): void
+    /**
+     * Kepala SPI dibuat ulang dengan id lebih besar dari Auditor SPI, seperti di basis data yang sudah ada sebelum
+     * Langkah 2b, agar urutan id berbeda dari urutan baku RoleSlug.
+     */
+    public function test_assignment_notification_links_to_the_assignment_room_and_dual_roles_are_shown_in_standard_order(): void
     {
-        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->withTwoFactor()->acceptedConfidentiality()->create();
+        Role::query()->where('slug', RoleSlug::KepalaSpi)->delete();
+        Role::factory()->create(['slug' => RoleSlug::KepalaSpi, 'name' => 'Kepala SPI', 'requires_two_factor' => true]);
+        $headOfSpi = User::factory()->withRole(RoleSlug::AuditorSpi)->withRole(RoleSlug::KepalaSpi)->withTwoFactor()->acceptedConfidentiality()->create();
         $assignment = Assignment::factory()->create();
         $headOfSpi->notify(new AssignmentStatusChanged($assignment, AuditAction::AssignmentReopened, $this->userWithRole(RoleSlug::DewanPengawas), 'Bukti baru.'));
 

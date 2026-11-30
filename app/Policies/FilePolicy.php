@@ -130,12 +130,13 @@ class FilePolicy
     }
 
     /**
-     * Hapus permanen manual hanya oleh Dewan Pengawas (US-13) sampai alur persetujuan hapus di Langkah 4, dengan
-     * aturan folder yang sama seperti pulihkan: tidak untuk berkas penugasan yang ditutup (KF-13).
+     * Hapus permanen manual hanya oleh Dewan Pengawas (US-13) sampai alur persetujuan hapus di Langkah 4, dan baru
+     * setelah 30 hari di Tempat Sampah (F-12 r2), dengan aturan folder yang sama seperti pulihkan: tidak untuk
+     * berkas penugasan yang ditutup (KF-13).
      */
     public function forceDelete(User $user, File $file): bool
     {
-        return $file->trashed()
+        return $file->isReadyForPurge()
             && $user->hasRole(RoleSlug::DewanPengawas)
             && $this->canSee($user, $file)
             && $this->folderAcceptsChanges($file->folder);

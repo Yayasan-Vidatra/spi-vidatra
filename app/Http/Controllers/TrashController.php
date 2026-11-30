@@ -15,7 +15,7 @@ use Inertia\Response;
 
 /**
  * H-14 Tempat Sampah (US-13). Dewan Pengawas dan Kepala SPI melihat semua berkas terhapus dan memulihkannya;
- * hanya Dewan Pengawas yang menghapus permanen. Auditor SPI hanya melihat berkas terhapus dari penugasannya,
+ * hanya Dewan Pengawas yang menghapus permanen, setelah 30 hari di Tempat Sampah. Auditor SPI hanya melihat berkas terhapus dari penugasannya,
  * dengan aturan Rahasia yang sama.
  */
 class TrashController extends Controller
@@ -49,8 +49,8 @@ class TrashController extends Controller
                 'version_number' => $file->currentVersion?->version_number,
                 'deleted_by' => $file->deleter?->name,
                 'deleted_at' => $file->deleted_at->toIso8601String(),
-                'ready_for_purge_at' => $file->deleted_at->copy()->addDays($retentionDays)->toIso8601String(),
-                'is_ready_for_purge' => $file->deleted_at->copy()->addDays($retentionDays)->isPast(),
+                'ready_for_purge_at' => $file->readyForPurgeAt()->toIso8601String(),
+                'is_ready_for_purge' => $file->isReadyForPurge(),
                 'is_in_closed_assignment' => (bool) $file->folder->assignment?->isClosed(),
                 'can' => [
                     'restore' => $user->can('restore', $file),
