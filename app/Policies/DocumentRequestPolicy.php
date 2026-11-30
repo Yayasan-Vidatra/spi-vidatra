@@ -11,8 +11,9 @@ use App\Models\User;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Hak akses permintaan dokumen (US-15 sampai US-18, Rancangan Bagian 4): dibuat dan dipantau oleh Dewan
- * Pengawas dan auditor yang ditunjuk di penugasannya. Dicek di server di setiap permintaan.
+ * Hak akses permintaan dokumen (US-15 sampai US-18, Rancangan r2 Bagian 4): dibuat dan dipantau oleh Kepala SPI
+ * dan auditor yang ditunjuk di penugasannya, dan dibuat Dewan Pengawas selama hak operasionalnya aktif. Dicek di
+ * server di setiap permintaan.
  */
 class DocumentRequestPolicy
 {
@@ -46,18 +47,19 @@ class DocumentRequestPolicy
     }
 
     /**
-     * Ubah tenggat (US-18, keputusan 5): untuk sementara Dewan Pengawas dan auditor yang ditunjuk, dengan syarat
-     * yang sama seperti membuat permintaan, selama permintaan masih Terbuka. Pengalihan ke Kepala SPI di Langkah 2b.
+     * Ubah tenggat (US-18): Kepala SPI dan auditor yang ditunjuk (Rancangan r2 Bagian 11), dengan syarat yang sama
+     * seperti membuat permintaan, selama permintaan masih Terbuka. Dewan Pengawas tidak mengubah tenggat.
      */
     public function updateDueDate(User $user, DocumentRequest $documentRequest): bool
     {
         return $documentRequest->status === DocumentRequestStatus::Terbuka
+            && Gate::forUser($user)->allows('conduct', $documentRequest->assignment)
             && $this->create($user, $documentRequest->assignment);
     }
 
     /**
      * Permintaan baru membuat subfolder di "02 Permintaan Dokumen", jadi pembuat harus boleh membuat
-     * subfolder di sana: Dewan Pengawas atau auditor yang ditunjuk, selama penugasan belum ditutup dan
+     * subfolder di sana (FolderPolicy::createSubfolder), selama penugasan belum ditutup dan
      * folder itu belum terkunci. Auditor tanpa akses Rahasia ditolak bila folder 02 berlabel Rahasia.
      */
     public function create(User $user, Assignment $assignment): bool

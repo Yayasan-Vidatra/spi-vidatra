@@ -206,11 +206,20 @@ class FilePolicyTest extends TestCase
         FileVersion::factory()->for($sharedFile)->create(['uploaded_by' => $dewanPengawas->id]);
         $generalFile = $this->fileIn(Folder::query()->whereNull('assignment_id')->where('name', 'Templat')->sole());
 
+        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->create();
+        $headOfSpiFile = File::factory()->for($folder)->create(['created_by' => $headOfSpi->id]);
+        FileVersion::factory()->for($headOfSpiFile)->create(['uploaded_by' => $headOfSpi->id]);
+
         $this->assertTrue($auditor->can('delete', $ownFile));
         $this->assertFalse($auditor->can('delete', $sharedFile));
         $this->assertFalse($auditor->can('delete', $generalFile));
-        $this->assertTrue($dewanPengawas->can('delete', $sharedFile));
-        $this->assertTrue($dewanPengawas->can('delete', $generalFile));
+        $this->assertTrue($headOfSpi->can('delete', $headOfSpiFile));
+        // Berkas milik orang lain menunggu alur pengajuan hapus di Langkah 4 (log deviasi).
+        foreach ([$dewanPengawas, $headOfSpi] as $user) {
+            $this->assertFalse($user->can('delete', $ownFile));
+            $this->assertFalse($user->can('delete', $sharedFile));
+            $this->assertFalse($user->can('delete', $generalFile));
+        }
     }
 
     public function test_trashed_file_can_only_be_restored_or_purged_by_dewan_pengawas(): void
@@ -220,12 +229,57 @@ class FilePolicyTest extends TestCase
         $file = File::factory()->for(Folder::factory()->for(Assignment::factory()->withAuditor($auditor))->create())->withVersion()->create(['created_by' => $auditor->id]);
         $file->delete();
 
+        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->create();
+
         $this->assertFalse($dewanPengawas->can('view', $file));
         $this->assertFalse($dewanPengawas->can('delete', $file));
         $this->assertTrue($dewanPengawas->can('restore', $file));
         $this->assertTrue($dewanPengawas->can('forceDelete', $file));
+        $this->assertTrue($headOfSpi->can('restore', $file));
+        $this->assertFalse($headOfSpi->can('forceDelete', $file));
         $this->assertFalse($auditor->can('restore', $file));
         $this->assertFalse($auditor->can('forceDelete', $file));
+    }
+
+    /**
+     * @return array<string, array{bool}>
+     */
+    public static function oversightOperationalSwitch(): array
+    {
+        return [
+            'hak operasional aktif' => [true],
+            'hak operasional nonaktif' => [false],
+        ];
+    }
+
+    #[DataProvider('oversightOperationalSwitch')]
+    public function test_dewan_pengawas_restores_and_purges_regardless_of_the_operational_switch(bool $isOperational): void
+    {
+        config(['peran.dewan_pengawas_operasional' => $isOperational]);
+        $file = File::factory()->for(Folder::factory()->for(Assignment::factory()))->withVersion()->create();
+        $file->delete();
+
+        $this->assertTrue($this->dewanPengawas()->can('restore', $file));
+        $this->assertTrue($this->dewanPengawas()->can('forceDelete', $file));
+    }
+
+    /**
+     * Berkas buangan dari penugasan yang kemudian ditutup tetap di Tempat Sampah sampai penugasan dibuka kembali (KF-13).
+     */
+    public function test_trashed_file_of_an_assignment_closed_later_cannot_be_restored_or_purged(): void
+    {
+        $assignment = Assignment::factory()->create();
+        $folder = Folder::factory()->for($assignment)->create();
+        $file = File::factory()->for($folder)->withVersion()->create();
+        $file->delete();
+        $assignment->forceFill(['status' => 'ditutup', 'closed_at' => now()])->save();
+        $folder->forceFill(['is_locked' => true])->save();
+        $file->setRelation('folder', $folder->fresh());
+
+        foreach ([$this->dewanPengawas(), User::factory()->withRole(RoleSlug::KepalaSpi)->create()] as $user) {
+            $this->assertFalse($user->can('restore', $file));
+            $this->assertFalse($user->can('forceDelete', $file));
+        }
     }
 
     public function test_active_file_cannot_be_restored_or_purged(): void

@@ -179,15 +179,26 @@ class RequestItemReviewControllerTest extends TestCase
         $this->assertNull($escalation->fresh()->resolved_at);
     }
 
-    public function test_dewan_pengawas_can_review(): void
+    public function test_kepala_spi_can_review(): void
+    {
+        $item = $this->uploadedSlot();
+
+        $this->actingAsVerified($this->userWithRole(RoleSlug::KepalaSpi))
+            ->post($this->reviewUrl($item), $this->payload($item))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(RequestItemStatus::Diterima, $item->fresh()->status);
+    }
+
+    public function test_dewan_pengawas_cannot_review(): void
     {
         $item = $this->uploadedSlot();
 
         $this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas))
             ->post($this->reviewUrl($item), $this->payload($item))
-            ->assertSessionHasNoErrors();
+            ->assertForbidden();
 
-        $this->assertSame(RequestItemStatus::Diterima, $item->fresh()->status);
+        $this->assertSame(RequestItemStatus::Diunggah, $item->fresh()->status);
     }
 
     /**

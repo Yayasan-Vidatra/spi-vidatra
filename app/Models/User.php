@@ -8,6 +8,7 @@ use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -88,9 +89,35 @@ class User extends Authenticatable implements FilamentUser
         return $this->hasMany(ConfidentialityAcceptance::class);
     }
 
+    /**
+     * @param  Builder<self>  $query
+     */
+    public function scopeActiveWithRole(Builder $query, RoleSlug $roleSlug): void
+    {
+        $query->where('is_active', true)->whereRelation('roles', 'slug', $roleSlug);
+    }
+
     public function hasRole(RoleSlug $roleSlug): bool
     {
         return $this->roles->contains('slug', $roleSlug);
+    }
+
+    /**
+     * Dewan Pengawas (pengawas) dan Kepala SPI (pemilik ruang kerja) melihat semua penugasan, folder umum, dan isi
+     * Rahasia (Rancangan r2 Bagian 4). Auditor SPI hanya penugasan tempat ia ditunjuk.
+     */
+    public function seesAllAssignments(): bool
+    {
+        return $this->hasRole(RoleSlug::DewanPengawas) || $this->hasRole(RoleSlug::KepalaSpi);
+    }
+
+    /**
+     * Dewan Pengawas yang masih boleh membuat subfolder, mengunggah, dan membuat permintaan dokumen, selama
+     * config('peran.dewan_pengawas_operasional') aktif (Rancangan r2 Bagian 10.3).
+     */
+    public function hasOversightOperationalRights(): bool
+    {
+        return $this->hasRole(RoleSlug::DewanPengawas) && config('peran.dewan_pengawas_operasional');
     }
 
     /**

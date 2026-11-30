@@ -14,13 +14,13 @@ use Illuminate\Support\Facades\Gate;
 class FolderPolicy
 {
     /**
-     * Folder Rahasia, termasuk semua isinya, hanya terlihat oleh Dewan Pengawas dan
+     * Folder Rahasia, termasuk semua isinya, hanya terlihat oleh Dewan Pengawas, Kepala SPI, dan
      * auditor yang diberi akses Rahasia.
      */
     public function view(User $user, Folder $folder): bool
     {
         if ($folder->assignment_id === null) {
-            return $user->hasRole(RoleSlug::DewanPengawas)
+            return $user->seesAllAssignments()
                 || ($user->hasRole(RoleSlug::AuditorSpi) && ! $folder->isWithinConfidential());
         }
 
@@ -49,7 +49,7 @@ class FolderPolicy
 
     /**
      * Memindahkan folder keluar dari induk Rahasia sama dengan menurunkan klasifikasinya,
-     * karena isinya menjadi terlihat oleh auditor tanpa akses Rahasia; hanya Dewan Pengawas.
+     * karena isinya menjadi terlihat oleh auditor tanpa akses Rahasia; hanya Kepala SPI dan Dewan Pengawas.
      */
     public function moveTo(User $user, Folder $folder, Folder $target): bool
     {
@@ -61,7 +61,7 @@ class FolderPolicy
             && $folder->isWithinConfidential()
             && ! $target->isWithinConfidential();
 
-        return ! $leavesConfidentialParent || $user->hasRole(RoleSlug::DewanPengawas);
+        return ! $leavesConfidentialParent || $user->seesAllAssignments();
     }
 
     public function archive(User $user, Folder $folder): bool
@@ -71,7 +71,7 @@ class FolderPolicy
 
     /**
      * Without a target label this answers whether the user may change the label at all.
-     * Auditor tanpa akses Rahasia tidak bisa memberi label Rahasia, dan hanya Dewan Pengawas
+     * Auditor tanpa akses Rahasia tidak bisa memberi label Rahasia, dan hanya Kepala SPI dan Dewan Pengawas
      * yang bisa menurunkan label Rahasia.
      */
     public function changeLabel(User $user, Folder $folder, ?Classification $newClassification = null): bool
@@ -102,19 +102,19 @@ class FolderPolicy
         }
 
         return ! $currentClassification->isLoweredFromConfidential($newClassification)
-            || $user->hasRole(RoleSlug::DewanPengawas);
+            || $user->seesAllAssignments();
     }
 
     /**
-     * Regulasi dan Pedoman serta Templat: dilihat Dewan Pengawas dan Auditor SPI.
+     * Regulasi dan Pedoman serta Templat: dilihat Dewan Pengawas, Kepala SPI, dan Auditor SPI.
      */
     public function viewAnyGeneral(User $user): bool
     {
-        return $user->hasRole(RoleSlug::DewanPengawas) || $user->hasRole(RoleSlug::AuditorSpi);
+        return $user->seesAllAssignments() || $user->hasRole(RoleSlug::AuditorSpi);
     }
 
     /**
-     * Mengunggah berkas mengikuti aturan perubahan folder (US-09): di folder umum hanya Dewan Pengawas.
+     * Mengunggah berkas mengikuti aturan perubahan folder (US-09).
      */
     public function uploadFile(User $user, Folder $folder): bool
     {
@@ -122,13 +122,13 @@ class FolderPolicy
     }
 
     /**
-     * Whether the user may see content labelled Rahasia in this folder: Dewan Pengawas, or in an
+     * Whether the user may see content labelled Rahasia in this folder: Dewan Pengawas and Kepala SPI, or in an
      * assignment an auditor given confidential access.
      */
     public function accessConfidential(User $user, Folder $folder): bool
     {
         if ($folder->assignment_id === null) {
-            return $user->hasRole(RoleSlug::DewanPengawas);
+            return $user->seesAllAssignments();
         }
 
         return Gate::forUser($user)->allows('accessConfidential', $folder->assignment);
@@ -136,7 +136,7 @@ class FolderPolicy
 
     /**
      * Folder terkunci, folder terarsip, dan penugasan yang ditutup menolak semua perubahan.
-     * Folder umum di luar penugasan hanya dikelola Dewan Pengawas. Subfolder permintaan dokumen hanya
+     * Folder umum di luar penugasan dikelola Kepala SPI, dan Dewan Pengawas selama hak operasionalnya aktif. Subfolder permintaan dokumen hanya
      * diubah lewat alur slot (US-15 sampai US-17), sehingga berkas slot tidak bisa diunggah ulang, diberi
      * label, atau dihapus lewat H-05.
      */
@@ -147,7 +147,7 @@ class FolderPolicy
         }
 
         if ($folder->assignment_id === null) {
-            return $user->hasRole(RoleSlug::DewanPengawas);
+            return $user->hasRole(RoleSlug::KepalaSpi) || $user->hasOversightOperationalRights();
         }
 
         return Gate::forUser($user)->allows('manageFolders', $folder->assignment);

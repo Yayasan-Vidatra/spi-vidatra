@@ -90,13 +90,22 @@ class DocumentRequestDueDateControllerTest extends TestCase
         Notification::assertNotSentTo($otherUnitPic, DocumentRequestDueDateChanged::class);
     }
 
-    public function test_dewan_pengawas_can_change_the_deadline(): void
+    public function test_kepala_spi_can_change_the_deadline(): void
     {
-        $this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas))
+        $this->actingAsVerified($this->userWithRole(RoleSlug::KepalaSpi))
             ->patch($this->url(), ['due_date' => '2027-04-20', 'reason' => 'Diperpanjang.'])
             ->assertSessionHasNoErrors();
 
         $this->assertSame('2027-04-20', $this->documentRequest->fresh()->due_date->toDateString());
+    }
+
+    public function test_dewan_pengawas_cannot_change_the_deadline(): void
+    {
+        $this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas))
+            ->patch($this->url(), ['due_date' => '2027-04-20', 'reason' => 'Diperpanjang.'])
+            ->assertForbidden();
+
+        $this->assertSame('2027-04-12', $this->documentRequest->fresh()->due_date->toDateString());
     }
 
     public function test_escalations_already_forwarded_stay_as_they_are(): void

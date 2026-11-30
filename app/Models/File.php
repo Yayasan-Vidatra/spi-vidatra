@@ -169,7 +169,7 @@ class File extends Model
      */
     public function scopeVisibleTo(Builder $query, User $user): void
     {
-        if ($user->hasRole(RoleSlug::DewanPengawas)) {
+        if ($user->seesAllAssignments()) {
             return;
         }
 

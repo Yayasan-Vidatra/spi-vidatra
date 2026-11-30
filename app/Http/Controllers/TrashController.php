@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Actions\PurgeFile;
 use App\Actions\RestoreTrashedFile;
-use App\Enums\RoleSlug;
 use App\Models\File;
 use App\Services\FolderFileList;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,8 +14,9 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * H-14 Tempat Sampah (US-13). Dewan Pengawas melihat semua berkas terhapus serta memulihkan atau menghapus
- * permanen; Auditor SPI hanya melihat berkas terhapus dari penugasannya, dengan aturan Rahasia yang sama.
+ * H-14 Tempat Sampah (US-13). Dewan Pengawas dan Kepala SPI melihat semua berkas terhapus dan memulihkannya;
+ * hanya Dewan Pengawas yang menghapus permanen. Auditor SPI hanya melihat berkas terhapus dari penugasannya,
+ * dengan aturan Rahasia yang sama.
  */
 class TrashController extends Controller
 {
@@ -31,7 +31,7 @@ class TrashController extends Controller
 
         $files = File::onlyTrashed()
             ->visibleTo($user)
-            ->unless($user->hasRole(RoleSlug::DewanPengawas), fn (Builder $query) => $query
+            ->unless($user->seesAllAssignments(), fn (Builder $query) => $query
                 ->whereHas('folder', fn (Builder $folders) => $folders->whereNotNull('assignment_id')))
             ->with(['folder.assignment', 'deleter', 'currentVersion'])
             ->orderByDesc('deleted_at')

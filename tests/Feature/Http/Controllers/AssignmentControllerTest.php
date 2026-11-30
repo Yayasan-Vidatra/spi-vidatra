@@ -12,9 +12,11 @@ use App\Models\Folder;
 use App\Models\FolderTemplate;
 use App\Models\Unit;
 use App\Models\User;
+use App\Notifications\AssignmentStatusChanged;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
@@ -60,11 +62,11 @@ class AssignmentControllerTest extends TestCase
         return Assignment::query()->latest('id')->firstOrFail();
     }
 
-    public function test_dewan_pengawas_creates_assignment_with_code_and_standard_folders(): void
+    public function test_kepala_spi_creates_assignment_with_code_and_standard_folders(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
 
-        $response = $this->actingAsVerified($dewanPengawas)->post(route('penugasan.store'), $this->validPayload());
+        $response = $this->actingAsVerified($headOfSpi)->post(route('penugasan.store'), $this->validPayload());
 
         $assignment = Assignment::query()->sole();
         $response->assertRedirect(route('penugasan.show', $assignment));
@@ -72,19 +74,19 @@ class AssignmentControllerTest extends TestCase
         $this->assertSame('2026-01-SMP-Audit Keuangan Semester 1', $assignment->code);
         $this->assertSame(2026, $assignment->year);
         $this->assertSame('aktif', $assignment->status->value);
-        $this->assertSame($dewanPengawas->id, $assignment->created_by);
+        $this->assertSame($headOfSpi->id, $assignment->created_by);
         $this->assertSame(self::StandardFolderNames, $assignment->folders()->orderBy('id')->pluck('name')->all());
         $this->assertSame(['internal'], $assignment->folders()->pluck('classification')->map->value->unique()->values()->all());
         $this->assertSame(7, $assignment->folders()->whereNotNull('folder_template_id')->whereNull('parent_id')->count());
-        $this->assertAuditLogged(AuditAction::AssignmentCreated, $assignment, ['code' => $assignment->code, 'unit' => 'SMP'], $dewanPengawas);
+        $this->assertAuditLogged(AuditAction::AssignmentCreated, $assignment, ['code' => $assignment->code, 'unit' => 'SMP'], $headOfSpi);
     }
 
     public function test_new_assignment_appears_in_the_active_list(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
-        $assignment = $this->createAssignmentAs($dewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
+        $assignment = $this->createAssignmentAs($headOfSpi);
 
-        $response = $this->actingAsVerified($dewanPengawas)->get(route('penugasan.index'));
+        $response = $this->actingAsVerified($headOfSpi)->get(route('penugasan.index'));
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -97,11 +99,11 @@ class AssignmentControllerTest extends TestCase
 
     public function test_sequence_number_continues_within_a_year_and_restarts_in_a_new_year(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
-        $this->createAssignmentAs($dewanPengawas, ['title' => 'Audit Pertama']);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
+        $this->createAssignmentAs($headOfSpi, ['title' => 'Audit Pertama']);
 
-        $second = $this->createAssignmentAs($dewanPengawas, ['title' => 'Audit Kedua', 'unit_id' => Unit::query()->where('code', 'SD')->value('id')]);
-        $nextYear = $this->createAssignmentAs($dewanPengawas, ['title' => 'Audit Tahun Depan', 'start_date' => '2027-01-15', 'end_date' => null]);
+        $second = $this->createAssignmentAs($headOfSpi, ['title' => 'Audit Kedua', 'unit_id' => Unit::query()->where('code', 'SD')->value('id')]);
+        $nextYear = $this->createAssignmentAs($headOfSpi, ['title' => 'Audit Tahun Depan', 'start_date' => '2027-01-15', 'end_date' => null]);
 
         $this->assertSame('2026-02-SD-Audit Kedua', $second->code);
         $this->assertSame('2027-01-SMP-Audit Tahun Depan', $nextYear->code);
@@ -110,9 +112,9 @@ class AssignmentControllerTest extends TestCase
     public function test_standard_folders_follow_the_templates_stored_in_the_database(): void
     {
         FolderTemplate::query()->where('sort_order', 7)->update(['name' => '07 Pemantauan Rekomendasi']);
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
 
-        $assignment = $this->createAssignmentAs($dewanPengawas);
+        $assignment = $this->createAssignmentAs($headOfSpi);
 
         $this->assertTrue($assignment->folders()->where('name', '07 Pemantauan Rekomendasi')->exists());
         $this->assertFalse($assignment->folders()->where('name', '07 Tindak Lanjut')->exists());
@@ -120,10 +122,10 @@ class AssignmentControllerTest extends TestCase
 
     public function test_team_lead_becomes_a_member_and_the_assignment_is_logged(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
 
-        $assignment = $this->createAssignmentAs($dewanPengawas, ['team_lead_id' => $auditor->id]);
+        $assignment = $this->createAssignmentAs($headOfSpi, ['team_lead_id' => $auditor->id]);
 
         $this->assertSame($auditor->id, $assignment->team_lead_id);
         $this->assertDatabaseHas('assignment_members', [
@@ -140,10 +142,10 @@ class AssignmentControllerTest extends TestCase
 
     public function test_retries_with_a_fresh_sequence_number_when_another_creation_takes_it_first(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $unit = Unit::query()->where('code', 'SMP')->firstOrFail();
         $insertAttempts = 0;
-        Assignment::creating(function (Assignment $assignment) use (&$insertAttempts, $unit, $dewanPengawas): void {
+        Assignment::creating(function (Assignment $assignment) use (&$insertAttempts, $unit, $headOfSpi): void {
             if (++$insertAttempts === 1) {
                 // Pembuatan lain menyimpan nomor urut yang sama tepat sebelum insert ini.
                 DB::table('assignments')->insert([
@@ -154,12 +156,12 @@ class AssignmentControllerTest extends TestCase
                     'unit_id' => $unit->id,
                     'status' => 'aktif',
                     'start_date' => '2026-02-01',
-                    'created_by' => $dewanPengawas->id,
+                    'created_by' => $headOfSpi->id,
                 ]);
             }
         });
 
-        $response = $this->actingAsVerified($dewanPengawas)->post(route('penugasan.store'), $this->validPayload());
+        $response = $this->actingAsVerified($headOfSpi)->post(route('penugasan.store'), $this->validPayload());
 
         $response->assertRedirect();
         $this->assertSame(2, $insertAttempts);
@@ -177,10 +179,10 @@ class AssignmentControllerTest extends TestCase
 
     public function test_failure_while_creating_folders_rolls_back_the_assignment_and_its_log(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         Folder::creating(fn () => throw new RuntimeException('Gagal membuat folder.'));
 
-        $response = $this->actingAsVerified($dewanPengawas)->post(route('penugasan.store'), $this->validPayload());
+        $response = $this->actingAsVerified($headOfSpi)->post(route('penugasan.store'), $this->validPayload());
 
         $response->assertServerError();
         $this->assertDatabaseCount('assignments', 0);
@@ -189,10 +191,10 @@ class AssignmentControllerTest extends TestCase
 
     public function test_failure_while_writing_the_audit_log_rolls_back_the_assignment(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         AuditLog::creating(fn () => throw new RuntimeException('Gagal menulis log.'));
 
-        $response = $this->actingAsVerified($dewanPengawas)->post(route('penugasan.store'), $this->validPayload());
+        $response = $this->actingAsVerified($headOfSpi)->post(route('penugasan.store'), $this->validPayload());
 
         $response->assertServerError();
         $this->assertDatabaseCount('assignments', 0);
@@ -201,9 +203,9 @@ class AssignmentControllerTest extends TestCase
 
     public function test_requires_unit_topic_and_start_date(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
 
-        $response = $this->actingAsVerified($dewanPengawas)->post(route('penugasan.store'), []);
+        $response = $this->actingAsVerified($headOfSpi)->post(route('penugasan.store'), []);
 
         $response->assertSessionHasErrors([
             'title' => 'Topik penugasan wajib diisi.',
@@ -215,42 +217,66 @@ class AssignmentControllerTest extends TestCase
 
     public function test_rejects_end_date_before_start_date(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
 
-        $response = $this->actingAsVerified($dewanPengawas)->post(route('penugasan.store'), $this->validPayload(['end_date' => '2026-02-01']));
+        $response = $this->actingAsVerified($headOfSpi)->post(route('penugasan.store'), $this->validPayload(['end_date' => '2026-02-01']));
 
         $response->assertSessionHasErrors(['end_date' => 'Tanggal selesai tidak boleh sebelum tanggal mulai.']);
     }
 
     public function test_rejects_team_lead_who_is_not_an_auditor(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $picUnit = $this->userWithRole(RoleSlug::PicUnit);
 
-        $response = $this->actingAsVerified($dewanPengawas)->post(route('penugasan.store'), $this->validPayload(['team_lead_id' => $picUnit->id]));
+        $response = $this->actingAsVerified($headOfSpi)->post(route('penugasan.store'), $this->validPayload(['team_lead_id' => $picUnit->id]));
 
         $response->assertSessionHasErrors(['team_lead_id' => 'Ketua tim harus Auditor SPI yang aktif.']);
         $this->assertDatabaseCount('assignments', 0);
     }
 
-    public function test_forbids_auditor_from_creating_assignments(): void
+    /**
+     * @return array<string, array{RoleSlug}>
+     */
+    public static function rolesThatCannotCreate(): array
     {
-        $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
+        return [
+            'auditor spi' => [RoleSlug::AuditorSpi],
+            'dewan pengawas' => [RoleSlug::DewanPengawas],
+        ];
+    }
 
-        $this->actingAsVerified($auditor)->get(route('penugasan.create'))->assertForbidden();
-        $response = $this->actingAsVerified($auditor)->post(route('penugasan.store'), $this->validPayload());
+    #[DataProvider('rolesThatCannotCreate')]
+    public function test_forbids_roles_other_than_kepala_spi_from_creating_assignments(RoleSlug $roleSlug): void
+    {
+        $user = $this->userWithRole($roleSlug);
+
+        $this->actingAsVerified($user)->get(route('penugasan.create'))->assertForbidden();
+        $response = $this->actingAsVerified($user)->post(route('penugasan.store'), $this->validPayload());
 
         $response->assertForbidden();
         $this->assertDatabaseCount('assignments', 0);
     }
 
+    public function test_dewan_pengawas_is_notified_of_a_new_assignment(): void
+    {
+        Notification::fake();
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
+        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+
+        $assignment = $this->createAssignmentAs($headOfSpi);
+
+        Notification::assertSentTo($dewanPengawas, AssignmentStatusChanged::class, fn (AssignmentStatusChanged $notification): bool => $notification->toArray($dewanPengawas)['message'] === "{$headOfSpi->name} membuat penugasan {$assignment->code}.");
+        Notification::assertCount(1);
+    }
+
     public function test_create_page_lists_units_and_active_auditors(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
         User::factory()->withRole(RoleSlug::AuditorSpi)->inactive()->create();
 
-        $response = $this->actingAsVerified($dewanPengawas)->get(route('penugasan.create'));
+        $response = $this->actingAsVerified($headOfSpi)->get(route('penugasan.create'));
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
@@ -276,12 +302,12 @@ class AssignmentControllerTest extends TestCase
 
     public function test_list_is_ordered_by_year_then_sequence_for_grouping(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $older = Assignment::factory()->create(['year' => 2026, 'sequence_number' => 1]);
         $newest = Assignment::factory()->create(['year' => 2027, 'sequence_number' => 1]);
         $later = Assignment::factory()->create(['year' => 2026, 'sequence_number' => 2]);
 
-        $response = $this->actingAsVerified($dewanPengawas)->get(route('penugasan.index'));
+        $response = $this->actingAsVerified($headOfSpi)->get(route('penugasan.index'));
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('assignments.0.id', $newest->id)
@@ -292,11 +318,11 @@ class AssignmentControllerTest extends TestCase
 
     public function test_archive_tab_lists_only_closed_assignments(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         Assignment::factory()->create();
         $closed = Assignment::factory()->closed()->create();
 
-        $response = $this->actingAsVerified($dewanPengawas)->get(route('penugasan.index', ['tab' => 'arsip']));
+        $response = $this->actingAsVerified($headOfSpi)->get(route('penugasan.index', ['tab' => 'arsip']));
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('tab', 'arsip')
@@ -426,12 +452,12 @@ class AssignmentControllerTest extends TestCase
 
     public function test_room_of_a_closed_assignment_lists_files_without_upload(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $assignment = Assignment::factory()->closed()->create();
         $folder = Folder::factory()->for($assignment)->locked()->create();
         File::factory()->for($folder)->withVersion()->create(['original_name' => 'Laporan Final.pdf']);
 
-        $response = $this->actingAsVerified($dewanPengawas)->get(route('penugasan.show', $assignment));
+        $response = $this->actingAsVerified($headOfSpi)->get(route('penugasan.show', $assignment));
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('selectedFolder.can.upload', false)

@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Classification;
-use App\Enums\RoleSlug;
 use App\Http\Requests\SearchFilesRequest;
 use App\Models\Assignment;
 use App\Models\File;
@@ -87,7 +86,7 @@ class SearchController extends Controller
     private function visibleAssignments(User $user): Collection
     {
         return Assignment::query()
-            ->unless($user->hasRole(RoleSlug::DewanPengawas), fn (Builder $query) => $query->whereMember($user))
+            ->unless($user->seesAllAssignments(), fn (Builder $query) => $query->whereMember($user))
             ->orderByDesc('year')
             ->orderByDesc('sequence_number')
             ->get(['id', 'code', 'year']);

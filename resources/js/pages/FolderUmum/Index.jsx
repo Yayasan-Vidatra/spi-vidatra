@@ -8,7 +8,7 @@ export default function Index({ folders, selectedFolder, uploadRules }) {
         <AppLayout>
             <Head title="Regulasi dan Templat" />
             <h1 className="text-2xl font-semibold">Regulasi dan Templat</h1>
-            <p className="mt-1 text-sm text-gray-600">Peraturan yayasan, SOP, piagam audit, dan format kerja SPI. Diunggah oleh Dewan Pengawas.</p>
+            <p className="mt-1 text-sm text-gray-600">Peraturan yayasan, SOP, piagam audit, dan format kerja SPI. Dikelola oleh Kepala SPI.</p>
 
             {folders.length === 0 ? (
                 <p className="mt-6 text-sm text-gray-500">Belum ada folder yang bisa Anda lihat.</p>

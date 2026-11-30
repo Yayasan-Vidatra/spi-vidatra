@@ -10,8 +10,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Folder umum di luar penugasan, yaitu Regulasi dan Pedoman serta Templat (Rancangan 9.1): Dewan Pengawas
- * mengunggah, Auditor SPI melihat dan mengunduh.
+ * Folder umum di luar penugasan, yaitu Regulasi dan Pedoman serta Templat (Rancangan 9.1): Kepala SPI, dan Dewan
+ * Pengawas selama hak operasionalnya aktif, mengunggah; Auditor SPI melihat dan mengunduh.
  */
 class GeneralFolderController extends Controller
 {

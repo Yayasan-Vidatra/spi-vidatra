@@ -27,13 +27,14 @@ class RequestItemPolicyTest extends TestCase
         return RequestItem::factory()->for($documentRequest)->withStatus($status)->create(['file_id' => $file->id]);
     }
 
-    public function test_dewan_pengawas_and_assigned_auditors_review_an_uploaded_slot(): void
+    public function test_kepala_spi_and_assigned_auditors_review_an_uploaded_slot_but_dewan_pengawas_does_not(): void
     {
         $auditor = User::factory()->withRole(RoleSlug::AuditorSpi)->create();
         $item = $this->uploadedSlot(Assignment::factory()->withAuditor($auditor)->create());
 
-        $this->assertTrue(User::factory()->withRole(RoleSlug::DewanPengawas)->create()->can('review', $item));
+        $this->assertTrue(User::factory()->withRole(RoleSlug::KepalaSpi)->create()->can('review', $item));
         $this->assertTrue($auditor->can('review', $item));
+        $this->assertFalse(User::factory()->withRole(RoleSlug::DewanPengawas)->create()->can('review', $item));
     }
 
     public function test_auditor_not_assigned_to_the_assignment_cannot_review(): void

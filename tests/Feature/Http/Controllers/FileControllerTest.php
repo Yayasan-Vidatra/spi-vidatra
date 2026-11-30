@@ -885,13 +885,40 @@ class FileControllerTest extends TestCase
         $this->actingAsVerified($auditor)->delete(route('berkas.destroy', $file))->assertForbidden();
     }
 
-    public function test_dewan_pengawas_deletes_any_file(): void
+    /**
+     * @return array<string, array{RoleSlug}>
+     */
+    public static function rolesThatSeeEveryAssignment(): array
+    {
+        return [
+            'kepala spi' => [RoleSlug::KepalaSpi],
+            'dewan pengawas' => [RoleSlug::DewanPengawas],
+        ];
+    }
+
+    /**
+     * Menghapus berkas milik orang lain menunggu alur pengajuan hapus di Langkah 4 (log deviasi).
+     */
+    #[DataProvider('rolesThatSeeEveryAssignment')]
+    public function test_cannot_delete_a_file_someone_else_uploaded_even_when_seeing_every_assignment(RoleSlug $roleSlug): void
     {
         $this->fakeFileDisk();
         [$auditor, , $folder] = $this->auditorWithFolder();
         $file = $this->storedFile($folder, $auditor);
 
-        $this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas))->delete(route('berkas.destroy', $file));
+        $this->actingAsVerified($this->userWithRole($roleSlug))->delete(route('berkas.destroy', $file))->assertForbidden();
+
+        $this->assertFalse($file->fresh()->trashed());
+    }
+
+    public function test_kepala_spi_deletes_a_file_they_uploaded(): void
+    {
+        $this->fakeFileDisk();
+        [, , $folder] = $this->auditorWithFolder();
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
+        $file = $this->storedFile($folder, $headOfSpi);
+
+        $this->actingAsVerified($headOfSpi)->delete(route('berkas.destroy', $file));
 
         $this->assertTrue($file->fresh()->trashed());
     }

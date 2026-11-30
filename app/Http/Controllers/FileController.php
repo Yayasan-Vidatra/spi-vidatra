@@ -151,7 +151,7 @@ class FileController extends Controller
             ]);
         });
 
-        Inertia::flash('success', "Berkas {$file->original_name} dipindah ke Tempat Sampah. Dewan Pengawas bisa memulihkannya dalam ".config('berkas.trash_retention_days').' hari.');
+        Inertia::flash('success', "Berkas {$file->original_name} dipindah ke Tempat Sampah. Kepala SPI atau Dewan Pengawas bisa memulihkannya.");
 
         return redirect()->to($this->folderFileList->folderUrl($file->folder));
     }

@@ -4,18 +4,22 @@ namespace App\Actions;
 
 use App\Enums\AssignmentStatus;
 use App\Enums\AuditAction;
+use App\Enums\RoleSlug;
 use App\Models\Assignment;
 use App\Models\Folder;
 use App\Models\FolderTemplate;
 use App\Models\Unit;
 use App\Models\User;
+use App\Notifications\AssignmentStatusChanged;
 use App\Services\AuditLogger;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 
 /**
- * Membuat penugasan beserta kode, nomor urut per tahun, dan tujuh subfolder baku (US-05).
+ * Membuat penugasan beserta kode, nomor urut per tahun, dan tujuh subfolder baku (US-05). Dewan Pengawas diberi
+ * tahu setelah commit (UC-03).
  */
 class CreateAssignment
 {
@@ -30,7 +34,14 @@ class CreateAssignment
     {
         for ($attempt = 1; ; $attempt++) {
             try {
-                return DB::transaction(fn (): Assignment => $this->create($creator, $data));
+                $assignment = DB::transaction(fn (): Assignment => $this->create($creator, $data));
+
+                Notification::send(
+                    User::query()->activeWithRole(RoleSlug::DewanPengawas)->get(),
+                    new AssignmentStatusChanged($assignment, AuditAction::AssignmentCreated, $creator),
+                );
+
+                return $assignment;
             } catch (UniqueConstraintViolationException $exception) {
                 // Pembuatan lain mendapat nomor urut yang sama lebih dulu; ambil nomor berikutnya.
                 if ($attempt >= self::MaxAttempts) {
