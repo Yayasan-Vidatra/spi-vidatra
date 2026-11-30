@@ -32,6 +32,11 @@ export default function AppLayout({ children }) {
                                 Permintaan untuk Unit
                             </Link>
                         )}
+                        {auth.can?.viewApprovals && (
+                            <Link href="/persetujuan" className="text-sm font-medium text-gray-700 hover:text-gray-900">
+                                Persetujuan
+                            </Link>
+                        )}
                         {auth.can?.viewSharedWithMe && (
                             <Link href="/dibagikan" className="text-sm font-medium text-gray-700 hover:text-gray-900">
                                 Dibagikan kepada Saya

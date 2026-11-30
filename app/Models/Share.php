@@ -176,6 +176,16 @@ class Share extends Model
         };
     }
 
+    /**
+     * Anggota Dewan Pengawas selain Ketua yang memutuskan pengajuan Ketua yang tidak terkait bertindak sebagai pengganti
+     * Ketua yang berhalangan, dengan alasan wajib (US-20). Pengajuan Ketua sendiri diputuskan anggota lain tanpa alasan
+     * pengganti (Rancangan r2 Bagian 2).
+     */
+    public function needsSubstituteReason(User $decider): bool
+    {
+        return ! $decider->isOversightChair() && ! $this->sharer->isOversightChair();
+    }
+
     public function isForGuestReviewer(): bool
     {
         return $this->recipient_user_id !== null && $this->recipientUser->hasRole(RoleSlug::PeninjauTamu);

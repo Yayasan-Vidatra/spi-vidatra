@@ -59,6 +59,7 @@ class HandleInertiaRequests extends Middleware
                     'searchFiles' => (bool) $user?->can('viewAny', File::class),
                     'viewUnitRequests' => (bool) $user?->can('viewAnyForUnit', DocumentRequest::class),
                     'viewSharedWithMe' => (bool) $user?->can('viewSharedWithMe', Share::class),
+                    'viewApprovals' => (bool) $user?->can('viewApprovals', Share::class),
                 ],
             ],
         ];

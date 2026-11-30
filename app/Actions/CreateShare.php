@@ -3,6 +3,7 @@
 namespace App\Actions;
 
 use App\Enums\AuditAction;
+use App\Enums\RoleSlug;
 use App\Enums\ShareStatus;
 use App\Models\Share;
 use App\Models\User;
@@ -13,7 +14,8 @@ use Illuminate\Support\Facades\Notification;
 
 /**
  * Menyimpan share (UC-09). Berbagi isi Rahasia ke luar tim SPI berstatus Menunggu persetujuan Dewan Pengawas
- * (UC-10); yang lain langsung Aktif dan penerimanya diberi tahu.
+ * (UC-10) dan semua anggota Dewan Pengawas selain pengaju diberi tahu; yang lain langsung Aktif dan penerimanya diberi
+ * tahu.
  */
 class CreateShare
 {
@@ -33,6 +35,11 @@ class CreateShare
 
         if ($share->status === ShareStatus::Aktif) {
             $this->notifyRecipients($share, $sharer);
+        } else {
+            Notification::send(
+                User::query()->activeWithRole(RoleSlug::DewanPengawas)->whereKeyNot($sharer->id)->get(),
+                new ShareUpdated($share, AuditAction::ShareCreated, "{$sharer->name} mengajukan berbagi {$share->shareableName()} (Rahasia) kepada {$share->recipientLabel()} sampai {$share->expires_on->format('d-m-Y')}. Menunggu persetujuan Dewan Pengawas."),
+            );
         }
 
         return $share;

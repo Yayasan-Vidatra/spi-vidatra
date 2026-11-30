@@ -11,7 +11,7 @@ use Illuminate\Support\Collection;
 
 /**
  * Halaman tujuan notifikasi: permintaan yang dirujuk notifikasi, di H-07 atau H-08 sesuai hak pengguna saat ini, atau
- * penugasannya (H-05) untuk notifikasi tanpa permintaan, atau H-10 untuk notifikasi berbagi.
+ * penugasannya (H-05) untuk notifikasi tanpa permintaan, atau H-09/H-10 untuk notifikasi berbagi.
  */
 class NotificationLinks
 {
@@ -43,11 +43,15 @@ class NotificationLinks
     }
 
     /**
-     * Notifikasi berbagi untuk penerima mengarah ke H-10.
+     * Notifikasi berbagi mengarah ke H-09 untuk Dewan Pengawas dan ke H-10 untuk penerima.
      */
     private function shareUrl(User $user): ?string
     {
-        return $user->can('viewSharedWithMe', Share::class) ? route('dibagikan.index') : null;
+        return match (true) {
+            $user->can('viewApprovals', Share::class) => route('persetujuan.index'),
+            $user->can('viewSharedWithMe', Share::class) => route('dibagikan.index'),
+            default => null,
+        };
     }
 
     private function assignmentUrl(User $user, ?Assignment $assignment): ?string

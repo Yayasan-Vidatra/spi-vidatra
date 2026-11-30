@@ -44,6 +44,8 @@ enum AuditAction: string
     case RequestItemEscalated = 'permintaan.slot_dieskalasi';
     case RequestItemEscalationResolved = 'permintaan.eskalasi_selesai';
     case ShareCreated = 'berbagi.dibuat';
+    case ShareApproved = 'berbagi.disetujui';
+    case ShareRejected = 'berbagi.ditolak';
     case ShareRevoked = 'berbagi.dicabut';
     case ShareExpired = 'berbagi.kedaluwarsa';
 

@@ -19,6 +19,7 @@ use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\RequestItemReviewController;
 use App\Http\Controllers\RequestItemUploadController;
 use App\Http\Controllers\SearchController;
+use App\Http\Controllers\ShareApprovalController;
 use App\Http\Controllers\ShareController;
 use App\Http\Controllers\SharedWithMeController;
 use App\Http\Controllers\TrashController;
@@ -140,6 +141,13 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
             Route::post('/folder/{folder}/bagikan', [ShareController::class, 'storeForFolder'])->whereNumber('folder')->name('folder.bagikan');
             Route::delete('/bagikan/{share}', [ShareController::class, 'destroy'])->whereNumber('share')->name('bagikan.destroy');
             Route::get('/dibagikan', [SharedWithMeController::class, 'index'])->name('dibagikan.index');
+
+            // US-20: H-09 Persetujuan berbagi Rahasia oleh Dewan Pengawas dengan kode 2FA.
+            Route::get('/persetujuan', [ShareApprovalController::class, 'index'])->name('persetujuan.index');
+            Route::post('/persetujuan/berbagi/{share}', [ShareApprovalController::class, 'store'])
+                ->whereNumber('share')
+                ->middleware('throttle:two-factor')
+                ->name('persetujuan.berbagi.store');
 
             // H-14: rute ini memuat berkas di Tempat Sampah; controller menolak berkas yang belum dihapus.
             Route::get('/tempat-sampah', [TrashController::class, 'index'])->name('tempat-sampah.index');
