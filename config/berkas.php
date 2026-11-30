@@ -79,6 +79,11 @@ return [
     |--------------------------------------------------------------------------
     | Tempat Sampah (US-13)
     |--------------------------------------------------------------------------
+    |
+    | Berkas terhapus berstatus "Siap dihapus permanen" setelah sekian hari
+    | sejak dihapus. Tidak ada penghapusan otomatis: hapus permanen dilakukan
+    | Dewan Pengawas (F-12, Rancangan r2).
+    |
     */
 
     'trash_retention_days' => 30,

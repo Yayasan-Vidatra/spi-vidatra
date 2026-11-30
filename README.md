@@ -913,7 +913,6 @@ Supervisor lalu menyalakan worker baru dengan kode terbaru. Selama enkripsi ulan
 
 Tugas terjadwal:
 
-- `berkas:kosongkan-sampah` setiap hari pukul 02.00: berkas yang sudah 30 hari di Tempat Sampah dihapus permanen (US-13).
 - `berkas:periksa-enkripsi` setiap 5 menit: berkas yang isinya belum mengikuti label lebih dari 10 menit (misalnya karena worker mati atau masih kode lama) dijadwalkan ulang, dicatat di log audit (`berkas.enkripsi_dijadwalkan_ulang`) dan log aplikasi (US-12). Jika peringatan ini sering muncul, periksa queue worker.
 
 Tambahkan cron untuk pengguna `spi`:

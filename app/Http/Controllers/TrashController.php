@@ -49,7 +49,9 @@ class TrashController extends Controller
                 'version_number' => $file->currentVersion?->version_number,
                 'deleted_by' => $file->deleter?->name,
                 'deleted_at' => $file->deleted_at->toIso8601String(),
-                'purge_at' => $file->deleted_at->copy()->addDays($retentionDays)->toIso8601String(),
+                'ready_for_purge_at' => $file->deleted_at->copy()->addDays($retentionDays)->toIso8601String(),
+                'is_ready_for_purge' => $file->deleted_at->copy()->addDays($retentionDays)->isPast(),
+                'is_in_closed_assignment' => (bool) $file->folder->assignment?->isClosed(),
                 'can' => [
                     'restore' => $user->can('restore', $file),
                     'forceDelete' => $user->can('forceDelete', $file),

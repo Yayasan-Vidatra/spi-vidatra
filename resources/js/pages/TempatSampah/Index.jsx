@@ -53,8 +53,9 @@ export default function Index({ files, retentionDays }) {
             <Head title="Tempat Sampah" />
             <h1 className="text-2xl font-semibold">Tempat Sampah</h1>
             <p className="mt-1 text-sm text-gray-600">
-                Berkas terhapus disimpan {retentionDays} hari, lalu dihapus permanen otomatis. Hanya Dewan Pengawas yang bisa memulihkan atau menghapus
-                permanen.
+                Kepala SPI dan Dewan Pengawas bisa memulihkan berkas terhapus. Setelah {retentionDays} hari berkas berstatus siap dihapus permanen;
+                penghapusan permanen hanya oleh Dewan Pengawas, tidak otomatis. Berkas dari penugasan yang ditutup tetap di sini sampai penugasan dibuka
+                kembali.
             </p>
 
             <section className="mt-6 rounded-lg border bg-white p-4">
@@ -75,7 +76,13 @@ export default function Index({ files, retentionDays }) {
                                 </p>
                                 <p className="mt-1 text-xs text-gray-500">
                                     Dihapus {file.deleted_by ? `oleh ${file.deleted_by} ` : ''}
-                                    {formatDateTime(file.deleted_at)} · dihapus permanen {formatDateTime(file.purge_at)}
+                                    {formatDateTime(file.deleted_at)} ·{' '}
+                                    {file.is_ready_for_purge ? (
+                                        <span className="font-medium text-red-700">Siap dihapus permanen</span>
+                                    ) : (
+                                        `siap dihapus permanen mulai ${formatDateTime(file.ready_for_purge_at)}`
+                                    )}
+                                    {file.is_in_closed_assignment && ' · penugasan ditutup'}
                                 </p>
                                 <div className="mt-2">
                                     <TrashActions file={file} />
