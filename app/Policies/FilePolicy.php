@@ -9,6 +9,7 @@ use App\Models\FileVersion;
 use App\Models\Folder;
 use App\Models\RequestItem;
 use App\Models\User;
+use App\Services\ShareAccess;
 use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Gate;
 
@@ -19,6 +20,8 @@ use Illuminate\Support\Facades\Gate;
  */
 class FilePolicy
 {
+    public function __construct(private ShareAccess $shareAccess) {}
+
     /**
      * Pencarian berkas (US-14) dan Tempat Sampah (US-13): Dewan Pengawas, Kepala SPI, dan Auditor SPI.
      */
@@ -28,21 +31,56 @@ class FilePolicy
     }
 
     /**
-     * Berkas di Tempat Sampah tidak bisa dibuka atau diunduh, hanya dipulihkan.
+     * Berkas di Tempat Sampah tidak bisa dibuka atau diunduh, hanya dipulihkan. Auditor yang menerima share berkas
+     * membuka H-06 (US-19); penerima di luar tim SPI hanya membaca lewat H-10.
      */
     public function view(User $user, File $file): bool
     {
-        return ! $file->trashed() && $this->canSee($user, $file);
+        return ! $file->trashed()
+            && ($this->canSee($user, $file) || ($user->isSpiTeamMember() && $this->shareAccess->sharesCoveringFile($user, $file)->isNotEmpty()));
+    }
+
+    /**
+     * Mode baca saja ber-watermark di H-10 (US-21) untuk penerima share di luar tim SPI: Pengurus Yayasan, PIC Unit,
+     * dan Peninjau Tamu. Hanya versi terkini yang lolos pemindaian, dan hanya PDF atau gambar.
+     */
+    public function readShared(User $user, File $file): Response
+    {
+        if ($user->isSpiTeamMember() || $user->seesAllAssignments() || $this->shareAccess->sharesCoveringFile($user, $file)->isEmpty()) {
+            return Response::deny();
+        }
+
+        $version = $file->currentVersion;
+
+        return match (true) {
+            ! $version->hasPassedScan() => Response::deny('Berkas belum bisa dibuka karena belum dinyatakan bersih oleh pemindai antivirus.'),
+            ! $version->isPreviewable() => Response::deny('Hanya PDF dan gambar yang bisa dibaca di sini. Minta SPI membagikan versi PDF-nya.'),
+            default => Response::allow(),
+        };
+    }
+
+    /**
+     * Membagikan berkas (US-19) mengikuti aturan berbagi foldernya; berkas Rahasia hanya oleh Kepala SPI dan
+     * Dewan Pengawas.
+     */
+    public function share(User $user, File $file): bool
+    {
+        return ! $file->trashed()
+            && Gate::forUser($user)->allows('share', $file->folder)
+            && ($user->seesAllAssignments() || ! $file->requiresEncryption());
     }
 
     /**
      * Isi berkas baru bisa diunduh setelah versinya lolos pemindaian antivirus. Tetap boleh saat
      * penugasan ditutup. PIC Unit juga boleh mengunduh berkas slot unitnya (US-16), termasuk yang berlabel
-     * Rahasia karena itu dokumen unitnya sendiri (log deviasi), tanpa membuka H-06.
+     * Rahasia karena itu dokumen unitnya sendiri (log deviasi), tanpa membuka H-06. Penerima share di luar tim SPI
+     * hanya mengunduh bila pembagi mengizinkannya (Peninjau Tamu, US-19).
      */
     public function download(User $user, File $file, FileVersion $version): Response
     {
-        if ($version->file_id !== $file->id || ! ($this->view($user, $file) || $this->isSlotFileOfUsersUnit($user, $file))) {
+        $canReach = $this->view($user, $file) || $this->isSlotFileOfUsersUnit($user, $file) || $this->receivesDownloadableShare($user, $file);
+
+        if ($version->file_id !== $file->id || ! $canReach) {
             return Response::deny();
         }
 
@@ -175,6 +213,11 @@ class FilePolicy
             && ! $folder->isArchived()
             && ! $folder->isRequestFolder()
             && ! (bool) $folder->assignment?->isClosed();
+    }
+
+    private function receivesDownloadableShare(User $user, File $file): bool
+    {
+        return $this->shareAccess->sharesCoveringFile($user, $file)->contains('allow_download', true);
     }
 
     private function canSee(User $user, File $file): bool

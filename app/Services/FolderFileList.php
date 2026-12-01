@@ -11,11 +11,13 @@ use App\Models\User;
  */
 class FolderFileList
 {
+    public function __construct(private ShareList $shareList) {}
+
     /**
      * The folder must already carry its parent chain (and assignment) so the policy can check Rahasia
      * without extra queries.
      *
-     * @return array{id: int, name: string, is_locked: bool, can: array{upload: bool}, files: list<array<string, mixed>>}
+     * @return array{id: int, name: string, is_locked: bool, can: array{upload: bool}, sharing: array<string, mixed>|null, files: list<array<string, mixed>>}
      */
     public function forFolder(Folder $folder, User $user): array
     {
@@ -32,6 +34,7 @@ class FolderFileList
             'name' => $folder->name,
             'is_locked' => $folder->is_locked || $folder->isArchived(),
             'can' => ['upload' => $user->can('uploadFile', $folder)],
+            'sharing' => $this->shareList->forShareable($folder, $user),
             'files' => $files->map(fn (File $file): array => [
                 'id' => $file->id,
                 'name' => $file->original_name,

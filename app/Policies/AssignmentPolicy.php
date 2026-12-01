@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Enums\RoleSlug;
 use App\Models\Assignment;
 use App\Models\User;
+use App\Services\ShareAccess;
 
 /**
  * Hak akses penugasan sesuai Rancangan r2 Bagian 4 (P1): Kepala SPI memiliki ruang kerja SPI dan melihat semua
@@ -14,6 +15,8 @@ use App\Models\User;
  */
 class AssignmentPolicy
 {
+    public function __construct(private ShareAccess $shareAccess) {}
+
     public function viewAny(User $user): bool
     {
         return $user->seesAllAssignments() || $user->hasRole(RoleSlug::AuditorSpi);
@@ -25,6 +28,15 @@ class AssignmentPolicy
     public function view(User $user, Assignment $assignment): bool
     {
         return $user->seesAllAssignments() || $this->isAssignedAuditor($user, $assignment);
+    }
+
+    /**
+     * Auditor yang menerima share folder penugasan ini membuka H-05 dengan pohon folder terbatas pada yang dibagikan,
+     * tanpa daftar auditor dan permintaan dokumen (US-19).
+     */
+    public function viewShared(User $user, Assignment $assignment): bool
+    {
+        return $user->isSpiTeamMember() && $this->shareAccess->hasFolderShareInAssignment($user, $assignment->id);
     }
 
     public function create(User $user): bool

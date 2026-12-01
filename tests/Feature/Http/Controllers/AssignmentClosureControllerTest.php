@@ -4,9 +4,12 @@ namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
+use App\Enums\ShareStatus;
 use App\Models\Assignment;
 use App\Models\AuditLog;
+use App\Models\File;
 use App\Models\Folder;
+use App\Models\Share;
 use App\Models\User;
 use App\Notifications\AssignmentStatusChanged;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -219,5 +222,39 @@ class AssignmentClosureControllerTest extends TestCase
         $response->assertServerError();
         $this->assertSame('aktif', $assignment->fresh()->status->value);
         $this->assertFalse($folder->fresh()->is_locked);
+    }
+
+    public function test_closing_revokes_guest_reviewer_shares_but_keeps_other_shares(): void
+    {
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
+        $guest = $this->userWithRole(RoleSlug::PeninjauTamu);
+        $assignment = Assignment::factory()->create();
+        $folder = Folder::factory()->for($assignment)->create();
+        $file = File::factory()->for($folder)->withVersion()->create();
+        $guestFolderShare = Share::factory()->of($folder)->toUser($guest)->create();
+        $guestFileShare = Share::factory()->of($file)->toUser($guest)->pending()->create();
+        $pengurusShare = Share::factory()->of($file)->toUser($this->userWithRole(RoleSlug::PengurusYayasan))->create();
+        $otherAssignmentGuestShare = Share::factory()->toUser($guest)->create();
+
+        $this->actingAsVerified($headOfSpi)->post(route('penugasan.penutupan.store', $assignment));
+
+        $this->assertSame(ShareStatus::Dicabut, $guestFolderShare->fresh()->status);
+        $this->assertSame($headOfSpi->id, $guestFolderShare->fresh()->ended_by);
+        $this->assertSame(ShareStatus::Dicabut, $guestFileShare->fresh()->status);
+        $this->assertSame(ShareStatus::Aktif, $pengurusShare->fresh()->status);
+        $this->assertSame(ShareStatus::Aktif, $otherAssignmentGuestShare->fresh()->status);
+        $this->assertSame('penugasan_ditutup', $this->assertAuditLogged(AuditAction::ShareRevoked, $guestFolderShare, user: $headOfSpi)->properties['reason']);
+    }
+
+    public function test_reopening_does_not_restore_revoked_guest_reviewer_shares(): void
+    {
+        $guest = $this->userWithRole(RoleSlug::PeninjauTamu);
+        $assignment = Assignment::factory()->create();
+        $share = Share::factory()->of(Folder::factory()->for($assignment)->create())->toUser($guest)->create();
+        $this->actingAsVerified($this->userWithRole(RoleSlug::KepalaSpi))->post(route('penugasan.penutupan.store', $assignment));
+
+        $this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas))->delete(route('penugasan.penutupan.destroy', $assignment), ['reason' => 'Perlu revisi']);
+
+        $this->assertSame(ShareStatus::Dicabut, $share->fresh()->status);
     }
 }

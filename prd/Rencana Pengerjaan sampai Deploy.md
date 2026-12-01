@@ -76,6 +76,17 @@ Aturan yang berlaku untuk semua langkah:
 - **US-21:** Pengurus Yayasan dan PIC membaca laporan yang dibagikan di H-10 dalam mode baca saja: tanpa tombol unduh atau cetak, rute unduh menolak peran ini, watermark nama, surel, dan waktu di setiap halaman (R7).
 - **Perlu diputuskan:** cara watermark tanpa dependensi baru. Pilihan: (a) render halaman PDF ke gambar di server dengan Imagick/Ghostscript lalu tumpuk teks, (b) pdf.js di browser dengan lapisan watermark (lebih ringan tetapi isi PDF asli tetap terkirim ke browser). Rekomendasi: (a) bila Imagick tersedia di VPS, karena PDF asli tidak pernah sampai ke browser Pengurus. Keduanya butuh persetujuan dependensi atau ekstensi.
 
+- **Keputusan (1 Des 2026):**
+  1. Watermark: halaman PDF dirender di server dengan Ghostscript (program sistem, bukan paket composer; path di `GHOSTSCRIPT_PATH`) lalu teks ditumpuk dengan GD. `-dSAFER -dBATCH -dNOPAUSE`, batas waktu proses, sekitar 110 dpi, hanya halaman yang diminta. Berkas Rahasia didekripsi ke berkas sementara di storage privat dan dihapus di `finally`; tidak ada cache PNG tanpa watermark. Rute render dibatasi per pengguna; tampilan halaman pertama per sesi dicatat di log audit. Skrip deploy Langkah 6 memeriksa dan memasang `ghostscript`.
+  2. Huruf watermark DejaVu Sans disertakan di `resources/fonts`.
+  3. Penerima baca saja hanya dibagikan PDF dan gambar.
+  4. Pengurus Yayasan selalu baca saja; PIC baca saja untuk laporan yang dibagikan (berkas slot unitnya tetap bisa diunduh, US-16); Peninjau Tamu baca saja kecuali pembagi mencentang izinkan unduh.
+  5. Persetujuan berbagi Rahasia oleh Ketua Dewan Pengawas; anggota lain boleh menyetujui dengan alasan wajib (Ketua berhalangan), tercatat dan Ketua diberi tahu; bila pembaginya Ketua, anggota lain menyetujui. Pengaju tidak menyetujui pengajuannya sendiri.
+  6. Akses berlaku sampai akhir tanggal kedaluwarsa (23.59 WITA); `berbagi:akhiri-kedaluwarsa` berjalan 00.05 WITA; pengajuan yang belum diputuskan sampai tanggal itu batal (Kedaluwarsa).
+  7. Penerima: pengguna, peran (Auditor SPI, Pengurus Yayasan), atau semua PIC satu unit (PIC yang ditambahkan belakangan ikut). Unggah dan kelola hanya untuk penerima di tim SPI.
+  8. Share folder tidak membuka isi Rahasia di dalamnya; isi Rahasia dibagikan langsung, hanya oleh Kepala SPI dan Dewan Pengawas.
+  9. Penutupan penugasan hanya mencabut share Peninjau Tamu, tidak dipulihkan saat dibuka kembali.
+
 Setelah Langkah 3: **Demo 2** ke pimpinan (lokal atau staging).
 
 ## Langkah 4: Pengendalian Super Admin dan log audit (US-22 sampai US-27)
@@ -100,8 +111,8 @@ Setelah Langkah 3: **Demo 2** ke pimpinan (lokal atau staging).
 
 - **Keamanan:** Content-Security-Policy, HSTS, X-Frame-Options, Referrer-Policy lewat middleware; halaman galat 403/404/419/429/500 berbahasa Indonesia tanpa detail teknis, mengikuti tampilan aplikasi (saat ini masih halaman bawaan Laravel, misalnya "This action is unauthorized.", temuan uji browser US-15); cek `APP_DEBUG=false` di produksi; `composer audit` dan `npm audit` bersih.
 - **Cadangan (NF-04):** cadangan harian basis data dan berkas, terenkripsi, ke luar VPS, retensi 30 hari; perintah uji pulihkan; kunci enkripsi berkas Rahasia tidak ikut cadangan. **Perlu diputuskan:** tujuan cadangan (rekomendasi: Google Drive Shared Drive yayasan lewat mekanisme yang sama dengan Langkah 4, atau object storage) dan apakah memakai paket (`spatie/laravel-backup`) atau skrip sendiri.
-- **CI:** GitHub Actions dengan service MySQL 8 menjalankan seluruh test, Pint (`--test`), dan `npm run build` di setiap PR.
-- **Skrip deploy:** folder `deploy/` berisi skrip pemasangan untuk Ubuntu 24.04 yang **berbagi server dengan SIGAP** (srv1.vidatra.sch.id): pengguna sistem `spi`, basis data dan pengguna MySQL sendiri, pool PHP-FPM sendiri, vhost Nginx `spi.vidatra.sch.id` dengan `client_max_body_size 64M`, Let's Encrypt, Supervisor untuk queue worker, cron untuk scheduler, `robots.txt` dan header noindex. Skrip tidak boleh mengubah konfigurasi SIGAP; bagian bersama (PHP, MySQL, Redis, ClamAV dengan StreamMaxLength 105M dan AlertEncryptedArchive yes) hanya diperiksa, dan dipasang bila belum ada. Skrip pembaruan (pull, composer install --no-dev, migrate --force, build, `php artisan queue:restart` wajib di setiap deploy agar worker tidak menjalankan kode lama) terpisah dari skrip pemasangan.
+- **CI:** GitHub Actions dengan service MySQL 8 menjalankan seluruh test, Pint (`--test`), dan `npm run build` di setiap PR. **Perlu diputuskan:** test komponen React dengan dependensi dev `vitest`, `@testing-library/react`, dan `jsdom` (ditunda dari Langkah 3, 1 Des 2026), dijalankan di CI yang sama; kandidat pertama penampil baca saja H-10: hanya halaman di dekat layar yang diberi `src`, dan placeholder memesan tinggi halaman selama gambar dimuat.
+- **Skrip deploy:** folder `deploy/` berisi skrip pemasangan untuk Ubuntu 24.04 yang **berbagi server dengan SIGAP** (srv1.vidatra.sch.id): pengguna sistem `spi`, basis data dan pengguna MySQL sendiri, pool PHP-FPM sendiri, vhost Nginx `spi.vidatra.sch.id` dengan `client_max_body_size 64M`, Let's Encrypt, Supervisor untuk queue worker, cron untuk scheduler, `robots.txt` dan header noindex. Skrip tidak boleh mengubah konfigurasi SIGAP; bagian bersama (PHP dengan GD, MySQL, Redis, ClamAV dengan StreamMaxLength 105M dan AlertEncryptedArchive yes, Ghostscript untuk baca saja US-21) hanya diperiksa, dan dipasang bila belum ada. Skrip pembaruan (pull, composer install --no-dev, migrate --force, build, `php artisan queue:restart` wajib di setiap deploy agar worker tidak menjalankan kode lama) terpisah dari skrip pemasangan.
 - **Dokumen operasional:** README bagian Deploy dilengkapi langkah lengkap, termasuk bootstrap Super Admin dan Dewan Pengawas pertama dan tempat menyimpan kunci enkripsi.
 
 ## Langkah 7: Deploy ke VPS
@@ -121,7 +132,7 @@ Supaya pengerjaan tidak tertahan, keputusan berikut sebaiknya dijawab sebelum La
 - [x] Penyimpanan kunci enkripsi berkas Rahasia di server (Langkah 1).
 - [ ] Satu unit boleh punya lebih dari satu PIC (Langkah 2).
 - [ ] Hak operasional Dewan Pengawas (Langkah 2b, r2 Bagian 10.3; sementara aktif lewat `config/peran.php`).
-- [ ] Cara watermark laporan untuk Pengurus (Langkah 3).
+- [x] Cara watermark laporan untuk Pengurus (Langkah 3): Ghostscript (program sistem) + GD, diputuskan 1 Des 2026.
 - [ ] Cara ekspor log ke Google Drive (Langkah 4).
 - [ ] Akun pengirim surel dan cara kirimnya (Langkah 5).
 - [ ] Tujuan dan cara cadangan (Langkah 6).

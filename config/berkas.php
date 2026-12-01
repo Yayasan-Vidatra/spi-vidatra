@@ -119,4 +119,26 @@ return [
         'timeout' => (int) env('CLAMAV_TIMEOUT', 30),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Baca saja dengan watermark (US-21, F-14, KF-11)
+    |--------------------------------------------------------------------------
+    |
+    | Halaman PDF dirender ke PNG oleh Ghostscript (program sistem: apt install
+    | ghostscript; di Windows gswin64c.exe) lalu diberi watermark identitas
+    | pembaca dengan GD, sehingga PDF asli tidak pernah dikirim ke browser.
+    | Ghostscript dijalankan dengan -dSAFER, hanya untuk halaman yang diminta,
+    | dan dihentikan setelah batas waktu.
+    |
+    */
+
+    'read_only' => [
+        'ghostscript_path' => env('GHOSTSCRIPT_PATH', 'gs'),
+        'dpi' => 110,
+        'timeout_seconds' => 20,
+        // Gambar yang lebih lebar dari ini diperkecil sebelum diberi watermark.
+        'max_image_width' => 2000,
+        'font_path' => resource_path('fonts/DejaVuSans.ttf'),
+    ],
+
 ];

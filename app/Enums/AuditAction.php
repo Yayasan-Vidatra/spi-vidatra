@@ -26,6 +26,7 @@ enum AuditAction: string
     case FileLabelChanged = 'berkas.label_diubah';
     case FileViewed = 'berkas.dibuka';
     case FileDownloaded = 'berkas.diunduh';
+    case FileReadOnlyViewed = 'berkas.dibaca_baca_saja';
     case FileScanned = 'berkas.dipindai';
     case FileQuarantined = 'berkas.dikarantina';
     case FileEncrypted = 'berkas.dienkripsi';
@@ -43,6 +44,11 @@ enum AuditAction: string
     case DocumentRequestDueDateChanged = 'permintaan.tenggat_diubah';
     case RequestItemEscalated = 'permintaan.slot_dieskalasi';
     case RequestItemEscalationResolved = 'permintaan.eskalasi_selesai';
+    case ShareCreated = 'berbagi.dibuat';
+    case ShareApproved = 'berbagi.disetujui';
+    case ShareRejected = 'berbagi.ditolak';
+    case ShareRevoked = 'berbagi.dicabut';
+    case ShareExpired = 'berbagi.kedaluwarsa';
 
     /**
      * Label aksi berkas untuk riwayat akses di H-06.
@@ -56,6 +62,7 @@ enum AuditAction: string
             self::FileLabelChanged => 'Mengubah label',
             self::FileViewed => 'Membuka pratinjau',
             self::FileDownloaded => 'Mengunduh',
+            self::FileReadOnlyViewed => 'Membaca (baca saja, ber-watermark)',
             self::FileScanned => 'Pemindaian antivirus: bersih',
             self::FileQuarantined => 'Pemindaian antivirus: terinfeksi, dikarantina',
             self::FileEncrypted => 'Isi dienkripsi',

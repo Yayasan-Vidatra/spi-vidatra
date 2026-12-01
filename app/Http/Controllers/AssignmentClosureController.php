@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Enums\AssignmentStatus;
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
+use App\Enums\ShareStatus;
 use App\Http\Requests\ReopenAssignmentRequest;
 use App\Models\Assignment;
+use App\Models\Share;
 use App\Models\User;
 use App\Notifications\AssignmentStatusChanged;
 use App\Services\AuditLogger;
@@ -18,8 +20,9 @@ use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 
 /**
- * Menutup penugasan oleh Kepala SPI, dengan Dewan Pengawas diberi tahu (US-08, UC-13), dan membuka kembali oleh
- * Dewan Pengawas dengan alasan wajib, dengan Kepala SPI diberi tahu (sementara sampai Langkah 4, log deviasi).
+ * Menutup penugasan oleh Kepala SPI, dengan Dewan Pengawas diberi tahu dan akses Peninjau Tamu dicabut (US-08, UC-13),
+ * dan membuka kembali oleh Dewan Pengawas dengan alasan wajib, dengan Kepala SPI diberi tahu (sementara sampai
+ * Langkah 4, log deviasi).
  */
 class AssignmentClosureController extends Controller
 {
@@ -39,6 +42,8 @@ class AssignmentClosureController extends Controller
             $assignment->folders()->update(['is_locked' => true]);
 
             $this->auditLogger->record(AuditAction::AssignmentClosed, $assignment, ['code' => $assignment->code]);
+
+            $this->revokeGuestReviewerShares($request, $assignment);
         });
 
         Notification::send(
@@ -46,9 +51,29 @@ class AssignmentClosureController extends Controller
             new AssignmentStatusChanged($assignment, AuditAction::AssignmentClosed, $request->user()),
         );
 
-        Inertia::flash('success', 'Penugasan ditutup. Semua folder kini baca saja dan penugasan pindah ke Arsip.');
+        Inertia::flash('success', 'Penugasan ditutup. Semua folder kini baca saja, akses Peninjau Tamu dicabut, dan penugasan pindah ke Arsip.');
 
         return redirect()->route('penugasan.show', $assignment);
+    }
+
+    /**
+     * Share Peninjau Tamu di penugasan ini dicabut dan tidak dipulihkan saat penugasan dibuka kembali. Share lain tetap,
+     * agar laporan final tetap bisa dibaca; hak unggah dan kelola tidak berlaku karena folder terkunci.
+     */
+    private function revokeGuestReviewerShares(Request $request, Assignment $assignment): void
+    {
+        Share::query()
+            ->open()
+            ->withinAssignment($assignment)
+            ->whereNotNull('recipient_user_id')
+            ->with(['shareable', 'recipientUser.roles'])
+            ->get()
+            ->filter->isForGuestReviewer()
+            ->each(function (Share $share) use ($request): void {
+                $share->end(ShareStatus::Dicabut, $request->user());
+
+                $this->auditLogger->record(AuditAction::ShareRevoked, $share, [...$share->auditProperties(), 'reason' => 'penugasan_ditutup']);
+            });
     }
 
     public function destroy(ReopenAssignmentRequest $request, Assignment $assignment): RedirectResponse

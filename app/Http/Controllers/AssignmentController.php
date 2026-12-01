@@ -80,9 +80,11 @@ class AssignmentController extends Controller
 
     public function show(Request $request, Assignment $assignment, FolderFileList $folderFileList): Response
     {
-        Gate::authorize('view', $assignment);
-
         $user = $request->user();
+        // Penerima share folder hanya melihat folder yang dibagikan, tanpa daftar auditor dan permintaan (US-19).
+        $canViewDetails = $user->can('view', $assignment);
+        abort_unless($canViewDetails || $user->can('viewShared', $assignment), 403);
+
         $assignment->load(['unit', 'teamLead', 'members.user']);
         $visibleFolders = $this->visibleFolders($assignment, $user);
         $canManageMembers = $user->can('manageMembers', $assignment);
@@ -116,7 +118,7 @@ class AssignmentController extends Controller
                     'archived_at' => $folder->archived_at->toDateString(),
                 ])
                 ->values(),
-            'members' => $assignment->members
+            'members' => ! $canViewDetails ? [] : $assignment->members
                 ->sortBy(fn (AssignmentMember $member): string => $member->user->name)
                 ->map(fn (AssignmentMember $member): array => [
                     'id' => $member->id,
@@ -136,6 +138,7 @@ class AssignmentController extends Controller
                 'close' => $user->can('close', $assignment),
                 'reopen' => $user->can('reopen', $assignment),
                 'manageMembers' => $canManageMembers,
+                'viewDetails' => $canViewDetails,
             ],
         ]);
     }

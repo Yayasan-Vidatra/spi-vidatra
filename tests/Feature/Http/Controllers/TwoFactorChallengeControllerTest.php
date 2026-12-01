@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
 use App\Http\Middleware\EnsureTwoFactorIsVerified;
+use App\Models\Assignment;
 use App\Models\User;
+use App\Notifications\AssignmentStatusChanged;
 use Database\Factories\UserFactory;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -23,6 +26,31 @@ class TwoFactorChallengeControllerTest extends TestCase
 
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page->component('Keamanan/VerifikasiDuaFaktor'));
+    }
+
+    public function test_challenge_page_shares_no_navigation_identity_or_notification_count_before_verification(): void
+    {
+        $user = User::factory()->withRole(RoleSlug::DewanPengawas)->withTwoFactor()->acceptedConfidentiality()->create();
+        $user->notify(new AssignmentStatusChanged(Assignment::factory()->create(), AuditAction::AssignmentCreated, $user));
+
+        $response = $this->actingAs($user)->get(route('dua-faktor.verifikasi'));
+
+        $response->assertInertia(fn (Assert $page) => $page
+            ->where('auth.isSignedIn', true)
+            ->where('auth.user', null)
+            ->where('auth.can', []));
+    }
+
+    public function test_navigation_is_shared_once_the_session_is_verified(): void
+    {
+        $user = User::factory()->withRole(RoleSlug::DewanPengawas)->withTwoFactor()->acceptedConfidentiality()->create();
+
+        $response = $this->actingAs($user)->withSession([EnsureTwoFactorIsVerified::SessionKey => true])->get(route('dasbor'));
+
+        $response->assertInertia(fn (Assert $page) => $page
+            ->where('auth.isSignedIn', true)
+            ->where('auth.user.name', $user->name)
+            ->where('auth.can.viewApprovals', true));
     }
 
     public function test_valid_code_verifies_the_session(): void

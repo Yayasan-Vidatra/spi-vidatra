@@ -4,8 +4,10 @@ namespace App\Policies;
 
 use App\Enums\Classification;
 use App\Enums\RoleSlug;
+use App\Enums\SharePermission;
 use App\Models\Folder;
 use App\Models\User;
+use App\Services\ShareAccess;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -13,11 +15,31 @@ use Illuminate\Support\Facades\Gate;
  */
 class FolderPolicy
 {
+    public function __construct(private ShareAccess $shareAccess) {}
+
     /**
      * Folder Rahasia, termasuk semua isinya, hanya terlihat oleh Dewan Pengawas, Kepala SPI, dan
-     * auditor yang diberi akses Rahasia.
+     * auditor yang diberi akses Rahasia, ditambah auditor yang menerima share folder itu (US-19).
      */
     public function view(User $user, Folder $folder): bool
+    {
+        return $this->viewsDirectly($user, $folder) || $this->sharedPermission($user, $folder) !== null;
+    }
+
+    /**
+     * Membagikan folder (US-19) oleh yang melihatnya tanpa lewat share, sehingga penerima tidak membagikan ulang.
+     * Isi Rahasia hanya dibagikan Kepala SPI dan Dewan Pengawas, yang mengendalikan akses Rahasia (UC-04).
+     */
+    public function share(User $user, Folder $folder): bool
+    {
+        if ($folder->isArchived() || ! $this->viewsDirectly($user, $folder)) {
+            return false;
+        }
+
+        return $user->seesAllAssignments() || ! $folder->isWithinConfidential();
+    }
+
+    private function viewsDirectly(User $user, Folder $folder): bool
     {
         if ($folder->assignment_id === null) {
             return $user->seesAllAssignments()
@@ -118,7 +140,7 @@ class FolderPolicy
      */
     public function uploadFile(User $user, Folder $folder): bool
     {
-        return $this->canModify($user, $folder);
+        return $this->canModify($user, $folder, SharePermission::Unggah);
     }
 
     /**
@@ -128,28 +150,46 @@ class FolderPolicy
     public function accessConfidential(User $user, Folder $folder): bool
     {
         if ($folder->assignment_id === null) {
-            return $user->seesAllAssignments();
+            return $user->seesAllAssignments() || $this->receivesConfidentialShare($user, $folder);
         }
 
-        return Gate::forUser($user)->allows('accessConfidential', $folder->assignment);
+        return Gate::forUser($user)->allows('accessConfidential', $folder->assignment)
+            || $this->receivesConfidentialShare($user, $folder);
     }
 
     /**
-     * Folder terkunci, folder terarsip, dan penugasan yang ditutup menolak semua perubahan.
+     * Share folder Rahasia membuka isi Rahasia di dalamnya; share folder lain tidak pernah mencakup folder Rahasia.
+     */
+    private function receivesConfidentialShare(User $user, Folder $folder): bool
+    {
+        return $folder->isWithinConfidential() && $this->sharedPermission($user, $folder) !== null;
+    }
+
+    /**
+     * Hanya penerima di tim SPI yang membuka folder lewat halaman penugasan; penerima lain membaca lewat H-10.
+     */
+    private function sharedPermission(User $user, Folder $folder): ?SharePermission
+    {
+        return $user->isSpiTeamMember() ? $this->shareAccess->folderPermission($user, $folder) : null;
+    }
+
+    /**
+     * Folder terkunci, folder terarsip, dan penugasan yang ditutup menolak semua perubahan. Penerima share dengan hak
+     * unggah boleh mengunggah, dan dengan hak kelola boleh mengubah seperti auditor yang ditunjuk (US-19).
      * Folder umum di luar penugasan dikelola Kepala SPI, dan Dewan Pengawas selama hak operasionalnya aktif. Subfolder permintaan dokumen hanya
      * diubah lewat alur slot (US-15 sampai US-17), sehingga berkas slot tidak bisa diunggah ulang, diberi
      * label, atau dihapus lewat H-05.
      */
-    private function canModify(User $user, Folder $folder): bool
+    private function canModify(User $user, Folder $folder, SharePermission $sharedPermissionNeeded = SharePermission::Kelola): bool
     {
         if ($folder->is_locked || $folder->isArchived() || $folder->isRequestFolder() || ! $this->view($user, $folder)) {
             return false;
         }
 
-        if ($folder->assignment_id === null) {
-            return $user->hasRole(RoleSlug::KepalaSpi) || $user->hasOversightOperationalRights();
-        }
+        $modifiesDirectly = $folder->assignment_id === null
+            ? $user->hasRole(RoleSlug::KepalaSpi) || $user->hasOversightOperationalRights()
+            : Gate::forUser($user)->allows('manageFolders', $folder->assignment);
 
-        return Gate::forUser($user)->allows('manageFolders', $folder->assignment);
+        return $modifiesDirectly || ($this->sharedPermission($user, $folder)?->includes($sharedPermissionNeeded) ?? false);
     }
 }

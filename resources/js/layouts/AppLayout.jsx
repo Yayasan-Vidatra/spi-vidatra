@@ -32,6 +32,16 @@ export default function AppLayout({ children }) {
                                 Permintaan untuk Unit
                             </Link>
                         )}
+                        {auth.can?.viewApprovals && (
+                            <Link href="/persetujuan" className="text-sm font-medium text-gray-700 hover:text-gray-900">
+                                Persetujuan
+                            </Link>
+                        )}
+                        {auth.can?.viewSharedWithMe && (
+                            <Link href="/dibagikan" className="text-sm font-medium text-gray-700 hover:text-gray-900">
+                                Dibagikan kepada Saya
+                            </Link>
+                        )}
                         {auth.can?.viewGeneralFolders && (
                             <Link href="/folder-umum" className="text-sm font-medium text-gray-700 hover:text-gray-900">
                                 Regulasi dan Templat
@@ -55,12 +65,15 @@ export default function AppLayout({ children }) {
                             />
                         </Form>
                     )}
-                    {auth.user && (
+                    {/* Sebelum 2FA terverifikasi dan pernyataan kerahasiaan disetujui, server tidak mengirim auth.user: hanya tombol Keluar yang tampil. */}
+                    {auth.isSignedIn && (
                         <div className="flex items-center gap-4 text-sm">
-                            <span className="text-gray-600">
-                                {auth.user.name}
-                                {auth.user.role && <span className="ml-1 text-gray-400">· {auth.user.role}</span>}
-                            </span>
+                            {auth.user && (
+                                <span className="text-gray-600">
+                                    {auth.user.name}
+                                    {auth.user.role && <span className="ml-1 text-gray-400">· {auth.user.role}</span>}
+                                </span>
+                            )}
                             <Link
                                 href="/logout"
                                 method="post"

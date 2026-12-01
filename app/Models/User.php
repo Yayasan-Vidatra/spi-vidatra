@@ -112,6 +112,15 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Kepala SPI dan Auditor SPI. Berbagi ke mereka tidak butuh persetujuan Dewan Pengawas, dan hanya mereka yang
+     * bisa menerima hak unggah atau kelola (US-19, US-20).
+     */
+    public function isSpiTeamMember(): bool
+    {
+        return $this->hasRole(RoleSlug::KepalaSpi) || $this->hasRole(RoleSlug::AuditorSpi);
+    }
+
+    /**
      * Dewan Pengawas yang masih boleh membuat subfolder, mengunggah, dan membuat permintaan dokumen, selama
      * config('peran.dewan_pengawas_operasional') aktif (Rancangan r2 Bagian 10.3).
      */

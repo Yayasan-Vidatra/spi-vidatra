@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\Encryption\ConfidentialFileEncryption;
 use App\Services\FolderFileList;
+use App\Services\ShareList;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +30,7 @@ class FileController extends Controller
 {
     private const int AccessHistoryLimit = 100;
 
-    public function __construct(private FolderFileList $folderFileList) {}
+    public function __construct(private FolderFileList $folderFileList, private ShareList $shareList) {}
 
     public function store(StoreFileRequest $request, Folder $folder, StoreFileUpload $storeFileUpload): RedirectResponse
     {
@@ -95,6 +96,7 @@ class FileController extends Controller
                 ->map(fn (Classification $label): array => ['value' => $label->value, 'label' => $label->label()])
                 ->values(),
             'accessHistory' => $user->can('viewAccessHistory', $file) ? $this->accessHistory($file) : null,
+            'sharing' => $this->shareList->forShareable($file, $user),
             'can' => [
                 'changeLabel' => $user->can('changeLabel', $file),
                 'delete' => $user->can('delete', $file),

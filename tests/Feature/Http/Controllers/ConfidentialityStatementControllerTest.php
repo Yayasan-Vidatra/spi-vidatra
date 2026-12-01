@@ -2,10 +2,13 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
 use App\Http\Middleware\EnsureTwoFactorIsVerified;
+use App\Models\Assignment;
 use App\Models\ConfidentialityStatement;
 use App\Models\User;
+use App\Notifications\AssignmentStatusChanged;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\InteractsWithGoogleLogin;
@@ -39,6 +42,34 @@ class ConfidentialityStatementControllerTest extends TestCase
             ->component('Keamanan/PernyataanKerahasiaan')
             ->where('statement.id', $currentStatement->id)
             ->where('statement.body', 'Saya menjaga kerahasiaan dokumen SPI.'));
+    }
+
+    public function test_statement_page_shares_no_navigation_identity_or_notification_count_before_acceptance(): void
+    {
+        ConfidentialityStatement::factory()->create();
+        $user = User::factory()->withRole(RoleSlug::DewanPengawas)->withTwoFactor()->create();
+        $user->notify(new AssignmentStatusChanged(Assignment::factory()->create(), AuditAction::AssignmentCreated, $user));
+
+        $response = $this->actingAs($user)->withSession([EnsureTwoFactorIsVerified::SessionKey => true])->get(route('kerahasiaan.show'));
+
+        $response->assertInertia(fn (Assert $page) => $page
+            ->component('Keamanan/PernyataanKerahasiaan')
+            ->where('auth.isSignedIn', true)
+            ->where('auth.user', null)
+            ->where('auth.can', []));
+    }
+
+    public function test_navigation_is_shared_once_the_statement_is_accepted(): void
+    {
+        $statement = ConfidentialityStatement::factory()->create();
+        $user = User::factory()->withRole(RoleSlug::PicUnit)->create();
+        $this->actingAs($user)->post(route('kerahasiaan.store'), ['statement_id' => $statement->id, 'agreed' => '1']);
+
+        $response = $this->actingAs($user)->get(route('dibagikan.index'));
+
+        $response->assertInertia(fn (Assert $page) => $page
+            ->where('auth.user.name', $user->name)
+            ->where('auth.can.viewSharedWithMe', true));
     }
 
     public function test_acceptance_is_recorded_with_time_statement_and_client(): void

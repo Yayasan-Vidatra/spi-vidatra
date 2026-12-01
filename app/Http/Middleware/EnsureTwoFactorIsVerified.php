@@ -23,7 +23,7 @@ class EnsureTwoFactorIsVerified
     {
         $user = $request->user();
 
-        if ($request->session()->get(self::SessionKey) === true) {
+        if (self::isSatisfied($request)) {
             return $next($request);
         }
 
@@ -31,10 +31,18 @@ class EnsureTwoFactorIsVerified
             return redirect()->guest(route('dua-faktor.verifikasi'));
         }
 
-        if ($user->requiresTwoFactor()) {
-            return redirect()->guest(route('dua-faktor.aktivasi'));
-        }
+        return redirect()->guest(route('dua-faktor.aktivasi'));
+    }
 
-        return $next($request);
+    /**
+     * Whether the signed-in user has passed the 2FA gate: verified in this session, or holding a role that does not
+     * require 2FA and not having set it up.
+     */
+    public static function isSatisfied(Request $request): bool
+    {
+        $user = $request->user();
+
+        return $request->session()->get(self::SessionKey) === true
+            || ($user !== null && ! $user->hasConfirmedTwoFactor() && ! $user->requiresTwoFactor());
     }
 }

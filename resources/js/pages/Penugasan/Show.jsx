@@ -185,12 +185,14 @@ export default function Show({ assignment, folders, selectedFolder, uploadRules,
                     )}
                 </div>
                 <div className="flex flex-wrap items-start gap-2">
-                    <Link
-                        href={`/penugasan/${assignment.id}/permintaan`}
-                        className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-gray-100"
-                    >
-                        Permintaan dokumen
-                    </Link>
+                    {can.viewDetails && (
+                        <Link
+                            href={`/penugasan/${assignment.id}/permintaan`}
+                            className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-gray-100"
+                        >
+                            Permintaan dokumen
+                        </Link>
+                    )}
                     {/* key: pasang ulang saat status berubah agar konfirmasi tutup tidak tersisa setelah tutup atau buka kembali. */}
                     <ClosureControls key={assignment.status} assignment={assignment} can={can} />
                 </div>
@@ -225,12 +227,16 @@ export default function Show({ assignment, folders, selectedFolder, uploadRules,
                     </section>
                 </div>
 
-                <MemberPanel
-                    assignment={assignment}
-                    members={members}
-                    availableAuditors={availableAuditors}
-                    canManage={can.manageMembers}
-                />
+                {can.viewDetails ? (
+                    <MemberPanel
+                        assignment={assignment}
+                        members={members}
+                        availableAuditors={availableAuditors}
+                        canManage={can.manageMembers}
+                    />
+                ) : (
+                    <p className="text-sm text-gray-600">Anda melihat folder yang dibagikan kepada Anda di penugasan ini.</p>
+                )}
             </div>
         </AppLayout>
     );
