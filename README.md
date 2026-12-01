@@ -892,6 +892,15 @@ Lalu `sudo systemctl restart clamav-daemon`. Jika batas ini lebih kecil dari ber
 
 ZIP bersandi (Rancangan r2 Bagian 6.4, P6): aplikasi menolak ZIP yang entrinya bersandi saat validasi unggah, juga ZIP yang berisi lebih dari 10.000 entri atau lebih dari 100 MB setelah diekstrak (`berkas.zip_max_entries`, `berkas.zip_max_uncompressed_mb`; keduanya tidak boleh melebihi `MaxFiles` dan `MaxScanSize` di atas agar seluruh isi ZIP terpindai). ZIP bersandi yang tersembunyi di dalam ZIP lain hanya terlihat oleh clamd, jadi `AlertEncryptedArchive yes` wajib: clamd melaporkannya sebagai `Heuristics.Encrypted.Zip` dan berkas dikarantina. Skrip deploy Langkah 6 harus memeriksa baris ini. Karena clamd dipakai bersama, opsi ini juga berlaku untuk unggahan SIGAP.
 
+### Ghostscript (baca saja ber-watermark, US-21)
+
+Laporan yang dibagikan ke Pengurus Yayasan, PIC Unit, dan Peninjau Tamu dibaca per halaman sebagai gambar ber-watermark. Halaman PDF dirender oleh program Ghostscript (bukan paket composer), lalu diberi watermark dengan ekstensi GD.
+
+- Ubuntu: `sudo apt install ghostscript php8.3-gd`, lalu `GHOSTSCRIPT_PATH=gs` di `.env` (atau path lengkap, misalnya `/usr/bin/gs`). Skrip deploy Langkah 6 wajib memeriksa `gs --version` dan memasangnya bila belum ada. Ghostscript dipanggil langsung oleh aplikasi, jadi pengaturan PDF ImageMagick milik SIGAP tidak perlu diubah.
+- Windows/Laragon: pasang Ghostscript, lalu isi path `gswin64c.exe` dalam **tanda kutip tunggal**, misalnya `GHOSTSCRIPT_PATH='C:\Program Files\gs\gs10.08.0\bin\gswin64c.exe'`. Tanda kutip ganda membuat backslash dibaca sebagai escape dan `.env` gagal dibaca.
+- Ghostscript dijalankan dengan `-dSAFER`, hanya untuk halaman yang diminta, 110 dpi, dan dihentikan setelah 20 detik (`config/berkas.php`, `read_only`). Isi berkas Rahasia didekripsi sementara ke `storage/app/baca-saja/` dan langsung dihapus setelah render; folder ini harus milik pengguna PHP-FPM aplikasi ini saja.
+- Bila Ghostscript tidak ada, halaman baca saja menampilkan pesan dan log aplikasi mencatat `Ghostscript tidak ditemukan di "..."`.
+
 ### Queue worker
 
 Pemindaian antivirus berjalan lewat antrean. Tanpa worker, semua berkas tetap **Menunggu pindai**. Jalankan worker dengan Supervisor:
@@ -916,6 +925,7 @@ Supervisor lalu menyalakan worker baru dengan kode terbaru. Selama enkripsi ulan
 
 Tugas terjadwal:
 
+- `berbagi:akhiri-kedaluwarsa` setiap hari pukul 00.05 WITA: share yang lewat tanggal kedaluwarsanya ditandai Kedaluwarsa dan dicatat di log audit (US-19). Akses sendiri sudah berhenti saat tanggalnya lewat; perintah ini bisa dijalankan manual.
 - `berkas:periksa-enkripsi` setiap 5 menit: berkas yang isinya belum mengikuti label lebih dari 10 menit (misalnya karena worker mati atau masih kode lama) dijadwalkan ulang, dicatat di log audit (`berkas.enkripsi_dijadwalkan_ulang`) dan log aplikasi (US-12). Jika peringatan ini sering muncul, periksa queue worker.
 
 Tambahkan cron untuk pengguna `spi`:

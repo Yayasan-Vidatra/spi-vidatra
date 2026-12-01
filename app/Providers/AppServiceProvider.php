@@ -51,7 +51,7 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Rate limit login, verifikasi 2FA, unggah, dan unduh (NF-01).
+     * Rate limit login, verifikasi 2FA, unggah, unduh, dan render baca saja (NF-01).
      */
     private function configureRateLimiting(): void
     {
@@ -64,6 +64,10 @@ class AppServiceProvider extends ServiceProvider
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
 
         RateLimiter::for('berkas-unduh', fn (Request $request): Limit => Limit::perMinute(60)
+            ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
+
+        // Setiap halaman baca saja menjalankan Ghostscript; cukup untuk menggulir laporan biasa (US-21).
+        RateLimiter::for('baca-saja', fn (Request $request): Limit => Limit::perMinute(90)
             ->by($request->user()?->getAuthIdentifier() ?? $request->ip()));
     }
 }

@@ -41,6 +41,24 @@ class FileContentUrl
     }
 
     /**
+     * Halaman baca saja ber-watermark (US-21), dengan masa berlaku dan pengikat sesi yang sama.
+     */
+    public function generatePage(File $file, FileVersion $version, User $user, int $page): string
+    {
+        return URL::temporarySignedRoute(
+            'dibagikan.halaman',
+            now()->addMinutes(config('berkas.signed_url_ttl_minutes')),
+            [
+                'file' => $file->id,
+                'version' => $version->id,
+                'page' => $page,
+                'u' => $user->id,
+                's' => $this->sessionBinding(),
+            ],
+        );
+    }
+
+    /**
      * Whether the signed URL of the current request was issued to the signed-in user in this session.
      */
     public function isBoundToCurrentSession(): bool

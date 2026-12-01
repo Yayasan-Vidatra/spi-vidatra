@@ -41,6 +41,25 @@ class FilePolicy
     }
 
     /**
+     * Mode baca saja ber-watermark di H-10 (US-21) untuk penerima share di luar tim SPI: Pengurus Yayasan, PIC Unit,
+     * dan Peninjau Tamu. Hanya versi terkini yang lolos pemindaian, dan hanya PDF atau gambar.
+     */
+    public function readShared(User $user, File $file): Response
+    {
+        if ($user->isSpiTeamMember() || $user->seesAllAssignments() || $this->shareAccess->sharesCoveringFile($user, $file)->isEmpty()) {
+            return Response::deny();
+        }
+
+        $version = $file->currentVersion;
+
+        return match (true) {
+            ! $version->hasPassedScan() => Response::deny('Berkas belum bisa dibuka karena belum dinyatakan bersih oleh pemindai antivirus.'),
+            ! $version->isPreviewable() => Response::deny('Hanya PDF dan gambar yang bisa dibaca di sini. Minta SPI membagikan versi PDF-nya.'),
+            default => Response::allow(),
+        };
+    }
+
+    /**
      * Membagikan berkas (US-19) mengikuti aturan berbagi foldernya; berkas Rahasia hanya oleh Kepala SPI dan
      * Dewan Pengawas.
      */

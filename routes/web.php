@@ -16,6 +16,7 @@ use App\Http\Controllers\FolderArchiveController;
 use App\Http\Controllers\FolderController;
 use App\Http\Controllers\GeneralFolderController;
 use App\Http\Controllers\NotificationReadController;
+use App\Http\Controllers\ReadOnlyFileController;
 use App\Http\Controllers\RequestItemReviewController;
 use App\Http\Controllers\RequestItemUploadController;
 use App\Http\Controllers\SearchController;
@@ -141,6 +142,19 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
             Route::post('/folder/{folder}/bagikan', [ShareController::class, 'storeForFolder'])->whereNumber('folder')->name('folder.bagikan');
             Route::delete('/bagikan/{share}', [ShareController::class, 'destroy'])->whereNumber('share')->name('bagikan.destroy');
             Route::get('/dibagikan', [SharedWithMeController::class, 'index'])->name('dibagikan.index');
+
+            // US-21: baca saja ber-watermark untuk penerima di luar tim SPI; halaman lewat signed URL milik sesi.
+            Route::prefix('dibagikan/berkas/{file}')
+                ->whereNumber('file')
+                ->name('dibagikan.')
+                ->scopeBindings()
+                ->group(function () {
+                    Route::get('/', [ReadOnlyFileController::class, 'show'])->name('baca');
+                    Route::get('/versi/{version}/halaman/{page}', [ReadOnlyFileController::class, 'page'])
+                        ->whereNumber(['version', 'page'])
+                        ->middleware(['signed', 'throttle:baca-saja'])
+                        ->name('halaman');
+                });
 
             // US-20: H-09 Persetujuan berbagi Rahasia oleh Dewan Pengawas dengan kode 2FA.
             Route::get('/persetujuan', [ShareApprovalController::class, 'index'])->name('persetujuan.index');

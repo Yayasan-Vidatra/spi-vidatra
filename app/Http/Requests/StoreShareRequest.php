@@ -15,8 +15,9 @@ use Illuminate\Validation\Validator;
 
 /**
  * Membagikan folder atau berkas (US-19, UC-09). Auditor hanya berbagi ke sesama Auditor SPI; penerima di luar tim SPI
- * hanya mendapat hak baca; izin unduh hanya untuk Peninjau Tamu; Peninjau Tamu tidak bisa diberi akses ke penugasan
- * yang sudah ditutup karena penutupan mencabut aksesnya.
+ * hanya mendapat hak baca dan hanya untuk PDF atau gambar (dibaca ber-watermark, US-21); izin unduh hanya untuk
+ * Peninjau Tamu; Peninjau Tamu tidak bisa diberi akses ke penugasan yang sudah ditutup karena penutupan mencabut
+ * aksesnya.
  */
 class StoreShareRequest extends FormRequest
 {
@@ -73,6 +74,8 @@ class StoreShareRequest extends FormRequest
                     $validator->errors()->add('recipient_type', 'Auditor hanya bisa berbagi ke sesama Auditor SPI.');
                 } elseif ($isOutsideSpi && $this->enum('permission', SharePermission::class) !== SharePermission::Baca) {
                     $validator->errors()->add('permission', 'Penerima di luar tim SPI hanya bisa diberi hak baca.');
+                } elseif ($isOutsideSpi && $this->shareable() instanceof File && ! $this->shareable()->currentVersion->isPreviewable()) {
+                    $validator->errors()->add('recipient_type', 'Penerima di luar tim SPI hanya membaca PDF atau gambar di browser. Bagikan versi PDF berkas ini.');
                 } elseif ($recipientUser?->hasRole(RoleSlug::PeninjauTamu) && (bool) $this->newShare()->assignment()?->isClosed()) {
                     $validator->errors()->add('recipient_user_id', 'Penugasan sudah ditutup, jadi Peninjau Tamu tidak bisa diberi akses.');
                 }

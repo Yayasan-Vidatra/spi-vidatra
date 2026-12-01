@@ -139,6 +139,21 @@ class ShareControllerTest extends TestCase
         Notification::assertNotSentTo($pengurus, ShareUpdated::class);
     }
 
+    public function test_only_pdf_or_image_files_are_shared_outside_the_spi_team(): void
+    {
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
+        $file = File::factory()->withVersion(versionAttributes: ['mime_type' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'])->create();
+
+        $response = $this->actingAsVerified($headOfSpi)->post(route('berkas.bagikan', $file), [
+            'recipient_type' => 'peran',
+            'recipient_role' => 'pengurus-yayasan',
+            'permission' => 'baca',
+            'expires_on' => $this->nextWeek(),
+        ]);
+
+        $response->assertSessionHasErrors(['recipient_type' => 'Penerima di luar tim SPI hanya membaca PDF atau gambar di browser. Bagikan versi PDF berkas ini.']);
+    }
+
     public function test_confidential_share_within_the_spi_team_is_active_immediately(): void
     {
         $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
