@@ -100,15 +100,34 @@ class ApprovalRequest extends Model
     }
 
     /**
-     * Uraian singkat untuk antrean, notifikasi, dan peringatan.
+     * Uraian singkat untuk antrean, notifikasi, dan peringatan. Perubahan peran menyebut peran barunya.
      */
     public function summary(): string
     {
+        $roleChange = $this->type === ApprovalType::PerubahanPeran ? ": {$this->newRolesLabel()}" : '';
+
         return match (true) {
-            $this->subject instanceof User => "{$this->type->label()} untuk {$this->subject->name} ({$this->subject->email})",
+            $this->subject instanceof User => "{$this->type->label()} untuk {$this->subject->name} ({$this->subject->email}){$roleChange}",
             $this->subject instanceof Assignment => "{$this->type->label()} {$this->subject->code}",
             $this->subject instanceof File => "{$this->type->label()}: {$this->subject->original_name}",
             default => $this->type->label(),
         };
+    }
+
+    /**
+     * Peran baru yang diajukan dengan nama peran, misalnya "Kepala SPI + Auditor SPI", "Dewan Pengawas (Ketua)", atau
+     * "PIC Unit, unit SMP YPVDP".
+     */
+    public function newRolesLabel(): ?string
+    {
+        if ($this->type !== ApprovalType::PerubahanPeran) {
+            return null;
+        }
+
+        $roleNames = Role::query()->whereIn('slug', $this->payload['roles'])->get()->mapWithKeys(fn (Role $role): array => [$role->slug->value => $role->name]);
+        $label = collect($this->payload['roles'])->map(fn (string $slug): string => $roleNames[$slug] ?? $slug)->implode(' + ');
+        $unit = isset($this->payload['unit_id']) ? Unit::query()->find($this->payload['unit_id'])?->name : null;
+
+        return $label.($this->payload['is_chair'] ? ' (Ketua)' : '').($unit === null ? '' : ", unit {$unit}");
     }
 }

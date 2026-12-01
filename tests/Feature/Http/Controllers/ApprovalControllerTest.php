@@ -7,6 +7,7 @@ use App\Enums\ApprovalType;
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
 use App\Models\ApprovalRequest;
+use App\Models\Unit;
 use App\Models\User;
 use App\Notifications\ApprovalRequestUpdated;
 use App\Notifications\SensitiveActionAlert;
@@ -59,7 +60,7 @@ class ApprovalControllerTest extends TestCase
         $this->actingAsVerified($chair)->get(route('persetujuan.index'))->assertInertia(fn (Assert $page) => $page
             ->has('requests', 1)
             ->where('requests.0.id', $pending->id)
-            ->where('requests.0.details', 'Peran baru: kepala-spi + auditor-spi')
+            ->where('requests.0.summary', "Perubahan peran untuk {$user->name} ({$user->email}): Kepala SPI + Auditor SPI")
             ->where('requests.0.can_decide', true)
             ->where('requests.0.needs_substitute_reason', false));
     }
@@ -80,6 +81,21 @@ class ApprovalControllerTest extends TestCase
         $this->assertFalse($this->assertAuditLogged(AuditAction::ApprovalApproved, $approvalRequest, user: $chair)->properties['by_substitute']);
         Notification::assertSentTo($approvalRequest->requester, ApprovalRequestUpdated::class);
         Notification::assertSentTo($user, SensitiveActionAlert::class);
+    }
+
+    public function test_notifications_name_the_new_roles_and_unit_instead_of_slugs(): void
+    {
+        Notification::fake();
+        $chair = $this->chair();
+        $unit = Unit::factory()->create(['name' => 'SMP YPVDP']);
+        $user = User::factory()->create(['name' => 'Rina', 'email' => 'rina@vidatra.sch.id']);
+        $approvalRequest = ApprovalRequest::factory()->about($user)->roleChange([RoleSlug::PicUnit], unitId: $unit->id)->create();
+
+        $this->decide($chair, $approvalRequest)->assertSessionHasNoErrors();
+
+        Notification::assertSentTo($approvalRequest->requester, ApprovalRequestUpdated::class, fn (ApprovalRequestUpdated $notification): bool => str_contains($notification->message, 'Perubahan peran untuk Rina (rina@vidatra.sch.id): PIC Unit, unit SMP YPVDP.'));
+        Notification::assertSentTo($chair, SensitiveActionAlert::class, fn (SensitiveActionAlert $alert): bool => str_contains($alert->toMail($chair)->subject, 'PIC Unit, unit SMP YPVDP'));
+        $this->assertSame($unit->id, $user->fresh()->unit_id);
     }
 
     public function test_approval_rechecks_the_role_combination(): void

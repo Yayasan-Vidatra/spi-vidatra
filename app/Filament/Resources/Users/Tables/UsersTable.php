@@ -10,6 +10,7 @@ use App\Models\Role;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AccountChanges;
+use Closure;
 use Filament\Actions\Action;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
@@ -93,7 +94,19 @@ class UsersTable
                     ->options(fn (): array => self::roleOptions())
                     ->helperText('Satu akun memegang satu peran, kecuali Kepala SPI + Auditor SPI.')
                     ->live()
-                    ->required(),
+                    ->required()
+                    ->rule(fn (User $record, Get $get): Closure => function (string $attribute, mixed $value, Closure $fail) use ($record, $get): void {
+                        // Unit PIC yang kosong sudah ditolak di kolom Unit; aturan lain ditampilkan di bawah daftar peran.
+                        $roleSlugs = RoleSlug::tryFromCombination(implode('+', (array) $value)) ?? [];
+                        $isPicWithoutUnit = in_array(RoleSlug::PicUnit, $roleSlugs, true) && blank($get('unit_id'));
+                        $refusal = $isPicWithoutUnit
+                            ? RoleSlug::combinationRefusal($roleSlugs)
+                            : app(AccountChanges::class)->roleChangeRefusal($record, $roleSlugs, self::isChair($roleSlugs, $get('is_chair')), self::unitId($roleSlugs, $get('unit_id')));
+
+                        if ($refusal !== null) {
+                            $fail($refusal);
+                        }
+                    }),
                 Toggle::make('is_chair')
                     ->label('Ketua Dewan Pengawas (menggantikan Ketua saat ini)')
                     ->visible(fn (Get $get): bool => in_array(RoleSlug::DewanPengawas->value, $get('roles') ?? [], true)),
@@ -106,8 +119,8 @@ class UsersTable
             ])
             ->action(function (array $data, User $record, Action $action): void {
                 $roleSlugs = RoleSlug::tryFromCombination(implode('+', $data['roles'])) ?? [];
-                $isChair = (bool) ($data['is_chair'] ?? false) && in_array(RoleSlug::DewanPengawas, $roleSlugs, true);
-                $unitId = in_array(RoleSlug::PicUnit, $roleSlugs, true) ? (int) $data['unit_id'] : null;
+                $isChair = self::isChair($roleSlugs, $data['is_chair'] ?? false);
+                $unitId = self::unitId($roleSlugs, $data['unit_id'] ?? null);
 
                 self::submit($action, app(AccountChanges::class)->roleChangeRefusal($record, $roleSlugs, $isChair, $unitId), $record, ApprovalType::PerubahanPeran, $data['reason'], [
                     'roles' => array_map(fn (RoleSlug $roleSlug): string => $roleSlug->value, $roleSlugs),
@@ -141,6 +154,22 @@ class UsersTable
             ->modalSubmitActionLabel('Ajukan')
             ->schema([self::reasonField()])
             ->action(fn (array $data, User $record, Action $action) => self::submit($action, app(AccountChanges::class)->deactivationRefusal($record), $record, ApprovalType::NonaktifkanAkun, $data['reason']));
+    }
+
+    /**
+     * @param  list<RoleSlug>  $roleSlugs
+     */
+    private static function isChair(array $roleSlugs, mixed $isChair): bool
+    {
+        return (bool) $isChair && in_array(RoleSlug::DewanPengawas, $roleSlugs, true);
+    }
+
+    /**
+     * @param  list<RoleSlug>  $roleSlugs
+     */
+    private static function unitId(array $roleSlugs, mixed $unitId): ?int
+    {
+        return in_array(RoleSlug::PicUnit, $roleSlugs, true) && filled($unitId) ? (int) $unitId : null;
     }
 
     private static function reasonField(): Textarea

@@ -66,6 +66,21 @@ class GoogleControllerTest extends TestCase
         Notification::assertNotSentTo($superAdmin, SensitiveActionAlert::class);
     }
 
+    public function test_intended_panel_url_is_dropped_for_users_who_cannot_open_the_panel(): void
+    {
+        User::factory()->withRole(RoleSlug::AuditorSpi)->create(['email' => 'auditor@vidatra.sch.id', 'google_id' => '2']);
+        User::factory()->withRole(RoleSlug::SuperAdmin)->create(['email' => 'admin@vidatra.sch.id', 'google_id' => '1']);
+
+        $this->withSession(['url.intended' => url('/panel/pengguna')])
+            ->loginWithGoogle($this->googleUser('auditor@vidatra.sch.id', '2'))
+            ->assertRedirect(route('dasbor'));
+        $this->post(route('logout'));
+
+        $this->withSession(['url.intended' => url('/panel/pengguna')])
+            ->loginWithGoogle($this->googleUser('admin@vidatra.sch.id', '1'))
+            ->assertRedirect(url('/panel/pengguna'));
+    }
+
     public function test_first_login_links_google_identity_to_account_registered_by_email(): void
     {
         $user = User::factory()->withRole(RoleSlug::PicUnit)->create(['email' => 'siti@vidatra.sch.id', 'google_id' => null]);

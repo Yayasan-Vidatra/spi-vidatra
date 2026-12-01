@@ -9,6 +9,7 @@ use App\Http\Middleware\EnsureTwoFactorIsVerified;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\SensitiveActionAlerts;
+use Filament\Facades\Filament;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -80,7 +81,24 @@ class GoogleController extends Controller
             $alerts->send(AuditAction::UserLoggedIn, 'Super Admin masuk ke aplikasi.', $user);
         }
 
+        $this->forgetIntendedPanelUrlUnlessAllowed($request, $user);
+
         return redirect()->intended(route('dasbor'));
+    }
+
+    /**
+     * Panel Super Admin menolak pengguna lain dengan 403 sebelum 2FA diperiksa, jadi URL tujuan ke panel yang tertinggal
+     * dari sesi sebelumnya dibuang bila pengguna yang masuk tidak boleh membukanya; ia diarahkan ke dasbor.
+     */
+    private function forgetIntendedPanelUrlUnlessAllowed(Request $request, User $user): void
+    {
+        $panel = Filament::getPanel('panel');
+        $intendedPath = '/'.ltrim((string) parse_url((string) $request->session()->get('url.intended'), PHP_URL_PATH), '/');
+        $isPanelUrl = $intendedPath === '/'.$panel->getPath() || str_starts_with($intendedPath, '/'.$panel->getPath().'/');
+
+        if ($isPanelUrl && ! $user->canAccessPanel($panel)) {
+            $request->session()->forget('url.intended');
+        }
     }
 
     /**

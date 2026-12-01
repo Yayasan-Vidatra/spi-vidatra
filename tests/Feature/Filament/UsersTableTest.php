@@ -62,16 +62,21 @@ class UsersTableTest extends TestCase
         Notification::assertSentTo($dewanPengawas, SensitiveActionAlert::class, fn (SensitiveActionAlert $alert): bool => $alert->approvalRequestId === $approvalRequest->id);
     }
 
-    public function test_disallowed_role_combination_is_refused(): void
+    public function test_disallowed_role_combination_is_explained_under_the_roles_field(): void
     {
         $user = $this->userWithRole(RoleSlug::AuditorSpi);
 
-        Livewire::test(ListUsers::class)
-            ->callAction(TestAction::make('ajukanPerubahanPeran')->table($user), data: [
-                'roles' => ['super-admin', 'auditor-spi'],
-                'reason' => 'Coba.',
-            ])
-            ->assertNotified('Pengajuan tidak bisa dibuat');
+        foreach ([['dewan-pengawas', 'kepala-spi'], ['kepala-spi', 'pic-unit']] as $roles) {
+            $expected = RoleSlug::combinationRefusal(RoleSlug::tryFromCombination(implode('+', $roles)));
+
+            Livewire::test(ListUsers::class)
+                ->callAction(TestAction::make('ajukanPerubahanPeran')->table($user), data: [
+                    'roles' => $roles,
+                    'unit_id' => Unit::factory()->create()->id,
+                    'reason' => 'Coba.',
+                ])
+                ->assertHasFormErrors(['roles' => [$expected]]);
+        }
 
         $this->assertDatabaseCount('approval_requests', 0);
     }

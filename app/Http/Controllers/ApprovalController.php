@@ -3,13 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Actions\DecideApprovalRequest;
-use App\Enums\ApprovalType;
 use App\Enums\ShareStatus;
 use App\Http\Requests\DecisionRequest;
 use App\Models\ApprovalRequest;
 use App\Models\Folder;
 use App\Models\Share;
-use App\Models\Unit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -47,7 +45,6 @@ class ApprovalController extends Controller
                 'type' => $approvalRequest->type->value,
                 'type_label' => $approvalRequest->type->label(),
                 'summary' => $approvalRequest->summary(),
-                'details' => $this->details($approvalRequest),
                 'reason' => $approvalRequest->reason,
                 'requested_by' => $approvalRequest->requester->name,
                 'requested_at' => $approvalRequest->created_at->toIso8601String(),
@@ -81,20 +78,5 @@ class ApprovalController extends Controller
             : 'Pengajuan ditolak. Pengaju diberi tahu beserta alasannya.');
 
         return redirect()->route('persetujuan.index');
-    }
-
-    /**
-     * Rincian yang perlu dilihat penyetuju, misalnya peran baru yang diajukan.
-     */
-    private function details(ApprovalRequest $approvalRequest): ?string
-    {
-        if ($approvalRequest->type !== ApprovalType::PerubahanPeran) {
-            return null;
-        }
-
-        $payload = $approvalRequest->payload;
-        $unit = isset($payload['unit_id']) ? Unit::query()->find($payload['unit_id'])?->name : null;
-
-        return 'Peran baru: '.implode(' + ', $payload['roles']).($payload['is_chair'] ? ' (Ketua)' : '').($unit === null ? '' : ", unit {$unit}");
     }
 }
