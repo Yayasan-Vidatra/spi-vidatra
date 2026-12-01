@@ -12,7 +12,9 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Notifications\SensitiveActionAlert;
 use Filament\Actions\Testing\TestAction;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 use Tests\Concerns\AssertsAuditLog;
@@ -130,6 +132,25 @@ class UsersTableTest extends TestCase
         Livewire::test(ListUsers::class)
             ->callAction(TestAction::make('ajukanResetDuaFaktor')->table($user), data: ['reason' => ''])
             ->assertHasFormErrors(['reason' => 'required']);
+    }
+
+    public function test_latest_request_column_loads_every_row_in_one_query(): void
+    {
+        foreach (range(1, 6) as $index) {
+            $user = User::factory()->create();
+            ApprovalRequest::factory()->about($user)->create(['status' => ApprovalStatus::Ditolak]);
+            ApprovalRequest::factory()->about($user)->create();
+        }
+        $approvalRequestQueries = 0;
+        DB::listen(function (QueryExecuted $query) use (&$approvalRequestQueries): void {
+            $approvalRequestQueries += str_contains($query->sql, 'approval_requests') ? 1 : 0;
+        });
+
+        Livewire::test(ListUsers::class)
+            ->assertSee('Reset 2FA: Menunggu persetujuan')
+            ->assertDontSee('Reset 2FA: Ditolak');
+
+        $this->assertSame(1, $approvalRequestQueries);
     }
 
     public function test_panel_is_in_indonesian_and_closed_to_other_roles(): void

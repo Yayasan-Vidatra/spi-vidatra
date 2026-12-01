@@ -6,7 +6,6 @@ use App\Actions\SubmitApprovalRequest;
 use App\Enums\ApprovalStatus;
 use App\Enums\ApprovalType;
 use App\Enums\RoleSlug;
-use App\Models\ApprovalRequest;
 use App\Models\Role;
 use App\Models\Unit;
 use App\Models\User;
@@ -37,7 +36,7 @@ class UsersTable
     public static function configure(Table $table): Table
     {
         return $table
-            ->modifyQueryUsing(fn (Builder $query) => $query->with(['roles', 'unit']))
+            ->modifyQueryUsing(fn (Builder $query) => $query->with(['roles', 'unit', 'latestApprovalRequest']))
             ->defaultSort('name')
             ->columns([
                 TextColumn::make('name')->label('Nama')->searchable()->sortable(),
@@ -197,10 +196,7 @@ class UsersTable
 
     private static function latestRequestLabel(User $user): ?string
     {
-        $approvalRequest = ApprovalRequest::query()
-            ->whereMorphedTo('subject', $user)
-            ->latest('id')
-            ->first();
+        $approvalRequest = $user->latestApprovalRequest;
 
         if ($approvalRequest === null) {
             return null;
