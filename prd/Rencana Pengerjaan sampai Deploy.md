@@ -99,6 +99,16 @@ Setelah Langkah 3: **Demo 2** ke pimpinan (lokal atau staging).
 - **US-27:** pengingat tinjauan log admin Google tiap 3 bulan dan catatan hasil tinjauan.
 - **Perlu diputuskan:** cara ekspor ke Google Drive. Pilihan: (a) service account Google Cloud di project Vidatra Internal Apps, folder Drive milik Dewan Pengawas dibagikan ke service account dengan hak Editor (bukan pemilik), upload lewat REST API dengan JWT yang ditandatangani sendiri (tanpa paket), (b) paket `google/apiclient` (besar). Rekomendasi: (a). Catatan: dengan hak Editor, service account bisa menghapus berkas yang ia unggah; untuk benar-benar mencegah penghapusan oleh server, aktifkan versi berkas di Drive atau gunakan Shared Drive dengan peran Contributor.
 
+- **Keputusan (1 Des 2026):** dikerjakan dalam dua bagian, 4a (persetujuan) lalu 4b (log).
+  1. Satu tabel `approval_requests` dan satu antrean H-09 untuk perubahan peran, reset 2FA, nonaktifkan akun, buka kunci penugasan, hapus permanen, dan hapus berkas milik orang lain; berbagi Rahasia tetap di `shares` dan tampil di antrean yang sama (log deviasi).
+  2. Aturan penyetuju sama untuk semua jenis: Ketua; anggota lain sebagai pengganti dengan alasan wajib dan Ketua diberi tahu; pengajuan oleh atau atas akun Ketua diputuskan anggota lain (P3); pengaju dan pemilik akun tidak memutuskan; batal setelah 7 hari.
+  3. Pengaju: perubahan akun oleh Super Admin; buka kunci oleh Kepala SPI; hapus permanen oleh Kepala SPI atau Dewan Pengawas (disetujui anggota Dewan Pengawas lain); hapus berkas milik orang lain oleh Kepala SPI dan auditor yang ditunjuk.
+  4. Nonaktifkan akun: tidak aktif, semua peran dicabut, semua sesi dikeluarkan; Super Admin aktif terakhir dan Ketua satu-satunya tidak bisa dinonaktifkan atau dicabut perannya. Penanda Ketua lewat pengajuan perubahan peran.
+  5. H-12 di panel Filament berbahasa Indonesia.
+  6. Reset darurat `akun:reset-darurat`: kode 2FA Admin IT dan anggota Dewan Pengawas yang hadir, diketik sendiri di input tersembunyi; akun yang direset bukan akun keduanya.
+  7. US-23: notifikasi basis data dan surel lewat antrean (MAIL_MAILER=log di lokal), termasuk unduhan tidak wajar (`berkas.download_alert`, bawaan lebih dari 50 dalam 10 menit).
+  8. 4b: baris genesis lewat migrasi; isi H-11 per peran dengan kolom `assignment_id` turunan yang tidak ikut di-hash; ekspor CSV saja (BOM UTF-8, pemisah `;`), "Excel" di PRD dipenuhi CSV yang terbuka di Excel; unggah salinan log ke folder Shared Drive dengan service account sebagai Kontributor, berkas kunci di luar folder proyek (misalnya `/etc/spi-vidatra/`, izin 0400), path di `.env`; pengingat tinjauan log admin Google 1 Januari, April, Juli, Oktober pukul 08.00 WITA dengan catatan hasil tinjauan di H-11.
+
 ## Langkah 5: Dasbor, pengaturan, notifikasi, cabut sesi (US-28 sampai US-30, US-04)
 
 - **US-28:** dasbor per peran (Dewan Pengawas/Auditor, PIC, Pengurus) menggantikan placeholder.
