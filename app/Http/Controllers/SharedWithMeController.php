@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\RoleSlug;
 use App\Models\File;
 use App\Models\Folder;
 use App\Models\Share;
@@ -37,7 +38,8 @@ class SharedWithMeController extends Controller
                     'name' => $share->shareable instanceof Folder ? $share->shareable->name : $share->shareable->original_name,
                     'classification_label' => $share->shareable->classification->label(),
                     'classification' => $share->shareable->classification->value,
-                    'assignment_code' => $share->assignment()?->code,
+                    // Seperti H-08, kode dan judul penugasan tidak ditampilkan ke unit.
+                    'assignment_code' => $user->hasRole(RoleSlug::PicUnit) ? null : $share->assignment()?->code,
                     'permission_label' => $share->permission->label(),
                     'expires_on' => $share->expires_on->toDateString(),
                     'shared_by' => $share->sharer->name,

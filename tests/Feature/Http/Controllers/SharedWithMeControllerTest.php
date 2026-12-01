@@ -7,6 +7,8 @@ use App\Enums\RoleSlug;
 use App\Models\File;
 use App\Models\Folder;
 use App\Models\Share;
+use App\Models\Unit;
+use App\Models\User;
 use App\Notifications\ShareUpdated;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -47,6 +49,21 @@ class SharedWithMeControllerTest extends TestCase
         $response = $this->actingAsVerified($pengurus)->get(route('dibagikan.index'));
 
         $response->assertInertia(fn (Assert $page) => $page->has('shares', 1)->where('shares.0.url', null));
+    }
+
+    public function test_assignment_code_is_hidden_from_unit_pics_but_shown_to_pengurus(): void
+    {
+        $unit = Unit::factory()->create();
+        $pic = User::factory()->picOf($unit)->withTwoFactor()->acceptedConfidentiality()->create();
+        $pengurus = $this->userWithRole(RoleSlug::PengurusYayasan);
+        $file = File::factory()->withVersion()->create();
+        Share::factory()->of($file)->toUnit($unit)->create();
+        Share::factory()->of($file)->toUser($pengurus)->create();
+
+        $this->actingAsVerified($pic)->get(route('dibagikan.index'))
+            ->assertInertia(fn (Assert $page) => $page->has('shares', 1)->where('shares.0.assignment_code', null));
+        $this->actingAsVerified($pengurus)->get(route('dibagikan.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('shares.0.assignment_code', $file->folder->assignment->code));
     }
 
     /**

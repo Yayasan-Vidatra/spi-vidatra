@@ -5,13 +5,17 @@ import AppLayout from '../../layouts/AppLayout';
 
 const blockEvent = (event) => event.preventDefault();
 
+const A4_ASPECT_RATIO = '1 / 1.414';
+
 /**
- * Satu halaman yang baru diminta ke server saat mendekati layar, karena setiap halaman dirender Ghostscript. Sebelum
- * itu tampil placeholder seukuran A4.
+ * Satu halaman yang baru diminta ke server saat mendekati layar, karena setiap halaman dirender Ghostscript. Kotak
+ * halaman memesan tinggi sesuai rasio halaman (A4 sampai halaman pertama termuat) selama gambar belum selesai dimuat,
+ * agar halaman berikutnya tidak naik ke area observer dan ikut diminta sekaligus.
  */
-function LazyPage({ url, number, total, onError }) {
+function LazyPage({ url, number, total, aspectRatio, onLoad, onError }) {
     const pageRef = useRef(null);
     const [isNearViewport, setIsNearViewport] = useState(false);
+    const [isLoaded, setIsLoaded] = useState(false);
 
     useEffect(() => {
         if (isNearViewport) {
@@ -31,21 +35,29 @@ function LazyPage({ url, number, total, onError }) {
         return () => observer.disconnect();
     }, [isNearViewport]);
 
+    const handleLoad = (event) => {
+        setIsLoaded(true);
+        onLoad(event.currentTarget);
+    };
+
     return (
         <figure ref={pageRef} className="mx-auto w-full max-w-3xl">
-            {isNearViewport ? (
-                <img
-                    src={url}
-                    alt={`Halaman ${number} dari ${total}`}
-                    draggable={false}
-                    onError={onError}
-                    className="w-full rounded-md border bg-gray-100 shadow-sm"
-                />
-            ) : (
-                <div className="flex aspect-[1/1.414] w-full items-center justify-center rounded-md border bg-gray-100 text-sm text-gray-400">
-                    Halaman {number}
-                </div>
-            )}
+            <div
+                className="relative w-full overflow-hidden rounded-md border bg-gray-100 shadow-sm"
+                style={isLoaded ? undefined : { aspectRatio }}
+            >
+                {!isLoaded && <span className="absolute inset-0 flex items-center justify-center text-sm text-gray-400">Halaman {number}</span>}
+                {isNearViewport && (
+                    <img
+                        src={url}
+                        alt={`Halaman ${number} dari ${total}`}
+                        draggable={false}
+                        onLoad={handleLoad}
+                        onError={onError}
+                        className={isLoaded ? 'block w-full' : 'absolute inset-0 h-full w-full opacity-0'}
+                    />
+                )}
+            </div>
             <figcaption className="mt-1 text-center text-xs text-gray-500">
                 Halaman {number} dari {total}
             </figcaption>
@@ -60,6 +72,10 @@ function LazyPage({ url, number, total, onError }) {
  */
 export default function Baca({ file, pageUrls, unavailable, downloadUrl }) {
     const [hasFailedPage, setHasFailedPage] = useState(false);
+    // Halaman PDF biasanya seukuran; rasio halaman pertama yang termuat dipakai untuk placeholder berikutnya.
+    const [aspectRatio, setAspectRatio] = useState(A4_ASPECT_RATIO);
+    const rememberAspectRatio = (image) =>
+        setAspectRatio((current) => (current === A4_ASPECT_RATIO ? `${image.naturalWidth} / ${image.naturalHeight}` : current));
     const reloadPages = () => router.reload({ only: ['pageUrls'], onSuccess: () => setHasFailedPage(false) });
 
     return (
@@ -105,7 +121,15 @@ export default function Baca({ file, pageUrls, unavailable, downloadUrl }) {
             ) : (
                 <div className="mt-6 space-y-4 select-none print:hidden" onContextMenu={blockEvent} onDragStart={blockEvent}>
                     {pageUrls.map((url, index) => (
-                        <LazyPage key={url} url={url} number={index + 1} total={pageUrls.length} onError={() => setHasFailedPage(true)} />
+                        <LazyPage
+                            key={url}
+                            url={url}
+                            number={index + 1}
+                            total={pageUrls.length}
+                            aspectRatio={aspectRatio}
+                            onLoad={rememberAspectRatio}
+                            onError={() => setHasFailedPage(true)}
+                        />
                     ))}
                 </div>
             )}
