@@ -2,9 +2,13 @@
 
 namespace App\Http\Controllers\Auth;
 
+use App\Enums\AuditAction;
+use App\Enums\RoleSlug;
 use App\Http\Controllers\Controller;
 use App\Http\Middleware\EnsureTwoFactorIsVerified;
 use App\Models\User;
+use App\Services\AuditLogger;
+use App\Services\SensitiveActionAlerts;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -30,7 +34,7 @@ class GoogleController extends Controller
             ->redirect();
     }
 
-    public function callback(Request $request): RedirectResponse
+    public function callback(Request $request, AuditLogger $auditLogger, SensitiveActionAlerts $alerts): RedirectResponse
     {
         if ($request->filled('error')) {
             return $this->rejectLogin('Login dengan Google dibatalkan.');
@@ -68,6 +72,13 @@ class GoogleController extends Controller
         Auth::login($user);
 
         $user->forceFill(['last_login_at' => now()])->save();
+
+        // Setiap login tercatat; login Super Admin juga memicu peringatan ke Dewan Pengawas dan tim SPI (US-23, r2 6.8).
+        $auditLogger->record(AuditAction::UserLoggedIn, $user, ['email' => $user->email], $user);
+
+        if ($user->hasRole(RoleSlug::SuperAdmin)) {
+            $alerts->send(AuditAction::UserLoggedIn, 'Super Admin masuk ke aplikasi.', $user);
+        }
 
         return redirect()->intended(route('dasbor'));
     }

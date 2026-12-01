@@ -10,7 +10,9 @@ use App\Models\AuditLog;
 use App\Models\File;
 use App\Models\Folder;
 use App\Models\User;
+use App\Notifications\SensitiveActionAlert;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Tests\Concerns\AssertsAuditLog;
 use Tests\Concerns\InteractsWithFiles;
@@ -233,5 +235,36 @@ class FileContentControllerTest extends TestCase
 
         $this->get($url)->assertServiceUnavailable();
         $this->assertSame(0, AuditLog::query()->where('action', AuditAction::FileDownloaded)->count());
+    }
+
+    public function test_downloads_beyond_the_configured_volume_alert_the_spi_team_once_per_window(): void
+    {
+        Notification::fake();
+        config(['berkas.download_alert' => ['threshold' => 2, 'window_minutes' => 10]]);
+        $this->fakeFileDisk();
+        [$auditor, , $file] = $this->auditorWithFile();
+        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+
+        for ($download = 1; $download <= 4; $download++) {
+            $this->actingAsVerified($auditor)->get($this->contentUrl($auditor, $file))->assertOk();
+        }
+
+        $this->assertAuditLogged(AuditAction::UnusualDownloadVolume, $auditor, ['count' => 3, 'window_minutes' => 10], $auditor);
+        Notification::assertSentToTimes($dewanPengawas, SensitiveActionAlert::class, 1);
+        Notification::assertSentTo($dewanPengawas, SensitiveActionAlert::class, fn (SensitiveActionAlert $alert): bool => $alert->summary === '3 unduhan dalam 10 menit oleh satu akun.');
+    }
+
+    public function test_previews_do_not_count_towards_the_download_alert(): void
+    {
+        Notification::fake();
+        config(['berkas.download_alert' => ['threshold' => 1, 'window_minutes' => 10]]);
+        $this->fakeFileDisk();
+        [$auditor, , $file] = $this->auditorWithFile();
+
+        for ($preview = 1; $preview <= 3; $preview++) {
+            $this->actingAsVerified($auditor)->get($this->contentUrl($auditor, $file, 'berkas.versi.pratinjau'))->assertOk();
+        }
+
+        Notification::assertNothingSent();
     }
 }

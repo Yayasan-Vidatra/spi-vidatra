@@ -9,6 +9,8 @@ enum AuditAction: string
 {
     case DemoRoleAssigned = 'akun.peran_demo_ditetapkan';
     case DemoUnitAssigned = 'akun.unit_demo_ditetapkan';
+    case UserLoggedIn = 'akun.masuk';
+    case UnusualDownloadVolume = 'berkas.unduhan_tidak_wajar';
     case AssignmentCreated = 'penugasan.dibuat';
     case AssignmentClosed = 'penugasan.ditutup';
     case AssignmentReopened = 'penugasan.dibuka_kembali';

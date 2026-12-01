@@ -2,18 +2,23 @@
 
 namespace Tests\Feature\Http\Controllers\Auth;
 
+use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
 use App\Models\User;
+use App\Notifications\SensitiveActionAlert;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\AssertsAuditLog;
 use Tests\Concerns\InteractsWithGoogleLogin;
 use Tests\TestCase;
 
 class GoogleControllerTest extends TestCase
 {
+    use AssertsAuditLog;
     use InteractsWithGoogleLogin;
     use LazilyRefreshDatabase;
 
@@ -40,6 +45,25 @@ class GoogleControllerTest extends TestCase
         $response->assertRedirect(route('dasbor'));
         $this->assertAuthenticatedAs($user);
         $this->assertSame(now()->toDateTimeString(), $user->fresh()->last_login_at->toDateTimeString());
+    }
+
+    public function test_every_login_is_audited_and_only_super_admin_logins_alert_the_spi_team(): void
+    {
+        Notification::fake();
+        $superAdmin = User::factory()->withRole(RoleSlug::SuperAdmin)->create(['email' => 'admin@vidatra.sch.id', 'google_id' => '1']);
+        $auditor = User::factory()->withRole(RoleSlug::AuditorSpi)->create(['email' => 'auditor@vidatra.sch.id', 'google_id' => '2']);
+        $dewanPengawas = User::factory()->withRole(RoleSlug::DewanPengawas)->create();
+
+        $this->loginWithGoogle($this->googleUser('auditor@vidatra.sch.id', '2'));
+        Notification::assertNothingSent();
+        $this->post(route('logout'));
+        $this->loginWithGoogle($this->googleUser('admin@vidatra.sch.id', '1'));
+
+        $this->assertAuditLogged(AuditAction::UserLoggedIn, $auditor, ['email' => 'auditor@vidatra.sch.id'], $auditor);
+        $this->assertAuditLogged(AuditAction::UserLoggedIn, $superAdmin, user: $superAdmin);
+        Notification::assertSentTo([$dewanPengawas, $auditor], SensitiveActionAlert::class, fn (SensitiveActionAlert $alert): bool => $alert->summary === 'Super Admin masuk ke aplikasi.'
+            && str_contains($alert->actorName, 'admin@vidatra.sch.id'));
+        Notification::assertNotSentTo($superAdmin, SensitiveActionAlert::class);
     }
 
     public function test_first_login_links_google_identity_to_account_registered_by_email(): void
