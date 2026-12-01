@@ -4,6 +4,7 @@ use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\AssignmentClosureController;
 use App\Http\Controllers\AssignmentController;
 use App\Http\Controllers\AssignmentMemberController;
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\ConfidentialityStatementController;
@@ -139,6 +140,11 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
             Route::get('/folder-umum', [GeneralFolderController::class, 'index'])->name('folder-umum.index');
 
             Route::get('/cari', [SearchController::class, 'index'])->name('cari.index');
+
+            // H-11 Log Audit (US-24 sampai US-27).
+            Route::get('/log-audit', [AuditLogController::class, 'index'])->name('log-audit.index');
+            Route::get('/log-audit/ekspor', [AuditLogController::class, 'export'])->middleware('throttle:berkas-unduh')->name('log-audit.ekspor');
+            Route::post('/log-audit/verifikasi', [AuditLogController::class, 'verify'])->middleware('throttle:berkas-unduh')->name('log-audit.verifikasi');
 
             // US-19: berbagi folder atau berkas dan H-10 Dibagikan kepada Saya.
             Route::post('/folder/{folder}/bagikan', [ShareController::class, 'storeForFolder'])->whereNumber('folder')->name('folder.bagikan');

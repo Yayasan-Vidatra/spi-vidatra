@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Enums\RoleSlug;
 use App\Models\Assignment;
+use App\Models\AuditLog;
 use App\Models\DocumentRequest;
 use App\Models\File;
 use App\Models\Folder;
@@ -70,6 +71,7 @@ class HandleInertiaRequests extends Middleware
                     'viewUnitRequests' => $user->can('viewAnyForUnit', DocumentRequest::class),
                     'viewSharedWithMe' => $user->can('viewSharedWithMe', Share::class),
                     'viewApprovals' => $user->can('viewApprovals', Share::class),
+                    'viewAuditLog' => $user->can('viewAny', AuditLog::class),
                 ],
             ],
         ];

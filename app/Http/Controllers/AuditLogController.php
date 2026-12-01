@@ -1,0 +1,131 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\VerifyAuditChain;
+use App\Enums\AuditAction;
+use App\Http\Requests\AuditLogFilterRequest;
+use App\Models\AuditLog;
+use App\Models\User;
+use App\Services\AuditLogger;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+/**
+ * H-11 Log Audit (US-24, US-26, UC-12): penelusuran dengan filter, ekspor CSV, dan verifikasi rantai hash. Isi per peran
+ * mengikuti AuditLog::scopeVisibleTo. "Excel" di PRD dipenuhi CSV ber-BOM dengan pemisah ";" yang langsung terbuka di
+ * Excel berbahasa Indonesia.
+ */
+class AuditLogController extends Controller
+{
+    private const int PerPage = 50;
+
+    public function index(AuditLogFilterRequest $request): Response
+    {
+        $user = $request->user();
+        $canOversee = $user->can('oversee', AuditLog::class);
+
+        return Inertia::render('LogAudit/Index', [
+            'logs' => $request->logs()
+                ->with('user:id,name,email')
+                ->paginate(self::PerPage)
+                ->withQueryString()
+                ->through(fn (AuditLog $log): array => [
+                    'id' => $log->id,
+                    'occurred_at' => $log->occurred_at->toIso8601String(),
+                    'user' => $log->user?->name ?? 'Sistem',
+                    'action' => $log->action->value,
+                    'action_label' => $log->action->label(),
+                    'subject' => $log->subject_type === null ? null : (AuditLogFilterRequest::SubjectTypes[$log->subject_type] ?? $log->subject_type)." #{$log->subject_id}",
+                    'ip_address' => $log->ip_address,
+                    'properties' => $log->properties === null ? null : json_encode($log->properties, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                ]),
+            'filters' => $request->filters(),
+            'options' => [
+                'users' => $request->userOptions(),
+                'actions' => array_map(fn (AuditAction $action): array => ['value' => $action->value, 'label' => $action->label()], AuditAction::cases()),
+                'subjectTypes' => collect(AuditLogFilterRequest::SubjectTypes)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values(),
+            ],
+            'lastVerification' => $canOversee ? $this->lastVerification() : null,
+            'can' => ['oversee' => $canOversee],
+        ]);
+    }
+
+    /**
+     * CSV ber-BOM UTF-8 dengan pemisah ";" berisi semua log yang cocok dengan filter, termasuk hash untuk pemeriksaan di
+     * luar aplikasi. Setiap ekspor tercatat.
+     */
+    public function export(AuditLogFilterRequest $request, AuditLogger $auditLogger): StreamedResponse
+    {
+        $logs = $request->logs();
+        $auditLogger->record(AuditAction::LogExported, null, ['filters' => array_filter($request->filters()), 'rows' => (clone $logs)->count()]);
+        $timezone = config('app.business_timezone');
+
+        return response()->streamDownload(function () use ($logs, $timezone): void {
+            $output = fopen('php://output', 'wb');
+            fwrite($output, "\xEF\xBB\xBF");
+            fputcsv($output, ['ID', 'Waktu (WITA)', 'Pengguna', 'Surel', 'Aksi', 'Objek', 'ID objek', 'ID penugasan', 'IP', 'User agent', 'Properti', 'Hash sebelumnya', 'Hash'], ';', '"', '');
+
+            foreach ($logs->with('user:id,name,email')->lazyByIdDesc(500) as $log) {
+                fputcsv($output, array_map(self::safeCell(...), [
+                    $log->id,
+                    $log->occurred_at->setTimezone($timezone)->format('Y-m-d H:i:s'),
+                    $log->user?->name ?? 'Sistem',
+                    $log->user?->email,
+                    $log->action->value,
+                    $log->subject_type === null ? null : (AuditLogFilterRequest::SubjectTypes[$log->subject_type] ?? $log->subject_type),
+                    $log->subject_id,
+                    $log->assignment_id,
+                    $log->ip_address,
+                    $log->user_agent,
+                    $log->properties === null ? null : json_encode($log->properties, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    $log->previous_hash,
+                    $log->hash,
+                ]), ';', '"', '');
+            }
+
+            fclose($output);
+        }, 'log-audit-'.now($timezone)->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
+    }
+
+    public function verify(Request $request, VerifyAuditChain $verifyAuditChain): RedirectResponse
+    {
+        Gate::authorize('oversee', AuditLog::class);
+
+        $result = $verifyAuditChain->handle($request->user());
+
+        $result['is_valid']
+            ? Inertia::flash('success', "Rantai log audit utuh: {$result['checked_rows']} baris diperiksa.")
+            : Inertia::flash('warning', "Rantai log audit putus di baris {$result['broken_at_id']}: {$result['problem']} Dewan Pengawas dan tim SPI sudah diperingatkan.");
+
+        return redirect()->route('log-audit.index');
+    }
+
+    /**
+     * Isi sel yang diawali =, +, -, @, tab, atau CR diberi tanda kutip agar tidak dijalankan sebagai rumus di Excel.
+     */
+    private static function safeCell(mixed $value): mixed
+    {
+        return is_string($value) && preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
+    }
+
+    /**
+     * @return array{occurred_at: string, user: string, is_valid: bool, checked_rows: int, broken_at_id: int|null}|null
+     */
+    private function lastVerification(): ?array
+    {
+        $log = AuditLog::query()->where('action', AuditAction::LogVerified)->with('user:id,name')->latest('id')->first();
+
+        return $log === null ? null : [
+            'occurred_at' => $log->occurred_at->toIso8601String(),
+            'user' => $log->user instanceof User ? $log->user->name : 'Sistem',
+            'is_valid' => (bool) $log->properties['is_valid'],
+            'checked_rows' => (int) $log->properties['checked_rows'],
+            'broken_at_id' => $log->properties['broken_at_id'],
+        ];
+    }
+}

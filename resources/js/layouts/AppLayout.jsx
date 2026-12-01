@@ -37,6 +37,11 @@ export default function AppLayout({ children }) {
                                 Persetujuan
                             </Link>
                         )}
+                        {auth.can?.viewAuditLog && (
+                            <Link href="/log-audit" className="text-sm font-medium text-gray-700 hover:text-gray-900">
+                                Log Audit
+                            </Link>
+                        )}
                         {auth.can?.viewSharedWithMe && (
                             <Link href="/dibagikan" className="text-sm font-medium text-gray-700 hover:text-gray-900">
                                 Dibagikan kepada Saya

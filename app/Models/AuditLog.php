@@ -2,7 +2,10 @@
 
 namespace App\Models;
 
+use App\Enums\ApprovalType;
 use App\Enums\AuditAction;
+use App\Enums\RoleSlug;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
@@ -44,11 +47,70 @@ class AuditLog extends Model
     }
 
     /**
+     * Berkas yang dihapus tetap bisa dirujuk, jadi scope soft delete dilepas; model lain tidak punya global scope.
+     *
      * @return MorphTo<Model, $this>
      */
     public function subject(): MorphTo
     {
-        return $this->morphTo();
+        return $this->morphTo()->withoutGlobalScopes();
+    }
+
+    /**
+     * Penugasan tempat objek log berada, disimpan di kolom assignment_id untuk menyaring H-11 (US-26). Tidak ikut di-hash.
+     */
+    public static function assignmentIdFor(?Model $subject): ?int
+    {
+        return match (true) {
+            $subject instanceof Assignment => $subject->id,
+            $subject instanceof Folder, $subject instanceof DocumentRequest => $subject->assignment_id,
+            $subject instanceof File => self::assignmentIdOfFolder($subject->folder_id),
+            $subject instanceof RequestItem => $subject->documentRequest?->assignment_id,
+            $subject instanceof Share => self::assignmentIdFor($subject->shareable()->withoutGlobalScopes()->first()),
+            $subject instanceof ApprovalRequest => self::assignmentIdFor($subject->subject),
+            default => null,
+        };
+    }
+
+    public static function assignmentIdOfFolder(mixed $folderId): ?int
+    {
+        return $folderId === null ? null : Folder::query()->whereKey($folderId)->value('assignment_id');
+    }
+
+    /**
+     * Log yang boleh dilihat di H-11 (US-26, r2 Bagian 4): Dewan Pengawas semua; Kepala SPI semua log penugasan; Auditor
+     * SPI log penugasan tempat ia ditunjuk; Super Admin hanya log sistem.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        match (true) {
+            $user->hasRole(RoleSlug::DewanPengawas) => null,
+            $user->hasRole(RoleSlug::KepalaSpi) => $query->whereNotNull('assignment_id'),
+            $user->hasRole(RoleSlug::AuditorSpi) => $query->whereIn('assignment_id', AssignmentMember::query()->where('user_id', $user->id)->select('assignment_id')),
+            $user->hasRole(RoleSlug::SuperAdmin) => $query->system(),
+            default => $query->whereRaw('1 = 0'),
+        };
+    }
+
+    /**
+     * Log sistem untuk Super Admin: akun, peran, login, reset darurat, log itu sendiri, dan pengajuan perubahan akun;
+     * tanpa log berkas, folder, atau penugasan.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeSystem(Builder $query): void
+    {
+        $accountChangeTypes = array_map(
+            fn (ApprovalType $type): string => $type->value,
+            array_filter(ApprovalType::cases(), fn (ApprovalType $type): bool => $type->isAccountChange()),
+        );
+
+        $query->where(fn (Builder $query) => $query
+            ->where('action', 'like', 'akun.%')
+            ->orWhere('action', 'like', 'log.%')
+            ->orWhere(fn (Builder $query) => $query->where('action', 'like', 'persetujuan.%')->whereIn('properties->type', array_values($accountChangeTypes))));
     }
 
     /**
