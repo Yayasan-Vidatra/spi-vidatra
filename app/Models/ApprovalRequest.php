@@ -110,6 +110,7 @@ class ApprovalRequest extends Model
             $this->subject instanceof User => "{$this->type->label()} untuk {$this->subject->name} ({$this->subject->email}){$roleChange}",
             $this->subject instanceof Assignment => "{$this->type->label()} {$this->subject->code}",
             $this->subject instanceof File => "{$this->type->label()}: {$this->subject->original_name}",
+            $this->type === ApprovalType::PenerimaHashLog => "{$this->type->label()} menjadi ".implode(', ', $this->payload['emails']),
             default => $this->type->label(),
         };
     }

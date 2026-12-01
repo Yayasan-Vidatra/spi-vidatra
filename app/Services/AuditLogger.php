@@ -35,6 +35,8 @@ class AuditLogger
                 'action' => $action,
                 'subject_type' => $subject?->getMorphClass(),
                 'subject_id' => $subject?->getKey(),
+                // Turunan untuk penyaringan H-11 (US-26); tidak ikut di-hash.
+                'assignment_id' => AuditLog::assignmentIdFor($subject),
                 'ip_address' => $this->request->ip(),
                 'user_agent' => $this->request->userAgent(),
                 'properties' => $properties === [] ? null : $properties,

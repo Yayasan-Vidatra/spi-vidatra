@@ -27,3 +27,9 @@ Schedule::command('berbagi:akhiri-kedaluwarsa')->dailyAt('00:05')->timezone(conf
 
 // Pengajuan H-09 yang tidak diputuskan dalam 7 hari dibatalkan dan pengajunya diberi tahu (US-22).
 Schedule::command('persetujuan:batalkan-kedaluwarsa')->hourly()->withoutOverlapping();
+
+// Salinan log audit hari sebelumnya ke luar server dan hash ujung rantai ke Dewan Pengawas di luar domain (US-25, F-20).
+Schedule::command('log:salin-harian')->dailyAt('00:15')->timezone(config('app.business_timezone'))->withoutOverlapping();
+
+// Pengingat tinjauan log admin Google Workspace tiap 3 bulan ke Dewan Pengawas (US-27, r2 6.8 butir 5).
+Schedule::command('log:ingatkan-tinjauan-google')->cron('0 8 1 1,4,7,10 *')->timezone(config('app.business_timezone'));

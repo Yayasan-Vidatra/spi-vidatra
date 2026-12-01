@@ -183,7 +183,7 @@ class FolderControllerTest extends TestCase
 
         $response->assertSessionHasErrors(['parent_id' => 'Folder tidak bisa dipindah ke dalam dirinya sendiri atau subfoldernya.']);
         $this->assertSame($standardFolder->id, $folder->fresh()->parent_id);
-        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertAuditLogCount(0);
     }
 
     public function test_auditor_cannot_move_a_folder_out_of_a_rahasia_parent(): void

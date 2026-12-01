@@ -110,10 +110,11 @@ class UsersTableTest extends TestCase
 
         Livewire::test(ListUsers::class)
             ->callAction(TestAction::make('ajukanNonaktifkanAkun')->table($this->superAdmin), data: ['reason' => 'Pindah tugas.'])
-            ->assertNotified('Pengajuan tidak bisa dibuat');
+            ->assertHasFormErrors(['reason'])
+            ->assertActionMounted(TestAction::make('ajukanNonaktifkanAkun')->table($this->superAdmin));
         Livewire::test(ListUsers::class)
             ->callAction(TestAction::make('ajukanNonaktifkanAkun')->table($chair), data: ['reason' => 'Masa jabatan selesai.'])
-            ->assertNotified('Pengajuan tidak bisa dibuat');
+            ->assertHasFormErrors(['reason']);
 
         $this->assertDatabaseCount('approval_requests', 0);
     }
@@ -125,7 +126,8 @@ class UsersTableTest extends TestCase
 
         Livewire::test(ListUsers::class)
             ->callAction(TestAction::make('ajukanResetDuaFaktor')->table($user), data: ['reason' => 'Ponsel hilang.'])
-            ->assertNotified('Pengajuan tidak bisa dibuat');
+            ->assertHasFormErrors(['reason' => 'Masih ada pengajuan yang sama yang menunggu persetujuan Dewan Pengawas.'])
+            ->assertActionMounted(TestAction::make('ajukanResetDuaFaktor')->table($user));
 
         $this->assertDatabaseCount('approval_requests', 1);
     }
