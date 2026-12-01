@@ -1,9 +1,57 @@
 import { Head, Link, router } from '@inertiajs/react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ClassificationBadge from '../../components/ClassificationBadge';
 import AppLayout from '../../layouts/AppLayout';
 
 const blockEvent = (event) => event.preventDefault();
+
+/**
+ * Satu halaman yang baru diminta ke server saat mendekati layar, karena setiap halaman dirender Ghostscript. Sebelum
+ * itu tampil placeholder seukuran A4.
+ */
+function LazyPage({ url, number, total, onError }) {
+    const pageRef = useRef(null);
+    const [isNearViewport, setIsNearViewport] = useState(false);
+
+    useEffect(() => {
+        if (isNearViewport) {
+            return undefined;
+        }
+
+        const observer = new IntersectionObserver(
+            ([entry]) => {
+                if (entry.isIntersecting) {
+                    setIsNearViewport(true);
+                }
+            },
+            { rootMargin: '600px 0px' },
+        );
+        observer.observe(pageRef.current);
+
+        return () => observer.disconnect();
+    }, [isNearViewport]);
+
+    return (
+        <figure ref={pageRef} className="mx-auto w-full max-w-3xl">
+            {isNearViewport ? (
+                <img
+                    src={url}
+                    alt={`Halaman ${number} dari ${total}`}
+                    draggable={false}
+                    onError={onError}
+                    className="w-full rounded-md border bg-gray-100 shadow-sm"
+                />
+            ) : (
+                <div className="flex aspect-[1/1.414] w-full items-center justify-center rounded-md border bg-gray-100 text-sm text-gray-400">
+                    Halaman {number}
+                </div>
+            )}
+            <figcaption className="mt-1 text-center text-xs text-gray-500">
+                Halaman {number} dari {total}
+            </figcaption>
+        </figure>
+    );
+}
 
 /**
  * Mode baca saja (US-21, KF-11): setiap halaman berupa gambar ber-watermark nama, surel, dan waktu baca. Tidak ada
@@ -26,7 +74,8 @@ export default function Baca({ file, pageUrls, unavailable, downloadUrl }) {
                 <ClassificationBadge value={file.classification} label={file.classification_label} />
             </div>
             <p className="mt-1 text-sm text-gray-600 print:hidden">
-                Versi {file.version_number} · Mode baca saja. Setiap halaman diberi watermark nama, surel, dan waktu Anda membaca, dan setiap
+                Versi {file.version_number}
+                {pageUrls.length > 0 && ` · ${pageUrls.length} halaman`} · Mode baca saja. Setiap halaman diberi watermark nama, surel, dan waktu Anda membaca, dan setiap
                 pembacaan tercatat.
                 {downloadUrl && (
                     <>
@@ -56,15 +105,7 @@ export default function Baca({ file, pageUrls, unavailable, downloadUrl }) {
             ) : (
                 <div className="mt-6 space-y-4 select-none print:hidden" onContextMenu={blockEvent} onDragStart={blockEvent}>
                     {pageUrls.map((url, index) => (
-                        <img
-                            key={url}
-                            src={url}
-                            alt={`Halaman ${index + 1} dari ${pageUrls.length}`}
-                            loading="lazy"
-                            draggable={false}
-                            onError={() => setHasFailedPage(true)}
-                            className="mx-auto w-full max-w-3xl rounded-md border bg-white shadow-sm"
-                        />
+                        <LazyPage key={url} url={url} number={index + 1} total={pageUrls.length} onError={() => setHasFailedPage(true)} />
                     ))}
                 </div>
             )}
