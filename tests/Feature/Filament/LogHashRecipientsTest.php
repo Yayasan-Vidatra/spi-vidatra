@@ -64,9 +64,11 @@ class LogHashRecipientsTest extends TestCase
 
     public function test_addresses_inside_the_foundation_domain_or_invalid_ones_are_refused(): void
     {
-        $this->submit('pengawas@vidatra.sch.id')->assertNotified('Pengajuan tidak bisa dibuat');
-        $this->submit('bukan-surel')->assertNotified('Pengajuan tidak bisa dibuat');
-        $this->submit('lama@contoh.org')->assertNotified('Pengajuan tidak bisa dibuat');
+        $this->submit('pengawas@vidatra.sch.id')
+            ->assertHasFormErrors(['emails' => 'Alamat penerima harus di luar domain '.config('services.google.allowed_domain').', agar tidak bisa diubah admin Google Workspace.'])
+            ->assertActionMounted('ajukanPerubahan');
+        $this->submit('bukan-surel')->assertHasFormErrors(['emails'])->assertActionMounted('ajukanPerubahan');
+        $this->submit('lama@contoh.org')->assertHasFormErrors(['emails'])->assertActionMounted('ajukanPerubahan');
 
         $this->assertDatabaseCount('approval_requests', 0);
     }

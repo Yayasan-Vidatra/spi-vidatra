@@ -120,13 +120,33 @@ class AuditLogControllerTest extends TestCase
         $this->actingAsVerified($dewanPengawas)->get(route('log-audit.index', ['action' => 'persetujuan.diajukan']))
             ->assertInertia(fn (Assert $page) => $page->has('logs.data', 1)->where('logs.data.0.id', $logs['request']->id));
         $this->actingAsVerified($dewanPengawas)->get(route('log-audit.index', ['subject_type' => 'berkas']))
-            ->assertInertia(fn (Assert $page) => $page->has('logs.data', 3)->where('logs.data.1.subject', "Berkas #{$logs['file']->subject_id}"));
+            ->assertInertia(fn (Assert $page) => $page->has('logs.data', 3)->where('logs.data.1.subject.id', $logs['file']->subject_id));
 
         $tomorrow = now(config('app.business_timezone'))->addDay()->toDateString();
         $this->actingAsVerified($dewanPengawas)->get(route('log-audit.index', ['from' => $tomorrow]))
             ->assertInertia(fn (Assert $page) => $page->has('logs.data', 0));
         $this->actingAsVerified($dewanPengawas)->get(route('log-audit.index', ['from' => '2026-12-05', 'to' => '2026-12-01']))
             ->assertSessionHasErrors(['to' => 'Tanggal akhir tidak boleh sebelum tanggal awal.']);
+    }
+
+    public function test_rows_show_indonesian_labels_readable_subject_names_and_raw_details(): void
+    {
+        $logs = $this->seedLogs();
+        $rows = collect($this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas))->get(route('log-audit.index'))->viewData('page')['props']['logs']['data'])->keyBy('id');
+
+        $this->assertSame('Masuk', $rows[$logs['login']->id]['action_label']);
+        $this->assertSame(['type' => 'Pengguna', 'id' => $this->auditor->id, 'name' => $this->auditor->name], $rows[$logs['login']->id]['subject']);
+        $this->assertSame('=HYPERLINK("x").pdf', $rows[$logs['file']->id]['subject']['name']);
+        $this->assertSame(['name' => '=HYPERLINK("x").pdf'], $rows[$logs['file']->id]['properties']);
+        $this->assertSame('Reset 2FA', $rows[$logs['request']->id]['subject']['name']);
+        $this->assertNull($rows[$logs['purgedGeneralFile']->id]['subject']['name']);
+    }
+
+    public function test_every_action_in_the_filter_has_an_indonesian_label_and_group(): void
+    {
+        $this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas))->get(route('log-audit.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('options.actions', fn ($actions): bool => collect($actions)
+                ->every(fn (array $action): bool => ! str_contains($action['label'], '.') && filled($action['group']))));
     }
 
     public function test_export_is_a_semicolon_csv_with_bom_limited_to_the_visible_rows_and_is_logged(): void

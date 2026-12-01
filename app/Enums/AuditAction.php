@@ -68,11 +68,56 @@ enum AuditAction: string
     case ShareExpired = 'berbagi.kedaluwarsa';
 
     /**
-     * Label aksi berkas untuk riwayat akses di H-06.
+     * Label bahasa Indonesia untuk H-11 dan riwayat akses berkas di H-06. Label berkas tidak menyebut "berkas" karena di
+     * H-06 sudah jelas dan di H-11 tampil bersama objeknya.
      */
     public function label(): string
     {
         return match ($this) {
+            self::LogGenesis => 'Awal rantai log',
+            self::LogVerified => 'Memverifikasi rantai log',
+            self::LogExported => 'Mengekspor log',
+            self::LogCopied => 'Menyalin log harian ke luar server',
+            self::LogCopyFailed => 'Salinan log harian bermasalah',
+            self::LogHashRecipientsChanged => 'Mengubah penerima hash log',
+            self::GoogleAdminLogReviewReminded => 'Mengingatkan tinjauan log admin Google',
+            self::GoogleAdminLogReviewed => 'Mencatat tinjauan log admin Google',
+            self::DemoRoleAssigned => 'Menetapkan peran demo',
+            self::DemoUnitAssigned => 'Menetapkan unit demo',
+            self::UserLoggedIn => 'Masuk',
+            self::AccountRolesChanged => 'Mengubah peran akun',
+            self::TwoFactorReset => 'Mereset 2FA',
+            self::AccountDeactivated => 'Menonaktifkan akun',
+            self::ApprovalRequested => 'Mengajukan persetujuan',
+            self::ApprovalApproved => 'Menyetujui pengajuan',
+            self::ApprovalRejected => 'Menolak pengajuan',
+            self::ApprovalExpired => 'Pengajuan kedaluwarsa',
+            self::UnusualDownloadVolume => 'Unduhan dalam jumlah tidak wajar',
+            self::AssignmentCreated => 'Membuat penugasan',
+            self::AssignmentClosed => 'Menutup penugasan',
+            self::AssignmentReopened => 'Membuka kembali penugasan',
+            self::AuditorAssigned => 'Menunjuk auditor',
+            self::AuditorRevoked => 'Mencabut auditor',
+            self::ConfidentialAccessChanged => 'Mengubah akses Rahasia',
+            self::FolderCreated => 'Membuat folder',
+            self::FolderRenamed => 'Mengubah nama folder',
+            self::FolderMoved => 'Memindah folder',
+            self::FolderArchived => 'Mengarsipkan folder',
+            self::FolderLabelChanged => 'Mengubah label folder',
+            self::DocumentRequestCreated => 'Membuat permintaan dokumen',
+            self::RequestItemUploaded => 'Mengunggah ke slot permintaan',
+            self::RequestItemInfected => 'Unggahan slot terinfeksi',
+            self::RequestItemReviewed => 'Memeriksa slot permintaan',
+            self::RequestItemCopiedToEvidence => 'Menyalin slot ke folder bukti',
+            self::DocumentRequestCompleted => 'Permintaan dokumen selesai',
+            self::DocumentRequestDueDateChanged => 'Mengubah tenggat permintaan',
+            self::RequestItemEscalated => 'Mengeskalasi slot permintaan',
+            self::RequestItemEscalationResolved => 'Eskalasi slot selesai',
+            self::ShareCreated => 'Membagikan',
+            self::ShareApproved => 'Menyetujui berbagi',
+            self::ShareRejected => 'Menolak berbagi',
+            self::ShareRevoked => 'Mencabut berbagi',
+            self::ShareExpired => 'Berbagi kedaluwarsa',
             self::FileUploaded => 'Mengunggah',
             self::FileVersionAdded => 'Mengunggah versi baru',
             self::FileVersionRestored => 'Memulihkan versi',
@@ -88,7 +133,23 @@ enum AuditAction: string
             self::FileDeleted => 'Memindah ke Tempat Sampah',
             self::FileRestored => 'Memulihkan dari Tempat Sampah',
             self::FilePurged => 'Menghapus permanen',
-            default => $this->value,
+        };
+    }
+
+    /**
+     * Kelompok di pilihan filter Aksi H-11, dari awalan nilainya.
+     */
+    public function group(): string
+    {
+        return match (strstr($this->value, '.', true)) {
+            'log' => 'Log audit',
+            'akun' => 'Akun',
+            'persetujuan' => 'Persetujuan',
+            'penugasan' => 'Penugasan',
+            'folder' => 'Folder',
+            'berkas' => 'Berkas',
+            'permintaan' => 'Permintaan dokumen',
+            'berbagi' => 'Berbagi',
         };
     }
 }

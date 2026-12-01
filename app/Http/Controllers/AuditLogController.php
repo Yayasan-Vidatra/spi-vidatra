@@ -7,11 +7,20 @@ use App\Enums\RoleSlug;
 use App\Http\Requests\AuditLogFilterRequest;
 use App\Http\Requests\GoogleAdminLogReviewRequest;
 use App\Jobs\VerifyAuditChainInBackground;
+use App\Models\ApprovalRequest;
+use App\Models\Assignment;
 use App\Models\AuditLog;
+use App\Models\DocumentRequest;
+use App\Models\File;
+use App\Models\Folder;
+use App\Models\RequestItem;
+use App\Models\Share;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\GoogleDriveUploader;
 use App\Services\HeadHashRecipients;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -37,7 +46,10 @@ class AuditLogController extends Controller
 
         return Inertia::render('LogAudit/Index', [
             'logs' => $request->logs()
-                ->with('user:id,name,email')
+                ->with(['user:id,name,email', 'subject' => fn (MorphTo $morphTo) => $morphTo->morphWith([
+                    DocumentRequest::class => ['folder:id,name'],
+                    Share::class => ['shareable'],
+                ])])
                 ->paginate(self::PerPage)
                 ->withQueryString()
                 ->through(fn (AuditLog $log): array => [
@@ -46,14 +58,18 @@ class AuditLogController extends Controller
                     'user' => $log->user?->name ?? 'Sistem',
                     'action' => $log->action->value,
                     'action_label' => $log->action->label(),
-                    'subject' => $log->subject_type === null ? null : (AuditLogFilterRequest::SubjectTypes[$log->subject_type] ?? $log->subject_type)." #{$log->subject_id}",
+                    'subject' => $log->subject_type === null ? null : [
+                        'type' => AuditLogFilterRequest::SubjectTypes[$log->subject_type] ?? $log->subject_type,
+                        'id' => $log->subject_id,
+                        'name' => self::subjectName($log->subject),
+                    ],
                     'ip_address' => $log->ip_address,
-                    'properties' => $log->properties === null ? null : json_encode($log->properties, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'properties' => $log->properties,
                 ]),
             'filters' => $request->filters(),
             'options' => [
                 'users' => $request->userOptions(),
-                'actions' => array_map(fn (AuditAction $action): array => ['value' => $action->value, 'label' => $action->label()], AuditAction::cases()),
+                'actions' => array_map(fn (AuditAction $action): array => ['value' => $action->value, 'label' => $action->label(), 'group' => $action->group()], AuditAction::cases()),
                 'subjectTypes' => collect(AuditLogFilterRequest::SubjectTypes)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values(),
             ],
             'lastVerification' => $canOversee ? $this->lastVerification() : null,
@@ -160,6 +176,24 @@ class AuditLogController extends Controller
             ],
             'is_overdue' => $reviewedOn === null || $reviewedOn < now(config('app.business_timezone'))->subMonthsNoOverflow(3)->toDateString(),
         ];
+    }
+
+    /**
+     * Nama objek yang bisa dibaca bila objeknya masih ada; berkas yang sudah di Tempat Sampah tetap bernama.
+     */
+    private static function subjectName(?Model $subject): ?string
+    {
+        return match (true) {
+            $subject instanceof User => $subject->name,
+            $subject instanceof Assignment => $subject->code,
+            $subject instanceof Folder => $subject->name,
+            $subject instanceof File => $subject->original_name,
+            $subject instanceof DocumentRequest => $subject->folder?->name,
+            $subject instanceof RequestItem => $subject->name,
+            $subject instanceof Share => $subject->shareable === null ? null : $subject->shareableName(),
+            $subject instanceof ApprovalRequest => $subject->type->label(),
+            default => null,
+        };
     }
 
     /**

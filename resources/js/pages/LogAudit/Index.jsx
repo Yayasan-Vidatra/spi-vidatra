@@ -7,6 +7,138 @@ import AppLayout from '../../layouts/AppLayout';
 const inputClass = 'rounded-md border px-2 py-1.5 text-sm';
 const primaryButton = 'rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50';
 
+// Label kunci rincian yang umum; kunci lain tampil apa adanya.
+const propertyLabels = {
+    name: 'Nama',
+    original_name: 'Nama berkas',
+    code: 'Kode',
+    assignment_code: 'Kode penugasan',
+    assignment_id: 'ID penugasan',
+    folder_id: 'ID folder',
+    file_id: 'ID berkas',
+    user_id: 'ID pengguna',
+    unit: 'Unit',
+    unit_id: 'ID unit',
+    email: 'Surel',
+    roles: 'Peran',
+    type: 'Jenis',
+    reason: 'Alasan',
+    note: 'Catatan',
+    notes: 'Catatan',
+    status: 'Status',
+    result: 'Hasil',
+    version: 'Versi',
+    version_id: 'ID versi',
+    version_count: 'Jumlah versi',
+    from: 'Dari',
+    to: 'Menjadi',
+    due_date: 'Tenggat',
+    previous_due_date: 'Tenggat sebelumnya',
+    classification: 'Klasifikasi',
+    size: 'Ukuran (bita)',
+    mime_type: 'Jenis isi',
+    sha256: 'SHA-256',
+    file_sha256: 'SHA-256 berkas',
+    page: 'Halaman',
+    count: 'Jumlah',
+    rows: 'Jumlah baris',
+    items: 'Slot',
+    item_count: 'Jumlah slot',
+    team_lead: 'Ketua tim',
+    can_access_confidential: 'Akses Rahasia',
+    ended_sessions: 'Sesi diakhiri',
+    approval_request_id: 'ID pengajuan',
+    document_request_id: 'ID permintaan',
+    window_minutes: 'Rentang (menit)',
+    filters: 'Filter',
+    payload: 'Isi pengajuan',
+    date: 'Tanggal log',
+    upload: 'Unggah ke Shared Drive',
+    recipients: 'Penerima',
+    problems: 'Masalah',
+    problem: 'Masalah',
+    is_valid: 'Utuh',
+    chain_valid: 'Rantai utuh',
+    checked_rows: 'Baris diperiksa',
+    head_id: 'ID ujung rantai',
+    head_hash: 'Hash ujung rantai',
+    broken_at_id: 'Putus di baris',
+    reviewed_on: 'Tanggal tinjauan',
+    has_findings: 'Ada temuan',
+};
+
+const hashPattern = /^[0-9a-f]{40,}$/i;
+
+function PropertyValue({ value }) {
+    if (value === null || value === undefined || value === '') {
+        return '-';
+    }
+
+    if (typeof value === 'boolean') {
+        return value ? 'Ya' : 'Tidak';
+    }
+
+    if (typeof value === 'string' && hashPattern.test(value)) {
+        return (
+            <abbr title={value} className="font-mono no-underline">
+                {value.slice(0, 12)}…
+            </abbr>
+        );
+    }
+
+    if (Array.isArray(value) && value.every((item) => item === null || typeof item !== 'object')) {
+        return value.length > 0 ? value.join(', ') : '-';
+    }
+
+    if (typeof value === 'object') {
+        return <span className="font-mono text-xs">{JSON.stringify(value)}</span>;
+    }
+
+    return String(value);
+}
+
+function Properties({ properties }) {
+    if (!properties || Object.keys(properties).length === 0) {
+        return '-';
+    }
+
+    return (
+        <>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
+                {Object.entries(properties).map(([key, value]) => (
+                    <div key={key} className="contents">
+                        <dt className="text-gray-500">{propertyLabels[key] ?? key}</dt>
+                        <dd className="break-words text-gray-800">
+                            <PropertyValue value={value} />
+                        </dd>
+                    </div>
+                ))}
+            </dl>
+            <details className="mt-1 text-xs">
+                <summary className="cursor-pointer text-gray-500">JSON mentah</summary>
+                <pre className="mt-1 whitespace-pre-wrap break-all rounded bg-gray-50 p-2 font-mono text-gray-700">{JSON.stringify(properties, null, 2)}</pre>
+            </details>
+        </>
+    );
+}
+
+function Subject({ subject }) {
+    if (!subject) {
+        return '-';
+    }
+
+    return (
+        <>
+            <span className="text-gray-500">{subject.type}:</span> {subject.name ?? <span className="text-gray-500">(tidak ada lagi)</span>}{' '}
+            <span className="text-xs text-gray-400">#{subject.id}</span>
+        </>
+    );
+}
+
+function groupActions(actions) {
+    return actions.reduce((groups, action) => ({ ...groups, [action.group]: [...(groups[action.group] ?? []), action] }), {});
+}
+
 function exportUrl(filters) {
     const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== null && value !== ''));
 
@@ -33,10 +165,14 @@ function Filters({ filters, options }) {
                         Aksi
                         <select name="action" defaultValue={filters.action ?? ''} className={`mt-1 block max-w-56 ${inputClass}`}>
                             <option value="">Semua</option>
-                            {options.actions.map((action) => (
-                                <option key={action.value} value={action.value}>
-                                    {action.label}
-                                </option>
+                            {Object.entries(groupActions(options.actions)).map(([group, actions]) => (
+                                <optgroup key={group} label={group}>
+                                    {actions.map((action) => (
+                                        <option key={action.value} value={action.value}>
+                                            {action.label}
+                                        </option>
+                                    ))}
+                                </optgroup>
                             ))}
                         </select>
                     </label>
@@ -231,9 +367,13 @@ export default function Index({ logs, filters, options, lastVerification, verifi
                                         <td className="whitespace-nowrap px-3 py-2">{formatDateTime(log.occurred_at)}</td>
                                         <td className="px-3 py-2">{log.user}</td>
                                         <td className="px-3 py-2">{log.action_label}</td>
-                                        <td className="px-3 py-2">{log.subject ?? '-'}</td>
+                                        <td className="px-3 py-2">
+                                            <Subject subject={log.subject} />
+                                        </td>
                                         <td className="px-3 py-2">{log.ip_address ?? '-'}</td>
-                                        <td className="max-w-xs break-all px-3 py-2 font-mono text-xs text-gray-600">{log.properties ?? '-'}</td>
+                                        <td className="max-w-sm px-3 py-2">
+                                            <Properties properties={log.properties} />
+                                        </td>
                                     </tr>
                                 ))}
                             </tbody>

@@ -18,6 +18,7 @@ use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\Toggle;
 use Filament\Notifications\Notification;
 use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Schema;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -117,12 +118,12 @@ class UsersTable
                     ->required(fn (Get $get): bool => in_array(RoleSlug::PicUnit->value, $get('roles') ?? [], true)),
                 self::reasonField(),
             ])
-            ->action(function (array $data, User $record, Action $action): void {
+            ->action(function (array $data, User $record, Schema $schema): void {
                 $roleSlugs = RoleSlug::tryFromCombination(implode('+', $data['roles'])) ?? [];
                 $isChair = self::isChair($roleSlugs, $data['is_chair'] ?? false);
                 $unitId = self::unitId($roleSlugs, $data['unit_id'] ?? null);
 
-                self::submit($action, app(AccountChanges::class)->roleChangeRefusal($record, $roleSlugs, $isChair, $unitId), $record, ApprovalType::PerubahanPeran, $data['reason'], [
+                self::submit($schema, app(AccountChanges::class)->roleChangeRefusal($record, $roleSlugs, $isChair, $unitId), $record, ApprovalType::PerubahanPeran, $data['reason'], [
                     'roles' => array_map(fn (RoleSlug $roleSlug): string => $roleSlug->value, $roleSlugs),
                     'is_chair' => $isChair,
                     'unit_id' => $unitId,
@@ -139,7 +140,7 @@ class UsersTable
             ->modalDescription('Setelah disetujui, kunci 2FA dan kode cadangan dihapus dan semua sesi akun ini dikeluarkan. Pengguna mengaktifkan 2FA lagi saat masuk.')
             ->modalSubmitActionLabel('Ajukan')
             ->schema([self::reasonField()])
-            ->action(fn (array $data, User $record, Action $action) => self::submit($action, null, $record, ApprovalType::ResetDuaFaktor, $data['reason']));
+            ->action(fn (array $data, User $record, Schema $schema) => self::submit($schema, null, $record, ApprovalType::ResetDuaFaktor, $data['reason']));
     }
 
     private static function deactivationAction(): Action
@@ -153,7 +154,7 @@ class UsersTable
             ->modalDescription('Setelah disetujui, akun ditandai tidak aktif, semua perannya dicabut, dan semua sesinya dikeluarkan. Untuk mengaktifkan lagi, ajukan perubahan peran.')
             ->modalSubmitActionLabel('Ajukan')
             ->schema([self::reasonField()])
-            ->action(fn (array $data, User $record, Action $action) => self::submit($action, app(AccountChanges::class)->deactivationRefusal($record), $record, ApprovalType::NonaktifkanAkun, $data['reason']));
+            ->action(fn (array $data, User $record, Schema $schema) => self::submit($schema, app(AccountChanges::class)->deactivationRefusal($record), $record, ApprovalType::NonaktifkanAkun, $data['reason']));
     }
 
     /**
@@ -182,9 +183,11 @@ class UsersTable
     }
 
     /**
+     * Penolakan tampil di bawah kolom Alasan dan modal tetap terbuka.
+     *
      * @param  array<string, mixed>|null  $payload
      */
-    private static function submit(Action $action, ?string $refusal, User $record, ApprovalType $type, string $reason, ?array $payload = null): void
+    private static function submit(Schema $schema, ?string $refusal, User $record, ApprovalType $type, string $reason, ?array $payload = null): void
     {
         try {
             if ($refusal !== null) {
@@ -193,8 +196,7 @@ class UsersTable
 
             app(SubmitApprovalRequest::class)->handle(auth()->user(), $type, $record, $reason, $payload);
         } catch (ValidationException $exception) {
-            Notification::make()->title('Pengajuan tidak bisa dibuat')->body(collect($exception->errors())->flatten()->first())->danger()->send();
-            $action->halt();
+            throw self::onFormFields($schema, $exception);
         }
 
         Notification::make()
@@ -202,6 +204,16 @@ class UsersTable
             ->body("{$type->label()} untuk {$record->name} berlaku setelah disetujui di H-09.")
             ->success()
             ->send();
+    }
+
+    /**
+     * Kunci galat dipindah ke path kolom form aksi agar Filament menampilkannya di bawah kolom itu.
+     */
+    public static function onFormFields(Schema $schema, ValidationException $exception): ValidationException
+    {
+        return ValidationException::withMessages(collect($exception->errors())
+            ->mapWithKeys(fn (array $messages, string $field): array => ["{$schema->getStatePath()}.{$field}" => $messages])
+            ->all());
     }
 
     /**

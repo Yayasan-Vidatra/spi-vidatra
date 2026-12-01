@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Actions\SubmitApprovalRequest;
 use App\Enums\ApprovalType;
+use App\Filament\Resources\Users\Tables\UsersTable;
 use App\Models\ApprovalRequest;
 use App\Services\HeadHashRecipients;
 use BackedEnum;
@@ -11,6 +12,7 @@ use Filament\Actions\Action;
 use Filament\Forms\Components\Textarea;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
+use Filament\Schemas\Schema;
 use Filament\Support\Icons\Heroicon;
 use Illuminate\Validation\ValidationException;
 
@@ -63,9 +65,10 @@ class LogHashRecipients extends Page
                         ->maxLength(500)
                         ->rows(3),
                 ])
-                ->action(function (array $data, Action $action): void {
+                ->action(function (array $data, Schema $schema): void {
                     $emails = HeadHashRecipients::parse($data['emails']);
 
+                    // Penolakan tampil di bawah kolomnya dan modal tetap terbuka.
                     try {
                         if (($refusal = app(HeadHashRecipients::class)->refusal($emails)) !== null) {
                             throw ValidationException::withMessages(['emails' => $refusal]);
@@ -73,8 +76,7 @@ class LogHashRecipients extends Page
 
                         app(SubmitApprovalRequest::class)->handle(auth()->user(), ApprovalType::PenerimaHashLog, null, $data['reason'], ['emails' => $emails]);
                     } catch (ValidationException $exception) {
-                        Notification::make()->title('Pengajuan tidak bisa dibuat')->body(collect($exception->errors())->flatten()->first())->danger()->send();
-                        $action->halt();
+                        throw UsersTable::onFormFields($schema, $exception);
                     }
 
                     Notification::make()->title('Pengajuan dikirim ke Dewan Pengawas')->body('Daftar penerima baru berlaku setelah disetujui di H-09.')->success()->send();
