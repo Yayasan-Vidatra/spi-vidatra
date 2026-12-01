@@ -145,6 +145,7 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
             Route::get('/log-audit', [AuditLogController::class, 'index'])->name('log-audit.index');
             Route::get('/log-audit/ekspor', [AuditLogController::class, 'export'])->middleware('throttle:berkas-unduh')->name('log-audit.ekspor');
             Route::post('/log-audit/verifikasi', [AuditLogController::class, 'verify'])->middleware('throttle:berkas-unduh')->name('log-audit.verifikasi');
+            Route::post('/log-audit/tinjauan-google', [AuditLogController::class, 'storeGoogleReview'])->name('log-audit.tinjauan-google');
 
             // US-19: berbagi folder atau berkas dan H-10 Dibagikan kepada Saya.
             Route::post('/folder/{folder}/bagikan', [ShareController::class, 'storeForFolder'])->whereNumber('folder')->name('folder.bagikan');

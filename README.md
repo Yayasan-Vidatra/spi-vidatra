@@ -969,6 +969,7 @@ Supervisor lalu menyalakan worker baru dengan kode terbaru. Selama enkripsi ulan
 
 Tugas terjadwal:
 
+- `log:ingatkan-tinjauan-google` pada 1 Januari, April, Juli, dan Oktober pukul 08.00 WITA: pengingat ke Dewan Pengawas untuk meninjau log admin Google dan mencatat hasilnya di H-11 (US-27).
 - `log:salin-harian` setiap hari pukul 00.15 WITA: salinan log ke Shared Drive dan hash ujung rantai ke Dewan Pengawas (US-25).
 - `persetujuan:batalkan-kedaluwarsa` setiap jam: pengajuan H-09 yang tidak diputuskan dalam 7 hari dibatalkan, dicatat, dan pengajunya diberi tahu (US-22).
 - `berbagi:akhiri-kedaluwarsa` setiap hari pukul 00.05 WITA: share yang lewat tanggal kedaluwarsanya ditandai Kedaluwarsa dan dicatat di log audit (US-19). Akses sendiri sudah berhenti saat tanggalnya lewat; perintah ini bisa dijalankan manual.

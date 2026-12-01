@@ -113,10 +113,62 @@ function DailyCopy({ dailyCopy }) {
     );
 }
 
+function GoogleReview({ googleReview }) {
+    return (
+        <section className="rounded-lg border bg-white p-4 text-sm">
+            <h2 className="font-semibold">Tinjauan log admin Google</h2>
+            <p className="mt-1 text-gray-600">
+                Tiap 3 bulan Dewan Pengawas meninjau log admin Google Workspace di Google Admin Console lalu mencatat hasilnya di sini.
+            </p>
+            {googleReview.last ? (
+                <p className="mt-2 text-gray-700">
+                    Terakhir {googleReview.last.reviewed_on} oleh {googleReview.last.user}: {googleReview.last.has_findings ? 'ada temuan' : 'tidak ada temuan'}.{' '}
+                    {googleReview.last.notes}
+                </p>
+            ) : (
+                <p className="mt-2 text-gray-700">Belum ada catatan tinjauan.</p>
+            )}
+            {googleReview.is_overdue && (
+                <p role="status" className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+                    Tinjauan sudah lewat 3 bulan atau belum pernah dicatat.
+                </p>
+            )}
+            <Form action="/log-audit/tinjauan-google" method="post" className="mt-3 space-y-2" resetOnSuccess>
+                {({ errors, processing }) => (
+                    <>
+                        <label className="block">
+                            Tanggal tinjauan
+                            <input type="date" name="reviewed_on" className={`mt-1 block ${inputClass}`} />
+                        </label>
+                        {errors.reviewed_on && <p className="text-red-600">{errors.reviewed_on}</p>}
+                        <fieldset className="flex gap-4">
+                            <legend className="sr-only">Temuan</legend>
+                            <label className="flex items-center gap-2">
+                                <input type="radio" name="has_findings" value="0" defaultChecked /> Tidak ada temuan
+                            </label>
+                            <label className="flex items-center gap-2">
+                                <input type="radio" name="has_findings" value="1" /> Ada temuan
+                            </label>
+                        </fieldset>
+                        <label className="block">
+                            Catatan hasil tinjauan (wajib, tersimpan di log audit)
+                            <textarea name="notes" rows={3} maxLength={2000} className={`mt-1 w-full ${inputClass}`} />
+                        </label>
+                        {errors.notes && <p className="text-red-600">{errors.notes}</p>}
+                        <button type="submit" disabled={processing} className={primaryButton}>
+                            Catat hasil tinjauan
+                        </button>
+                    </>
+                )}
+            </Form>
+        </section>
+    );
+}
+
 /**
  * H-11 Log Audit (US-24, US-26): penelusuran per peran, ekspor CSV, dan verifikasi rantai hash oleh Dewan Pengawas.
  */
-export default function Index({ logs, filters, options, lastVerification, dailyCopy, can }) {
+export default function Index({ logs, filters, options, lastVerification, dailyCopy, googleReview, can }) {
     return (
         <AppLayout>
             <Head title="Log Audit" />
@@ -133,6 +185,7 @@ export default function Index({ logs, filters, options, lastVerification, dailyC
             <div className="mt-6 space-y-6">
                 {can.oversee && <Verification lastVerification={lastVerification} />}
                 {dailyCopy && <DailyCopy dailyCopy={dailyCopy} />}
+                {googleReview && <GoogleReview googleReview={googleReview} />}
 
                 <Filters filters={filters} options={options} />
 

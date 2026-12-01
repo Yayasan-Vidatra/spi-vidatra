@@ -6,6 +6,7 @@ use App\Actions\VerifyAuditChain;
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
 use App\Http\Requests\AuditLogFilterRequest;
+use App\Http\Requests\GoogleAdminLogReviewRequest;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\AuditLogger;
@@ -19,7 +20,8 @@ use Inertia\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * H-11 Log Audit (US-24, US-26, UC-12): penelusuran dengan filter, ekspor CSV, dan verifikasi rantai hash. Isi per peran
+ * H-11 Log Audit (US-24 sampai US-27, UC-12): penelusuran dengan filter, ekspor CSV, verifikasi rantai hash, status salinan
+ * harian, dan catatan tinjauan log admin Google. Isi per peran
  * mengikuti AuditLog::scopeVisibleTo. "Excel" di PRD dipenuhi CSV ber-BOM dengan pemisah ";" yang langsung terbuka di
  * Excel berbahasa Indonesia.
  */
@@ -55,6 +57,7 @@ class AuditLogController extends Controller
             ],
             'lastVerification' => $canOversee ? $this->lastVerification() : null,
             'dailyCopy' => $canOversee || $user->hasRole(RoleSlug::SuperAdmin) ? $this->dailyCopyStatus() : null,
+            'googleReview' => $canOversee ? $this->googleReviewStatus() : null,
             'can' => ['oversee' => $canOversee],
         ]);
     }
@@ -107,6 +110,43 @@ class AuditLogController extends Controller
             : Inertia::flash('warning', "Rantai log audit putus di baris {$result['broken_at_id']}: {$result['problem']} Dewan Pengawas dan tim SPI sudah diperingatkan.");
 
         return redirect()->route('log-audit.index');
+    }
+
+    /**
+     * Catatan hasil tinjauan log admin Google (US-27), tersimpan sebagai baris log audit.
+     */
+    public function storeGoogleReview(GoogleAdminLogReviewRequest $request, AuditLogger $auditLogger): RedirectResponse
+    {
+        $auditLogger->record(AuditAction::GoogleAdminLogReviewed, null, [
+            'reviewed_on' => $request->validated('reviewed_on'),
+            'has_findings' => $request->boolean('has_findings'),
+            'notes' => $request->validated('notes'),
+        ]);
+
+        Inertia::flash('success', 'Hasil tinjauan log admin Google tercatat di log audit.');
+
+        return redirect()->route('log-audit.index');
+    }
+
+    /**
+     * Tinjauan terakhir; terlambat bila belum pernah atau lebih dari 3 bulan lalu.
+     *
+     * @return array{last: array{reviewed_on: string, user: string, has_findings: bool, notes: string}|null, is_overdue: bool}
+     */
+    private function googleReviewStatus(): array
+    {
+        $log = AuditLog::query()->where('action', AuditAction::GoogleAdminLogReviewed)->with('user:id,name')->latest('id')->first();
+        $reviewedOn = $log?->properties['reviewed_on'];
+
+        return [
+            'last' => $log === null ? null : [
+                'reviewed_on' => $reviewedOn,
+                'user' => $log->user?->name ?? 'Sistem',
+                'has_findings' => (bool) $log->properties['has_findings'],
+                'notes' => $log->properties['notes'],
+            ],
+            'is_overdue' => $reviewedOn === null || $reviewedOn < now(config('app.business_timezone'))->subMonthsNoOverflow(3)->toDateString(),
+        ];
     }
 
     /**
