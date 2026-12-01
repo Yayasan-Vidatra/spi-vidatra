@@ -1,4 +1,5 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, usePoll } from '@inertiajs/react';
+import { useEffect } from 'react';
 import { formatDateTime } from '../../components/fileFormat';
 import Pagination from '../../components/Pagination';
 import AppLayout from '../../layouts/AppLayout';
@@ -68,7 +69,20 @@ function Filters({ filters, options }) {
     );
 }
 
-function Verification({ lastVerification }) {
+function Verification({ lastVerification, verificationRunning }) {
+    // Selama verifikasi berjalan di antrean, status dan hasilnya dimuat ulang tiap 3 detik.
+    const { start, stop } = usePoll(3000, { only: ['lastVerification', 'verificationRunning'] }, { autoStart: false });
+
+    useEffect(() => {
+        if (verificationRunning) {
+            start();
+        } else {
+            stop();
+        }
+
+        return stop;
+    }, [verificationRunning]);
+
     return (
         <section className="rounded-lg border bg-white p-4">
             <h2 className="font-semibold">Verifikasi rantai hash</h2>
@@ -83,13 +97,20 @@ function Verification({ lastVerification }) {
                         : `putus di baris ${lastVerification.broken_at_id}`}
                 </p>
             )}
-            <Form action="/log-audit/verifikasi" method="post" className="mt-3">
-                {({ processing }) => (
-                    <button type="submit" disabled={processing} className={primaryButton}>
-                        {processing ? 'Memeriksa...' : 'Verifikasi sekarang'}
-                    </button>
-                )}
-            </Form>
+            {verificationRunning ? (
+                <p role="status" className="mt-3 text-sm text-gray-700">
+                    Sedang memverifikasi di antrean, dimulai {formatDateTime(verificationRunning.started_at)} oleh {verificationRunning.user}. Hasilnya tampil di sini
+                    setelah selesai.
+                </p>
+            ) : (
+                <Form action="/log-audit/verifikasi" method="post" className="mt-3">
+                    {({ processing }) => (
+                        <button type="submit" disabled={processing} className={primaryButton}>
+                            Verifikasi sekarang
+                        </button>
+                    )}
+                </Form>
+            )}
         </section>
     );
 }
@@ -168,7 +189,7 @@ function GoogleReview({ googleReview }) {
 /**
  * H-11 Log Audit (US-24, US-26): penelusuran per peran, ekspor CSV, dan verifikasi rantai hash oleh Dewan Pengawas.
  */
-export default function Index({ logs, filters, options, lastVerification, dailyCopy, googleReview, can }) {
+export default function Index({ logs, filters, options, lastVerification, verificationRunning, dailyCopy, googleReview, can }) {
     return (
         <AppLayout>
             <Head title="Log Audit" />
@@ -183,7 +204,7 @@ export default function Index({ logs, filters, options, lastVerification, dailyC
             </div>
 
             <div className="mt-6 space-y-6">
-                {can.oversee && <Verification lastVerification={lastVerification} />}
+                {can.oversee && <Verification lastVerification={lastVerification} verificationRunning={verificationRunning} />}
                 {dailyCopy && <DailyCopy dailyCopy={dailyCopy} />}
                 {googleReview && <GoogleReview googleReview={googleReview} />}
 

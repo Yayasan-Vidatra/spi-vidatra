@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\VerifyAuditChain;
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
 use App\Http\Requests\AuditLogFilterRequest;
 use App\Http\Requests\GoogleAdminLogReviewRequest;
+use App\Jobs\VerifyAuditChainInBackground;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\AuditLogger;
@@ -14,6 +14,7 @@ use App\Services\GoogleDriveUploader;
 use App\Services\HeadHashRecipients;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -56,6 +57,7 @@ class AuditLogController extends Controller
                 'subjectTypes' => collect(AuditLogFilterRequest::SubjectTypes)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values(),
             ],
             'lastVerification' => $canOversee ? $this->lastVerification() : null,
+            'verificationRunning' => $canOversee ? Cache::get(VerifyAuditChainInBackground::RunningCacheKey) : null,
             'dailyCopy' => $canOversee || $user->hasRole(RoleSlug::SuperAdmin) ? $this->dailyCopyStatus() : null,
             'googleReview' => $canOversee ? $this->googleReviewStatus() : null,
             'can' => ['oversee' => $canOversee],
@@ -99,15 +101,26 @@ class AuditLogController extends Controller
         }, 'log-audit-'.now($timezone)->format('Ymd-His').'.csv', ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
-    public function verify(Request $request, VerifyAuditChain $verifyAuditChain): RedirectResponse
+    /**
+     * Verifikasi dijalankan di antrean; H-11 menampilkan "sedang memverifikasi" lalu hasilnya saat selesai.
+     */
+    public function verify(Request $request): RedirectResponse
     {
         Gate::authorize('oversee', AuditLog::class);
 
-        $result = $verifyAuditChain->handle($request->user());
+        $isStarted = Cache::add(VerifyAuditChainInBackground::RunningCacheKey, [
+            'user' => $request->user()->name,
+            'started_at' => now()->toIso8601String(),
+        ], now()->addMinutes(VerifyAuditChainInBackground::RunningTtlMinutes));
 
-        $result['is_valid']
-            ? Inertia::flash('success', "Rantai log audit utuh: {$result['checked_rows']} baris diperiksa.")
-            : Inertia::flash('warning', "Rantai log audit putus di baris {$result['broken_at_id']}: {$result['problem']} Dewan Pengawas dan tim SPI sudah diperingatkan.");
+        if (! $isStarted) {
+            Inertia::flash('warning', 'Verifikasi rantai log audit sedang berjalan. Hasilnya tampil di sini setelah selesai.');
+
+            return redirect()->route('log-audit.index');
+        }
+
+        VerifyAuditChainInBackground::dispatch($request->user()->id);
+        Inertia::flash('success', 'Verifikasi rantai log audit berjalan di antrean. Hasilnya tampil di sini setelah selesai.');
 
         return redirect()->route('log-audit.index');
     }

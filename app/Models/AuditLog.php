@@ -78,8 +78,8 @@ class AuditLog extends Model
     }
 
     /**
-     * Log yang boleh dilihat di H-11 (US-26, r2 Bagian 4): Dewan Pengawas semua; Kepala SPI semua log penugasan; Auditor
-     * SPI log penugasan tempat ia ditunjuk; Super Admin hanya log sistem.
+     * Log yang boleh dilihat di H-11 (US-26, r2 Bagian 4): Dewan Pengawas semua; Kepala SPI semua log penugasan dan folder
+     * umum (Regulasi dan Templat); Auditor SPI log penugasan tempat ia ditunjuk; Super Admin hanya log sistem.
      *
      * @param  Builder<self>  $query
      */
@@ -87,11 +87,28 @@ class AuditLog extends Model
     {
         match (true) {
             $user->hasRole(RoleSlug::DewanPengawas) => null,
-            $user->hasRole(RoleSlug::KepalaSpi) => $query->whereNotNull('assignment_id'),
+            $user->hasRole(RoleSlug::KepalaSpi) => $query->where(fn (Builder $query) => $query->whereNotNull('assignment_id')->orWhere(fn (Builder $query) => $query->aboutGeneralFolders())),
             $user->hasRole(RoleSlug::AuditorSpi) => $query->whereIn('assignment_id', AssignmentMember::query()->where('user_id', $user->id)->select('assignment_id')),
             $user->hasRole(RoleSlug::SuperAdmin) => $query->system(),
             default => $query->whereRaw('1 = 0'),
         };
+    }
+
+    /**
+     * Log folder umum di luar penugasan dan berkas di dalamnya, termasuk berkas yang sudah dihapus permanen (dikenali
+     * dari folder_id di rinciannya).
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeAboutGeneralFolders(Builder $query): void
+    {
+        $generalFolderIds = Folder::query()->whereNull('assignment_id')->select('id');
+
+        $query->where(fn (Builder $query) => $query
+            ->where(fn (Builder $query) => $query->where('subject_type', (new Folder)->getMorphClass())->whereIn('subject_id', $generalFolderIds))
+            ->orWhere(fn (Builder $query) => $query->where('subject_type', (new File)->getMorphClass())->where(fn (Builder $query) => $query
+                ->whereIn('subject_id', File::withTrashed()->whereIn('folder_id', $generalFolderIds)->select('id'))
+                ->orWhereIn('properties->folder_id', $generalFolderIds))));
     }
 
     /**

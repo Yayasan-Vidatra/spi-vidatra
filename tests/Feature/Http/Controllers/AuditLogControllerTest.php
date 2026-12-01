@@ -2,18 +2,23 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Actions\VerifyAuditChain;
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
+use App\Jobs\VerifyAuditChainInBackground;
 use App\Models\ApprovalRequest;
 use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\File;
 use App\Models\Folder;
 use App\Models\User;
+use App\Notifications\SensitiveActionAlert;
 use App\Services\AuditChainVerifier;
 use App\Services\AuditLogger;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\AssertsAuditLog;
 use Tests\Concerns\InteractsWithRoles;
@@ -47,12 +52,23 @@ class AuditLogControllerTest extends TestCase
         $logger = app(AuditLogger::class);
         $file = File::factory()->for(Folder::factory()->for($this->ownAssignment))->withVersion()->create(['original_name' => '=HYPERLINK("x").pdf']);
         $approvalRequest = ApprovalRequest::factory()->create();
+        $templates = Folder::query()->whereNull('assignment_id')->where('name', 'Templat')->sole();
+        $generalSubfolder = Folder::factory()->childOf($templates)->create(['assignment_id' => null]);
+        $generalFile = File::factory()->for($templates)->withVersion()->create();
+        $purgedGeneralFile = File::factory()->for($templates)->withVersion()->create();
+        $purgedLog = $logger->record(AuditAction::FilePurged, $purgedGeneralFile, ['name' => 'Lama.docx', 'folder_id' => $templates->id, 'version_count' => 1]);
+        DB::table('files')->where('id', $purgedGeneralFile->id)->update(['current_version_id' => null]);
+        DB::table('file_versions')->where('file_id', $purgedGeneralFile->id)->delete();
+        DB::table('files')->where('id', $purgedGeneralFile->id)->delete();
 
         return [
             'file' => $logger->record(AuditAction::FileUploaded, $file, ['name' => $file->original_name]),
             'folder' => $logger->record(AuditAction::FolderCreated, Folder::factory()->for($this->otherAssignment)->create()),
             'login' => $logger->record(AuditAction::UserLoggedIn, $this->auditor, user: $this->auditor),
             'request' => $logger->record(AuditAction::ApprovalRequested, $approvalRequest, ['type' => 'reset_2fa']),
+            'generalFolder' => $logger->record(AuditAction::FolderCreated, $generalSubfolder),
+            'generalFile' => $logger->record(AuditAction::FileUploaded, $generalFile, ['name' => $generalFile->original_name]),
+            'purgedGeneralFile' => $purgedLog,
         ];
     }
 
@@ -76,13 +92,19 @@ class AuditLogControllerTest extends TestCase
         $this->assertTrue(app(AuditChainVerifier::class)->verify()['is_valid']);
     }
 
+    /**
+     * Kepala SPI melihat log semua penugasan dan folder umum; Auditor SPI tidak melihat folder umum.
+     */
     public function test_each_role_sees_only_its_share_of_the_log(): void
     {
         $logs = $this->seedLogs();
         $genesisId = AuditLog::query()->where('action', AuditAction::LogGenesis)->value('id');
 
         $this->assertEqualsCanonicalizing([$genesisId, ...array_map(fn (AuditLog $log): int => $log->id, array_values($logs))], $this->visibleIds($this->userWithRole(RoleSlug::DewanPengawas)));
-        $this->assertEqualsCanonicalizing([$logs['file']->id, $logs['folder']->id], $this->visibleIds($this->userWithRole(RoleSlug::KepalaSpi)));
+        $this->assertEqualsCanonicalizing(
+            [$logs['file']->id, $logs['folder']->id, $logs['generalFolder']->id, $logs['generalFile']->id, $logs['purgedGeneralFile']->id],
+            $this->visibleIds($this->userWithRole(RoleSlug::KepalaSpi)),
+        );
         $this->assertEqualsCanonicalizing([$logs['file']->id], $this->visibleIds($this->auditor));
         $this->assertEqualsCanonicalizing([$genesisId, $logs['login']->id, $logs['request']->id], $this->visibleIds($this->userWithRole(RoleSlug::SuperAdmin)));
         $this->actingAsVerified($this->userWithRole(RoleSlug::PengurusYayasan))->get(route('log-audit.index'))->assertForbidden();
@@ -95,10 +117,10 @@ class AuditLogControllerTest extends TestCase
 
         $this->actingAsVerified($dewanPengawas)->get(route('log-audit.index', ['user_id' => $this->auditor->id]))
             ->assertInertia(fn (Assert $page) => $page->has('logs.data', 1)->where('logs.data.0.id', $logs['login']->id));
-        $this->actingAsVerified($dewanPengawas)->get(route('log-audit.index', ['action' => 'folder.dibuat']))
-            ->assertInertia(fn (Assert $page) => $page->has('logs.data', 1)->where('logs.data.0.id', $logs['folder']->id));
+        $this->actingAsVerified($dewanPengawas)->get(route('log-audit.index', ['action' => 'persetujuan.diajukan']))
+            ->assertInertia(fn (Assert $page) => $page->has('logs.data', 1)->where('logs.data.0.id', $logs['request']->id));
         $this->actingAsVerified($dewanPengawas)->get(route('log-audit.index', ['subject_type' => 'berkas']))
-            ->assertInertia(fn (Assert $page) => $page->has('logs.data', 1)->where('logs.data.0.subject', "Berkas #{$logs['file']->subject_id}"));
+            ->assertInertia(fn (Assert $page) => $page->has('logs.data', 3)->where('logs.data.1.subject', "Berkas #{$logs['file']->subject_id}"));
 
         $tomorrow = now(config('app.business_timezone'))->addDay()->toDateString();
         $this->actingAsVerified($dewanPengawas)->get(route('log-audit.index', ['from' => $tomorrow]))
@@ -135,17 +157,49 @@ class AuditLogControllerTest extends TestCase
         $this->assertStringContainsString(";'=cmd|calc;", $content);
     }
 
-    public function test_dewan_pengawas_verifies_the_chain_from_the_page(): void
+    public function test_dewan_pengawas_starts_verification_in_the_queue_and_sees_the_result_when_done(): void
     {
+        Queue::fake();
         $this->seedLogs();
         $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
 
         $this->actingAsVerified($dewanPengawas)->post(route('log-audit.verifikasi'))->assertRedirect(route('log-audit.index'));
+        $this->actingAsVerified($dewanPengawas)->post(route('log-audit.verifikasi'));
+
+        Queue::assertPushed(VerifyAuditChainInBackground::class, 1);
+        $this->actingAsVerified($dewanPengawas)->get(route('log-audit.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('verificationRunning.user', $dewanPengawas->name)
+            ->where('lastVerification', null));
+
+        Queue::pushedJobs()[VerifyAuditChainInBackground::class][0]['job']->handle(app(VerifyAuditChain::class));
 
         $this->actingAsVerified($dewanPengawas)->get(route('log-audit.index'))->assertInertia(fn (Assert $page) => $page
+            ->where('verificationRunning', null)
             ->where('lastVerification.is_valid', true)
-            ->where('lastVerification.user', $dewanPengawas->name)
-            ->where('can.oversee', true));
+            ->where('lastVerification.user', $dewanPengawas->name));
+    }
+
+    public function test_queued_verification_of_a_broken_chain_is_logged_and_alerted(): void
+    {
+        Notification::fake();
+        $logs = $this->seedLogs();
+        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        DB::table('audit_logs')->where('id', $logs['file']->id)->update(['ip_address' => '6.6.6.6']);
+
+        (new VerifyAuditChainInBackground($dewanPengawas->id))->handle(app(VerifyAuditChain::class));
+
+        $check = AuditLog::query()->where('action', AuditAction::LogVerified)->sole();
+        $this->assertFalse($check->properties['is_valid']);
+        $this->assertSame($dewanPengawas->id, $check->user_id);
+        Notification::assertSentTo($dewanPengawas, SensitiveActionAlert::class);
+    }
+
+    public function test_only_dewan_pengawas_starts_verification(): void
+    {
+        Queue::fake();
+
         $this->actingAsVerified($this->userWithRole(RoleSlug::KepalaSpi))->post(route('log-audit.verifikasi'))->assertForbidden();
+
+        Queue::assertNothingPushed();
     }
 }
