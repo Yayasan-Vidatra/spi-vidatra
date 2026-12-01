@@ -2,9 +2,11 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Enums\ApprovalType;
 use App\Enums\AuditAction;
 use App\Enums\Classification;
 use App\Enums\RoleSlug;
+use App\Models\ApprovalRequest;
 use App\Models\Assignment;
 use App\Models\File;
 use App\Models\FileVersion;
@@ -14,6 +16,7 @@ use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\Concerns\AssertsAuditLog;
 use Tests\Concerns\InteractsWithFiles;
 use Tests\Concerns\InteractsWithRoles;
@@ -80,7 +83,7 @@ class TrashControllerTest extends TestCase
         $this->actingAsVerified($dewanPengawas)->get(route('tempat-sampah.index'))->assertInertia(fn (Assert $page) => $page
             ->where('files.data.0.is_ready_for_purge', false)
             ->where('files.data.0.can.forceDelete', false));
-        $this->actingAsVerified($dewanPengawas)->delete(route('tempat-sampah.destroy', $file))->assertForbidden();
+        $this->actingAsVerified($dewanPengawas)->delete(route('tempat-sampah.destroy', $file), ['reason' => 'Alasan.'])->assertForbidden();
 
         $this->assertTrue($file->fresh()->trashed());
         $this->assertDatabaseMissing('audit_logs', ['action' => AuditAction::FilePurged->value]);
@@ -203,23 +206,46 @@ class TrashControllerTest extends TestCase
         $file = $this->storedFile(Folder::factory()->create(), $dewanPengawas);
 
         $this->actingAsVerified($dewanPengawas)->post(route('tempat-sampah.pulihkan', $file))->assertNotFound();
-        $this->actingAsVerified($dewanPengawas)->delete(route('tempat-sampah.destroy', $file))->assertNotFound();
+        $this->actingAsVerified($dewanPengawas)->delete(route('tempat-sampah.destroy', $file), ['reason' => 'Alasan.'])->assertNotFound();
         $this->assertNotNull($file->fresh());
     }
 
-    public function test_dewan_pengawas_purges_a_file_with_its_versions_and_content(): void
+    public function test_purge_request_needs_a_reason_and_the_file_stays_until_approved(): void
     {
         $this->fakeFileDisk();
         $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
         $file = $this->trashedFile(Folder::factory()->create(), $dewanPengawas);
+        $this->travel(30)->days();
+
+        $this->actingAsVerified($dewanPengawas)->delete(route('tempat-sampah.destroy', $file))
+            ->assertSessionHasErrors(['reason' => 'Alasan pengajuan wajib diisi.']);
+        $response = $this->actingAsVerified($dewanPengawas)->delete(route('tempat-sampah.destroy', $file), ['reason' => 'Duplikat KKA.']);
+
+        $response->assertRedirect(route('tempat-sampah.index'));
+        $approvalRequest = ApprovalRequest::query()->sole();
+        $this->assertSame(ApprovalType::HapusPermanen, $approvalRequest->type);
+        $this->assertNotNull(File::withTrashed()->find($file->id));
+        $this->actingAsVerified($dewanPengawas)->get(route('tempat-sampah.index'))
+            ->assertInertia(fn (Assert $page) => $page->where('files.data.0.can.purgeRequestPending', true));
+    }
+
+    public function test_approved_purge_removes_the_file_with_its_versions_and_content(): void
+    {
+        $this->fakeFileDisk();
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
+        $chair = User::factory()->withRole(RoleSlug::DewanPengawas, isChair: true)->withTwoFactor()->acceptedConfidentiality()->create();
+        $file = $this->trashedFile(Folder::factory()->create(), $headOfSpi);
         $quarantined = FileVersion::factory()->for($file)->create(['storage_path' => 'karantina/'.fake()->uuid()]);
         Storage::disk(config('berkas.disk'))->put($quarantined->storage_path, 'virus');
         $paths = [$file->currentVersion->storage_path, $quarantined->storage_path];
         $this->travel(30)->days();
+        $this->actingAsVerified($headOfSpi)->delete(route('tempat-sampah.destroy', $file), ['reason' => 'Duplikat KKA.']);
 
-        $response = $this->actingAsVerified($dewanPengawas)->delete(route('tempat-sampah.destroy', $file));
+        $this->actingAsVerified($chair)->post(route('persetujuan.pengajuan.store', ApprovalRequest::query()->sole()), [
+            'decision' => 'setujui',
+            'code' => (new Google2FA)->getCurrentOtp($chair->two_factor_secret),
+        ])->assertSessionHasNoErrors();
 
-        $response->assertRedirect(route('tempat-sampah.index'));
         $this->assertNull(File::withTrashed()->find($file->id));
         $this->assertSame(0, FileVersion::query()->where('file_id', $file->id)->count());
         Storage::disk(config('berkas.disk'))->assertMissing($paths);
@@ -227,10 +253,24 @@ class TrashControllerTest extends TestCase
             'name' => $file->original_name,
             'folder_id' => $file->folder_id,
             'version_count' => 2,
-        ], $dewanPengawas);
+        ], $chair);
     }
 
-    public function test_kepala_spi_sees_every_trashed_file_and_restores_it_but_cannot_purge(): void
+    public function test_dewan_pengawas_member_cannot_approve_their_own_purge_request(): void
+    {
+        $this->fakeFileDisk();
+        $chair = User::factory()->withRole(RoleSlug::DewanPengawas, isChair: true)->withTwoFactor()->acceptedConfidentiality()->create();
+        $file = $this->trashedFile(Folder::factory()->create(), $chair);
+        $this->travel(30)->days();
+        $this->actingAsVerified($chair)->delete(route('tempat-sampah.destroy', $file), ['reason' => 'Duplikat.']);
+
+        $this->actingAsVerified($chair)->post(route('persetujuan.pengajuan.store', ApprovalRequest::query()->sole()), [
+            'decision' => 'setujui',
+            'code' => (new Google2FA)->getCurrentOtp($chair->two_factor_secret),
+        ])->assertForbidden();
+    }
+
+    public function test_kepala_spi_sees_every_trashed_file_and_restores_it_but_cannot_request_purge_before_thirty_days(): void
     {
         $this->fakeFileDisk();
         $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
@@ -244,7 +284,7 @@ class TrashControllerTest extends TestCase
             ->where('files.data.1.can.restore', true)
             ->where('files.data.1.can.forceDelete', false));
 
-        $this->actingAsVerified($headOfSpi)->delete(route('tempat-sampah.destroy', $file))->assertForbidden();
+        $this->actingAsVerified($headOfSpi)->delete(route('tempat-sampah.destroy', $file), ['reason' => 'Alasan.'])->assertForbidden();
         $this->actingAsVerified($headOfSpi)->post(route('tempat-sampah.pulihkan', $file))->assertRedirect();
 
         $this->assertFalse($file->fresh()->trashed());
@@ -285,7 +325,7 @@ class TrashControllerTest extends TestCase
             ->where('files.data.0.is_in_closed_assignment', true)
             ->where('files.data.0.can.restore', false)
             ->where('files.data.0.can.forceDelete', false));
-        $this->actingAsVerified($dewanPengawas)->delete(route('tempat-sampah.destroy', $file))->assertForbidden();
+        $this->actingAsVerified($dewanPengawas)->delete(route('tempat-sampah.destroy', $file), ['reason' => 'Alasan.'])->assertForbidden();
         $this->actingAsVerified($this->userWithRole(RoleSlug::KepalaSpi))->post(route('tempat-sampah.pulihkan', $file))->assertForbidden();
 
         $this->assertTrue($file->fresh()->trashed());
@@ -297,7 +337,7 @@ class TrashControllerTest extends TestCase
         $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
         $file = $this->trashedFile(Folder::factory()->for(Assignment::factory()->withAuditor($auditor))->create(), $auditor);
 
-        $this->actingAsVerified($auditor)->delete(route('tempat-sampah.destroy', $file))->assertForbidden();
+        $this->actingAsVerified($auditor)->delete(route('tempat-sampah.destroy', $file), ['reason' => 'Alasan.'])->assertForbidden();
 
         $this->assertNotNull(File::withTrashed()->find($file->id));
     }
@@ -310,6 +350,6 @@ class TrashControllerTest extends TestCase
         $user = $this->userWithRole($roleSlug);
 
         $this->actingAsVerified($user)->post(route('tempat-sampah.pulihkan', $file))->assertForbidden();
-        $this->actingAsVerified($user)->delete(route('tempat-sampah.destroy', $file))->assertForbidden();
+        $this->actingAsVerified($user)->delete(route('tempat-sampah.destroy', $file), ['reason' => 'Alasan.'])->assertForbidden();
     }
 }

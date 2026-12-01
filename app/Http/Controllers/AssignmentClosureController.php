@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\SubmitApprovalRequest;
+use App\Enums\ApprovalType;
 use App\Enums\AssignmentStatus;
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
@@ -21,8 +23,7 @@ use Inertia\Inertia;
 
 /**
  * Menutup penugasan oleh Kepala SPI, dengan Dewan Pengawas diberi tahu dan akses Peninjau Tamu dicabut (US-08, UC-13),
- * dan membuka kembali oleh Dewan Pengawas dengan alasan wajib, dengan Kepala SPI diberi tahu (sementara sampai
- * Langkah 4, log deviasi).
+ * dan pengajuan buka kembali oleh Kepala SPI yang disetujui Dewan Pengawas (r2 Bagian 4, Langkah 4a).
  */
 class AssignmentClosureController extends Controller
 {
@@ -76,28 +77,15 @@ class AssignmentClosureController extends Controller
             });
     }
 
-    public function destroy(ReopenAssignmentRequest $request, Assignment $assignment): RedirectResponse
+    /**
+     * Kepala SPI mengajukan buka kunci dengan alasan wajib; penugasan baru dibuka setelah disetujui Dewan Pengawas di
+     * H-09 (ReopenAssignment).
+     */
+    public function destroy(ReopenAssignmentRequest $request, Assignment $assignment, SubmitApprovalRequest $submitApprovalRequest): RedirectResponse
     {
-        $reason = $request->validated('reason');
+        $submitApprovalRequest->handle($request->user(), ApprovalType::BukaKunciPenugasan, $assignment, $request->validated('reason'));
 
-        DB::transaction(function () use ($assignment, $reason): void {
-            $assignment->forceFill([
-                'status' => AssignmentStatus::Aktif,
-                'closed_at' => null,
-                'closed_by' => null,
-            ])->save();
-
-            $assignment->folders()->update(['is_locked' => false]);
-
-            $this->auditLogger->record(AuditAction::AssignmentReopened, $assignment, ['code' => $assignment->code, 'reason' => $reason]);
-        });
-
-        Notification::send(
-            User::query()->activeWithRole(RoleSlug::KepalaSpi)->get(),
-            new AssignmentStatusChanged($assignment, AuditAction::AssignmentReopened, $request->user(), $reason),
-        );
-
-        Inertia::flash('success', 'Penugasan dibuka kembali. Kepala SPI diberi tahu beserta alasannya.');
+        Inertia::flash('success', 'Pengajuan buka kembali dikirim ke Dewan Pengawas. Penugasan tetap terkunci sampai disetujui.');
 
         return redirect()->route('penugasan.show', $assignment);
     }

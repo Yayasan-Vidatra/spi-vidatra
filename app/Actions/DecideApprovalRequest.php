@@ -7,6 +7,7 @@ use App\Enums\ApprovalType;
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
 use App\Models\ApprovalRequest;
+use App\Models\File;
 use App\Models\User;
 use App\Notifications\ApprovalRequestUpdated;
 use App\Services\AccountChanges;
@@ -15,7 +16,6 @@ use App\Services\SensitiveActionAlerts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
-use LogicException;
 
 /**
  * Keputusan Dewan Pengawas atas pengajuan di H-09 (US-22, UC-15, Langkah 4a). Disetujui: perubahannya langsung berlaku
@@ -28,6 +28,8 @@ class DecideApprovalRequest
         private AuditLogger $auditLogger,
         private AccountChanges $accountChanges,
         private SensitiveActionAlerts $alerts,
+        private ReopenAssignment $reopenAssignment,
+        private PurgeFile $purgeFile,
     ) {}
 
     /**
@@ -95,8 +97,26 @@ class DecideApprovalRequest
             ),
             ApprovalType::NonaktifkanAkun => $this->accountChanges->deactivationRefusal($subject),
             ApprovalType::ResetDuaFaktor => null,
-            default => throw new LogicException("Jenis pengajuan {$approvalRequest->type->value} belum didukung."),
+            ApprovalType::BukaKunciPenugasan => $subject->isClosed() ? null : 'Penugasan sudah aktif.',
+            ApprovalType::HapusPermanen => match (true) {
+                ! $subject->trashed() => 'Berkas sudah tidak di Tempat Sampah.',
+                ! $subject->isReadyForPurge() => 'Berkas belum 30 hari di Tempat Sampah.',
+                ! $this->folderAcceptsChanges($subject) => 'Folder berkas terkunci, terarsip, atau penugasannya ditutup.',
+                default => null,
+            },
+            ApprovalType::HapusBerkas => match (true) {
+                $subject->trashed() => 'Berkas sudah di Tempat Sampah.',
+                ! $this->folderAcceptsChanges($subject) => 'Folder berkas terkunci, terarsip, atau penugasannya ditutup.',
+                default => null,
+            },
         };
+    }
+
+    private function folderAcceptsChanges(File $file): bool
+    {
+        $folder = $file->folder;
+
+        return ! $folder->is_locked && ! $folder->isArchived() && ! $folder->isRequestFolder() && ! (bool) $folder->assignment?->isClosed();
     }
 
     private function apply(ApprovalRequest $approvalRequest, User $decider): void
@@ -113,8 +133,27 @@ class DecideApprovalRequest
             ),
             ApprovalType::ResetDuaFaktor => $this->accountChanges->resetTwoFactor($subject, $decider, ['approval_request_id' => $approvalRequest->id]),
             ApprovalType::NonaktifkanAkun => $this->accountChanges->deactivate($subject, $decider, ['approval_request_id' => $approvalRequest->id]),
-            default => throw new LogicException("Jenis pengajuan {$approvalRequest->type->value} belum didukung."),
+            ApprovalType::BukaKunciPenugasan => $this->reopenAssignment->handle($subject, $decider, $approvalRequest->reason),
+            ApprovalType::HapusPermanen => $this->purgeFile->handle($subject),
+            ApprovalType::HapusBerkas => $this->moveToTrash($approvalRequest),
         };
+    }
+
+    /**
+     * Berkas milik orang lain dipindah ke Tempat Sampah atas nama pengaju, sehingga Kepala SPI atau Dewan Pengawas masih
+     * bisa memulihkannya.
+     */
+    private function moveToTrash(ApprovalRequest $approvalRequest): void
+    {
+        $file = $approvalRequest->subject;
+        $file->forceFill(['deleted_by' => $approvalRequest->requested_by])->save();
+        $file->delete();
+
+        $this->auditLogger->record(AuditAction::FileDeleted, $file, [
+            'name' => $file->original_name,
+            'folder_id' => $file->folder_id,
+            'approval_request_id' => $approvalRequest->id,
+        ]);
     }
 
     /**

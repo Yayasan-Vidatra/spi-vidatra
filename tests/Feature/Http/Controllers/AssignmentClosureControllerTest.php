@@ -2,20 +2,25 @@
 
 namespace Tests\Feature\Http\Controllers;
 
+use App\Actions\ReopenAssignment;
+use App\Enums\ApprovalType;
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
 use App\Enums\ShareStatus;
+use App\Models\ApprovalRequest;
 use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\File;
 use App\Models\Folder;
 use App\Models\Share;
 use App\Models\User;
+use App\Notifications\ApprovalRequestUpdated;
 use App\Notifications\AssignmentStatusChanged;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PragmaRX\Google2FA\Google2FA;
 use RuntimeException;
 use Tests\Concerns\AssertsAuditLog;
 use Tests\Concerns\InteractsWithRoles;
@@ -105,64 +110,79 @@ class AssignmentClosureControllerTest extends TestCase
         $this->assertDatabaseMissing('audit_logs', ['action' => AuditAction::AssignmentClosed->value]);
     }
 
-    public function test_dewan_pengawas_reopens_with_a_reason_that_is_logged_and_sent_to_kepala_spi(): void
+    public function test_kepala_spi_requests_reopening_with_a_reason_and_the_assignment_stays_locked_until_approved(): void
     {
         Notification::fake();
+        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->withTwoFactor()->acceptedConfidentiality()->create();
         $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
-        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->create();
         $assignment = Assignment::factory()->closed()->create();
         $folder = Folder::factory()->for($assignment)->locked()->create();
 
-        $response = $this->actingAsVerified($dewanPengawas)->delete(route('penugasan.penutupan.destroy', $assignment), [
+        $response = $this->actingAsVerified($headOfSpi)->delete(route('penugasan.penutupan.destroy', $assignment), [
             'reason' => 'Ada bukti tambahan dari unit.',
         ]);
 
         $response->assertRedirect(route('penugasan.show', $assignment));
+        $approvalRequest = ApprovalRequest::query()->sole();
+        $this->assertSame(ApprovalType::BukaKunciPenugasan, $approvalRequest->type);
+        $this->assertTrue($approvalRequest->subject->is($assignment));
+        $this->assertSame('ditutup', $assignment->fresh()->status->value);
+        $this->assertTrue($folder->fresh()->is_locked);
+        Notification::assertSentTo($dewanPengawas, ApprovalRequestUpdated::class);
+        $this->actingAsVerified($headOfSpi)->get(route('penugasan.show', $assignment))
+            ->assertInertia(fn (Assert $page) => $page->where('assignment.reopen_request_pending', true));
+    }
+
+    public function test_approved_reopening_unlocks_the_assignment_and_tells_kepala_spi(): void
+    {
+        Notification::fake();
+        $chair = User::factory()->withRole(RoleSlug::DewanPengawas, isChair: true)->withTwoFactor()->acceptedConfidentiality()->create();
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
+        $assignment = Assignment::factory()->closed()->create();
+        $folder = Folder::factory()->for($assignment)->locked()->create();
+        $approvalRequest = ApprovalRequest::factory()->about($assignment)->ofType(ApprovalType::BukaKunciPenugasan)
+            ->create(['requested_by' => $headOfSpi->id, 'reason' => 'Ada bukti tambahan dari unit.']);
+
+        $this->actingAsVerified($chair)->post(route('persetujuan.pengajuan.store', $approvalRequest), [
+            'decision' => 'setujui',
+            'code' => (new Google2FA)->getCurrentOtp($chair->two_factor_secret),
+        ])->assertSessionHasNoErrors();
+
         $assignment->refresh();
         $this->assertSame('aktif', $assignment->status->value);
         $this->assertNull($assignment->closed_at);
-        $this->assertNull($assignment->closed_by);
         $this->assertFalse($folder->fresh()->is_locked);
-        $this->assertAuditLogged(AuditAction::AssignmentReopened, $assignment, [
-            'code' => $assignment->code,
-            'reason' => 'Ada bukti tambahan dari unit.',
-        ], $dewanPengawas);
-        Notification::assertSentTo($headOfSpi, AssignmentStatusChanged::class, fn (AssignmentStatusChanged $notification): bool => $notification->toArray($headOfSpi) === [
-            'assignment_id' => $assignment->id,
-            'action' => AuditAction::AssignmentReopened->value,
-            'reason' => 'Ada bukti tambahan dari unit.',
-            'message' => "{$dewanPengawas->name} membuka kembali penugasan {$assignment->code}. Alasan: Ada bukti tambahan dari unit.",
-        ]);
-        Notification::assertNotSentTo($dewanPengawas, AssignmentStatusChanged::class);
+        $this->assertAuditLogged(AuditAction::AssignmentReopened, $assignment, ['code' => $assignment->code, 'reason' => 'Ada bukti tambahan dari unit.'], $chair);
+        Notification::assertSentTo($headOfSpi, AssignmentStatusChanged::class, fn (AssignmentStatusChanged $notification): bool => $notification->toArray($headOfSpi)['message']
+            === "{$chair->name} membuka kembali penugasan {$assignment->code}. Alasan: Ada bukti tambahan dari unit.");
     }
 
-    public function test_reopening_requires_a_reason(): void
+    public function test_reopening_request_requires_a_reason(): void
     {
-        $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
+        $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $assignment = Assignment::factory()->closed()->create();
 
-        $response = $this->actingAsVerified($dewanPengawas)
+        $response = $this->actingAsVerified($headOfSpi)
             ->from(route('penugasan.show', $assignment))
             ->delete(route('penugasan.penutupan.destroy', $assignment), ['reason' => '  ']);
 
-        $response->assertSessionHasErrors(['reason' => 'Alasan membuka kembali penugasan wajib diisi.']);
-        $this->assertSame('ditutup', $assignment->fresh()->status->value);
-        $this->assertDatabaseCount('audit_logs', 0);
+        $response->assertSessionHasErrors(['reason' => 'Alasan mengajukan buka kembali penugasan wajib diisi.']);
+        $this->assertDatabaseCount('approval_requests', 0);
     }
 
     /**
      * @return array<string, array{RoleSlug}>
      */
-    public static function rolesThatCannotReopen(): array
+    public static function rolesThatCannotRequestReopening(): array
     {
         return [
             'auditor spi' => [RoleSlug::AuditorSpi],
-            'kepala spi' => [RoleSlug::KepalaSpi],
+            'dewan pengawas' => [RoleSlug::DewanPengawas],
         ];
     }
 
-    #[DataProvider('rolesThatCannotReopen')]
-    public function test_forbids_roles_other_than_dewan_pengawas_from_reopening_an_assignment(RoleSlug $roleSlug): void
+    #[DataProvider('rolesThatCannotRequestReopening')]
+    public function test_only_kepala_spi_requests_reopening(RoleSlug $roleSlug): void
     {
         $user = $this->userWithRole($roleSlug);
         $assignment = Assignment::factory()->closed()->withAuditor($user)->create();
@@ -170,7 +190,7 @@ class AssignmentClosureControllerTest extends TestCase
         $response = $this->actingAsVerified($user)->delete(route('penugasan.penutupan.destroy', $assignment), ['reason' => 'Alasan']);
 
         $response->assertForbidden();
-        $this->assertSame('ditutup', $assignment->fresh()->status->value);
+        $this->assertDatabaseCount('approval_requests', 0);
     }
 
     public function test_closing_an_already_closed_assignment_is_forbidden(): void
@@ -253,7 +273,7 @@ class AssignmentClosureControllerTest extends TestCase
         $share = Share::factory()->of(Folder::factory()->for($assignment)->create())->toUser($guest)->create();
         $this->actingAsVerified($this->userWithRole(RoleSlug::KepalaSpi))->post(route('penugasan.penutupan.store', $assignment));
 
-        $this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas))->delete(route('penugasan.penutupan.destroy', $assignment), ['reason' => 'Perlu revisi']);
+        app(ReopenAssignment::class)->handle($assignment->fresh(), $this->userWithRole(RoleSlug::DewanPengawas), 'Perlu revisi');
 
         $this->assertSame(ShareStatus::Dicabut, $share->fresh()->status);
     }

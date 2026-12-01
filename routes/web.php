@@ -12,6 +12,7 @@ use App\Http\Controllers\DocumentRequestController;
 use App\Http\Controllers\DocumentRequestDueDateController;
 use App\Http\Controllers\FileContentController;
 use App\Http\Controllers\FileController;
+use App\Http\Controllers\FileDeletionRequestController;
 use App\Http\Controllers\FileVersionController;
 use App\Http\Controllers\FolderArchiveController;
 use App\Http\Controllers\FolderController;
@@ -194,6 +195,7 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                     Route::patch('/', [FileController::class, 'update'])->name('update');
                     Route::delete('/', [FileController::class, 'destroy'])->name('destroy');
                     Route::post('/bagikan', [ShareController::class, 'storeForFile'])->name('bagikan');
+                    Route::post('/pengajuan-hapus', [FileDeletionRequestController::class, 'store'])->name('pengajuan-hapus');
 
                     Route::post('/versi/{version}/pulihkan', [FileVersionController::class, 'restore'])
                         ->whereNumber('version')

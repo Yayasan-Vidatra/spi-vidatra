@@ -35,7 +35,7 @@ class ReopenAssignmentRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'reason.required' => 'Alasan membuka kembali penugasan wajib diisi.',
+            'reason.required' => 'Alasan mengajukan buka kembali penugasan wajib diisi.',
             'reason.string' => 'Alasan harus berupa teks.',
             'reason.max' => 'Alasan paling panjang '.self::MaxReasonLength.' karakter.',
         ];

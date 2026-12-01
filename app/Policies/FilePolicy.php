@@ -146,13 +146,30 @@ class FilePolicy
     /**
      * Siapa pun yang boleh mengunggah ke foldernya hanya menghapus berkas yang semua versinya ia unggah
      * ("berkas miliknya", Rancangan r2 Bagian 4), agar pekerjaan orang lain tidak ikut terhapus. Menghapus berkas
-     * milik orang lain menunggu alur pengajuan hapus di Langkah 4 (log deviasi). Ditolak di folder terkunci atau
+     * milik orang lain lewat pengajuan (requestDeletion). Ditolak di folder terkunci atau
      * terarsip dan di penugasan yang ditutup (US-13, KF-13).
      */
     public function delete(User $user, File $file): bool
     {
         return $this->uploadVersion($user, $file)
             && ! $file->versions()->where('uploaded_by', '!=', $user->id)->exists();
+    }
+
+    /**
+     * Mengajukan hapus berkas milik orang lain (Langkah 4a): Kepala SPI dan auditor yang menjalankan penugasannya, untuk
+     * berkas yang tidak bisa ia hapus sendiri. Berkas baru dipindah ke Tempat Sampah setelah disetujui Dewan Pengawas.
+     */
+    public function requestDeletion(User $user, File $file): bool
+    {
+        if (! $this->uploadVersion($user, $file) || $this->delete($user, $file)) {
+            return false;
+        }
+
+        $assignment = $file->folder->assignment;
+
+        return $assignment === null
+            ? $user->hasRole(RoleSlug::KepalaSpi)
+            : Gate::forUser($user)->allows('conduct', $assignment);
     }
 
     /**
@@ -168,14 +185,14 @@ class FilePolicy
     }
 
     /**
-     * Hapus permanen manual hanya oleh Dewan Pengawas (US-13) sampai alur persetujuan hapus di Langkah 4, dan baru
-     * setelah 30 hari di Tempat Sampah (F-12 r2), dengan aturan folder yang sama seperti pulihkan: tidak untuk
-     * berkas penugasan yang ditutup (KF-13).
+     * Mengajukan hapus permanen (F-12 r2, Langkah 4a): Kepala SPI atau Dewan Pengawas, baru setelah 30 hari di Tempat
+     * Sampah, dan tidak untuk berkas penugasan yang ditutup (KF-13). Berkas baru dihapus setelah disetujui Dewan Pengawas
+     * selain pengaju di H-09.
      */
     public function forceDelete(User $user, File $file): bool
     {
         return $file->isReadyForPurge()
-            && $user->hasRole(RoleSlug::DewanPengawas)
+            && $user->seesAllAssignments()
             && $this->canSee($user, $file)
             && $this->folderAcceptsChanges($file->folder);
     }

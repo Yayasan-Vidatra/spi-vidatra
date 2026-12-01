@@ -222,7 +222,7 @@ class FilePolicyTest extends TestCase
         }
     }
 
-    public function test_trashed_file_can_only_be_restored_or_purged_by_dewan_pengawas(): void
+    public function test_trashed_file_is_restored_by_kepala_spi_or_dewan_pengawas_who_may_also_request_purge(): void
     {
         $auditor = $this->auditor();
         $dewanPengawas = $this->dewanPengawas();
@@ -237,7 +237,7 @@ class FilePolicyTest extends TestCase
         $this->assertTrue($dewanPengawas->can('restore', $file));
         $this->assertTrue($dewanPengawas->can('forceDelete', $file));
         $this->assertTrue($headOfSpi->can('restore', $file));
-        $this->assertFalse($headOfSpi->can('forceDelete', $file));
+        $this->assertTrue($headOfSpi->can('forceDelete', $file));
         $this->assertFalse($auditor->can('restore', $file));
         $this->assertFalse($auditor->can('forceDelete', $file));
     }
@@ -309,5 +309,22 @@ class FilePolicyTest extends TestCase
 
         $this->assertFalse($this->dewanPengawas()->can('restore', $file));
         $this->assertFalse($this->dewanPengawas()->can('forceDelete', $file));
+    }
+
+    public function test_others_files_are_deleted_only_through_a_request_by_kepala_spi_or_the_assigned_auditor(): void
+    {
+        $uploader = $this->auditor();
+        $colleague = $this->auditor();
+        $assignment = Assignment::factory()->withAuditor($uploader)->withAuditor($colleague)->create();
+        $file = File::factory()->for(Folder::factory()->for($assignment))->withVersion(versionAttributes: ['uploaded_by' => $uploader->id])->create(['created_by' => $uploader->id]);
+        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->create();
+
+        $this->assertTrue($uploader->can('delete', $file));
+        $this->assertFalse($uploader->can('requestDeletion', $file));
+        $this->assertFalse($colleague->can('delete', $file));
+        $this->assertTrue($colleague->can('requestDeletion', $file));
+        $this->assertTrue($headOfSpi->can('requestDeletion', $file));
+        $this->assertFalse($this->auditor()->can('requestDeletion', $file));
+        $this->assertFalse($this->dewanPengawas()->can('requestDeletion', $file));
     }
 }

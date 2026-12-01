@@ -50,12 +50,12 @@ class AssignmentPolicy
     }
 
     /**
-     * Untuk sementara Dewan Pengawas membuka kembali langsung dengan alasan wajib, dan Kepala SPI diberi tahu
-     * (log deviasi). Di Langkah 4 menjadi pengajuan Kepala SPI yang disetujui Dewan Pengawas.
+     * Mengajukan buka kunci penugasan yang ditutup (r2 Bagian 4): Kepala SPI dengan alasan wajib; penugasan baru dibuka
+     * setelah disetujui Dewan Pengawas di H-09 (Langkah 4a).
      */
     public function reopen(User $user, Assignment $assignment): bool
     {
-        return $user->hasRole(RoleSlug::DewanPengawas) && $assignment->isClosed();
+        return $user->hasRole(RoleSlug::KepalaSpi) && $assignment->isClosed();
     }
 
     /**

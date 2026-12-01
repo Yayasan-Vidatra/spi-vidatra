@@ -10,10 +10,14 @@ function ClosureControls({ assignment, can }) {
     const [isConfirming, setIsConfirming] = useState(false);
 
     if (can.reopen) {
+        if (assignment.reopen_request_pending) {
+            return <p className="text-sm text-gray-600">Pengajuan buka kembali menunggu persetujuan Dewan Pengawas.</p>;
+        }
+
         if (!isConfirming) {
             return (
                 <button type="button" onClick={() => setIsConfirming(true)} className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-gray-100">
-                    Buka kembali
+                    Ajukan buka kembali
                 </button>
             );
         }
@@ -23,13 +27,13 @@ function ClosureControls({ assignment, can }) {
                 {({ processing, errors }) => (
                     <>
                         <label className="block text-sm">
-                            Alasan membuka kembali (wajib, tercatat di log dan dikirim ke Kepala SPI)
+                            Alasan membuka kembali (wajib, dikirim ke Dewan Pengawas untuk disetujui dengan kode 2FA)
                             <textarea name="reason" rows={2} maxLength={500} className="mt-1 w-full rounded-md border px-2 py-1.5 text-sm" />
                         </label>
                         {errors.reason && <p className="text-sm text-red-600">{errors.reason}</p>}
                         <div className="flex flex-wrap items-center gap-3">
                             <button type="submit" disabled={processing} className={primaryButton}>
-                                Buka kembali
+                                Kirim pengajuan
                             </button>
                             <button type="button" onClick={() => setIsConfirming(false)} className="text-sm text-gray-700 underline">
                                 Batal
@@ -180,7 +184,7 @@ export default function Show({ assignment, folders, selectedFolder, uploadRules,
                     </p>
                     {isClosed && (
                         <p className="mt-2 text-sm text-gray-600">
-                            Ditutup {assignment.closed_at}. Semua folder baca saja; hanya Dewan Pengawas yang bisa membuka kembali.
+                            Ditutup {assignment.closed_at}. Semua folder baca saja; Kepala SPI bisa mengajukan buka kembali yang disetujui Dewan Pengawas.
                         </p>
                     )}
                 </div>

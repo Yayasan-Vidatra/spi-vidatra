@@ -23,24 +23,35 @@ function TrashActions({ file }) {
                     )}
                 </Form>
             )}
+            {file.can.forceDelete && file.can.purgeRequestPending && (
+                <span className="text-xs text-gray-600">Pengajuan hapus permanen menunggu persetujuan Dewan Pengawas</span>
+            )}
             {file.can.forceDelete &&
+                !file.can.purgeRequestPending &&
                 (isConfirmingPurge ? (
-                    <Form action={`/tempat-sampah/${file.id}`} method="delete" className="inline-flex flex-wrap items-center gap-2">
-                        {({ processing }) => (
+                    <Form action={`/tempat-sampah/${file.id}`} method="delete" className="w-full space-y-2" onSuccess={() => setIsConfirmingPurge(false)}>
+                        {({ errors, processing }) => (
                             <>
-                                <span className="text-xs text-red-800">Hapus permanen? Isi dan semua versinya tidak bisa dikembalikan.</span>
-                                <button type="submit" disabled={processing} className="text-xs font-medium text-red-700 underline">
-                                    Ya, hapus permanen
-                                </button>
-                                <button type="button" onClick={() => setIsConfirmingPurge(false)} className="text-xs font-medium text-gray-600 underline">
-                                    Batal
-                                </button>
+                                <label className="block text-xs text-red-800">
+                                    Alasan hapus permanen (wajib). Isi dan semua versinya dihapus setelah disetujui Dewan Pengawas dan tidak bisa
+                                    dikembalikan.
+                                    <textarea name="reason" rows={2} maxLength={500} className="mt-1 w-full rounded-md border px-2 py-1.5 text-sm text-gray-900" />
+                                </label>
+                                {errors.reason && <p className="text-xs text-red-600">{errors.reason}</p>}
+                                <div className="flex gap-3">
+                                    <button type="submit" disabled={processing} className="text-xs font-medium text-red-700 underline">
+                                        Kirim pengajuan
+                                    </button>
+                                    <button type="button" onClick={() => setIsConfirmingPurge(false)} className="text-xs font-medium text-gray-600 underline">
+                                        Batal
+                                    </button>
+                                </div>
                             </>
                         )}
                     </Form>
                 ) : (
                     <button type="button" onClick={() => setIsConfirmingPurge(true)} className="text-xs font-medium text-red-700 underline">
-                        Hapus permanen
+                        Ajukan hapus permanen
                     </button>
                 ))}
         </div>
@@ -54,7 +65,7 @@ export default function Index({ files, retentionDays }) {
             <h1 className="text-2xl font-semibold">Tempat Sampah</h1>
             <p className="mt-1 text-sm text-gray-600">
                 Kepala SPI dan Dewan Pengawas bisa memulihkan berkas terhapus. Setelah {retentionDays} hari berkas berstatus siap dihapus permanen
-                dan baru saat itu bisa dihapus permanen, hanya oleh Dewan Pengawas dan tidak otomatis. Berkas dari penugasan yang ditutup tetap di sini sampai penugasan dibuka
+                dan baru saat itu Kepala SPI atau Dewan Pengawas bisa mengajukan hapus permanen, yang berlaku setelah disetujui anggota Dewan Pengawas lain; tidak ada penghapusan otomatis. Berkas dari penugasan yang ditutup tetap di sini sampai penugasan dibuka
                 kembali.
             </p>
 

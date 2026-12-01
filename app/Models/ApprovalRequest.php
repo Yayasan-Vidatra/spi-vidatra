@@ -75,6 +75,14 @@ class ApprovalRequest extends Model
         $query->where('status', ApprovalStatus::Menunggu)->where('expires_at', '>', now());
     }
 
+    /**
+     * Whether the subject has a pending request of this type, to hide the request button and show its status.
+     */
+    public static function isPendingFor(ApprovalType $type, Model $subject): bool
+    {
+        return self::query()->awaitingDecision()->where('type', $type)->whereMorphedTo('subject', $subject)->exists();
+    }
+
     public function isAwaitingDecision(): bool
     {
         return $this->status === ApprovalStatus::Menunggu && $this->expires_at->isFuture();
