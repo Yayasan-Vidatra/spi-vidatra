@@ -65,7 +65,7 @@ export default function AppLayout({ children }) {
                             />
                         </Form>
                     )}
-                    {/* Sebelum 2FA terverifikasi, server tidak mengirim auth.user: hanya tombol Keluar yang tampil. */}
+                    {/* Sebelum 2FA terverifikasi dan pernyataan kerahasiaan disetujui, server tidak mengirim auth.user: hanya tombol Keluar yang tampil. */}
                     {auth.isSignedIn && (
                         <div className="flex items-center gap-4 text-sm">
                             {auth.user && (

@@ -44,9 +44,9 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
 
-        // Sebelum 2FA terverifikasi, halaman hanya menampilkan nama aplikasi dan tombol Keluar: tanpa navigasi, identitas,
-        // atau jumlah notifikasi.
-        if ($user === null || ! EnsureTwoFactorIsVerified::isSatisfied($request)) {
+        // Sebelum 2FA terverifikasi dan pernyataan kerahasiaan disetujui, halaman hanya menampilkan nama aplikasi dan
+        // tombol Keluar: tanpa navigasi, identitas, atau jumlah notifikasi.
+        if ($user === null || ! EnsureTwoFactorIsVerified::isSatisfied($request) || ! $user->hasAcceptedConfidentialityStatement()) {
             return [
                 ...parent::share($request),
                 'auth' => ['user' => null, 'isSignedIn' => $user !== null, 'can' => []],
