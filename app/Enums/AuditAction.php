@@ -7,6 +7,13 @@ namespace App\Enums;
  */
 enum AuditAction: string
 {
+    case LogGenesis = 'log.genesis';
+    case LogVerified = 'log.diverifikasi';
+    case LogExported = 'log.diekspor';
+    case LogCopied = 'log.disalin';
+    case LogCopyFailed = 'log.salinan_gagal';
+    case GoogleAdminLogReviewReminded = 'log.pengingat_tinjauan_google';
+    case GoogleAdminLogReviewed = 'log.tinjauan_google_dicatat';
     case DemoRoleAssigned = 'akun.peran_demo_ditetapkan';
     case DemoUnitAssigned = 'akun.unit_demo_ditetapkan';
     case UserLoggedIn = 'akun.masuk';

@@ -12,10 +12,12 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 use RuntimeException;
+use Tests\Concerns\AssertsAuditLog;
 use Tests\TestCase;
 
 class AuditLoggerTest extends TestCase
 {
+    use AssertsAuditLog;
     use LazilyRefreshDatabase;
 
     public function test_records_who_did_what_to_which_object_and_from_where(): void
@@ -50,7 +52,7 @@ class AuditLoggerTest extends TestCase
         $first = $logger->record(AuditAction::AssignmentCreated);
         $second = $logger->record(AuditAction::AssignmentClosed);
 
-        $this->assertNull($first->previous_hash);
+        $this->assertSame(AuditLog::query()->where('action', AuditAction::LogGenesis)->sole()->hash, $first->previous_hash);
         $this->assertSame($first->hash, $second->previous_hash);
         $this->assertMatchesRegularExpression('/^[0-9a-f]{64}$/', $second->hash);
     }
@@ -109,6 +111,6 @@ class AuditLoggerTest extends TestCase
             // Kegagalan aksi yang disengaja.
         }
 
-        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertAuditLogCount(0);
     }
 }

@@ -186,7 +186,7 @@ class AssignmentControllerTest extends TestCase
 
         $response->assertServerError();
         $this->assertDatabaseCount('assignments', 0);
-        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertAuditLogCount(0);
     }
 
     public function test_failure_while_writing_the_audit_log_rolls_back_the_assignment(): void

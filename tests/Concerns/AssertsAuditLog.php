@@ -32,4 +32,12 @@ trait AssertsAuditLog
 
         return $log;
     }
+
+    /**
+     * Assert the number of log rows written by the application, not counting the genesis row of the chain.
+     */
+    protected function assertAuditLogCount(int $expected): void
+    {
+        $this->assertSame($expected, AuditLog::query()->where('action', '!=', AuditAction::LogGenesis)->count());
+    }
 }

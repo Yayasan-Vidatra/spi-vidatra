@@ -41,7 +41,7 @@ class DemoAccountSeederTest extends TestCase
         }
 
         $this->assertDatabaseMissing('users', ['email' => 'auditor@vidatra.sch.id']);
-        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertAuditLogCount(0);
     }
 
     /**
@@ -141,7 +141,7 @@ class DemoAccountSeederTest extends TestCase
 
         $this->runSeederIn('local', 'auditor@vidatra.sch.id:auditor-spi,tu@vidatra.sch.id:pic-unit:SD');
 
-        $this->assertDatabaseCount('audit_logs', 2);
+        $this->assertAuditLogCount(2);
     }
 
     /**
@@ -176,7 +176,7 @@ class DemoAccountSeederTest extends TestCase
         }
 
         $this->assertDatabaseCount('users', 0);
-        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertAuditLogCount(0);
     }
 
     public function test_refuses_the_super_admin_role_before_changing_anything(): void
@@ -193,7 +193,7 @@ class DemoAccountSeederTest extends TestCase
 
         $this->assertTrue($existingUser->fresh()->hasRole(RoleSlug::PicUnit));
         $this->assertDatabaseMissing('users', ['email' => 'auditor@vidatra.sch.id']);
-        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertAuditLogCount(0);
     }
 
     public function test_refuses_to_change_the_role_of_an_existing_super_admin_before_changing_anything(): void
@@ -209,7 +209,7 @@ class DemoAccountSeederTest extends TestCase
 
         $this->assertTrue($superAdmin->fresh()->hasRole(RoleSlug::SuperAdmin));
         $this->assertDatabaseMissing('users', ['email' => 'auditor@vidatra.sch.id']);
-        $this->assertDatabaseCount('audit_logs', 0);
+        $this->assertAuditLogCount(0);
     }
 
     public function test_assigns_the_example_accounts_including_dual_roles_and_the_oversight_chair(): void
@@ -234,7 +234,7 @@ class DemoAccountSeederTest extends TestCase
 
         $this->runSeederIn('local', 'salsa@vidatra.sch.id:dewan-pengawas:ketua,adminyayasan2@vidatra.sch.id:kepala-spi+auditor-spi');
 
-        $this->assertDatabaseCount('audit_logs', 4);
+        $this->assertAuditLogCount(4);
     }
 
     public function test_changing_from_one_role_to_the_dual_role_replaces_the_roles_and_logs_both(): void
