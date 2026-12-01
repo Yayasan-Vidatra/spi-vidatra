@@ -31,13 +31,13 @@ class AssignmentPolicyTest extends TestCase
         $this->assertTrue($headOfSpi->can('accessConfidential', $assignment));
     }
 
-    public function test_kepala_spi_cannot_reopen_or_change_a_closed_assignment(): void
+    public function test_kepala_spi_requests_reopening_but_cannot_change_a_closed_assignment(): void
     {
         $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->create();
         $assignment = Assignment::factory()->closed()->withAuditor($headOfSpi)->create();
 
         $this->assertTrue($headOfSpi->can('view', $assignment));
-        $this->assertFalse($headOfSpi->can('reopen', $assignment));
+        $this->assertTrue($headOfSpi->can('reopen', $assignment));
         $this->assertFalse($headOfSpi->can('close', $assignment));
         $this->assertFalse($headOfSpi->can('manageMembers', $assignment));
         $this->assertFalse($headOfSpi->can('manageFolders', $assignment));
@@ -72,12 +72,11 @@ class AssignmentPolicyTest extends TestCase
         $this->assertFalse($dewanPengawas->can('conduct', $assignment));
     }
 
-    public function test_dewan_pengawas_reopens_only_a_closed_assignment(): void
+    public function test_dewan_pengawas_approves_reopening_instead_of_requesting_it(): void
     {
         $dewanPengawas = User::factory()->withRole(RoleSlug::DewanPengawas)->create();
 
-        $this->assertTrue($dewanPengawas->can('reopen', Assignment::factory()->closed()->create()));
-        $this->assertFalse($dewanPengawas->can('reopen', Assignment::factory()->create()));
+        $this->assertFalse($dewanPengawas->can('reopen', Assignment::factory()->closed()->create()));
         $this->assertFalse($dewanPengawas->can('manageFolders', Assignment::factory()->closed()->create()));
     }
 

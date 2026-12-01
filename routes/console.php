@@ -24,3 +24,6 @@ Schedule::command('permintaan:eskalasi')->weekdays()->dailyAt('07:00')->timezone
 // Share yang lewat tanggal kedaluwarsanya ditandai Kedaluwarsa dan dicatat (US-19); aksesnya sudah berhenti saat
 // tanggalnya lewat karena dicek di setiap permintaan.
 Schedule::command('berbagi:akhiri-kedaluwarsa')->dailyAt('00:05')->timezone(config('app.business_timezone'))->withoutOverlapping();
+
+// Pengajuan H-09 yang tidak diputuskan dalam 7 hari dibatalkan dan pengajunya diberi tahu (US-22).
+Schedule::command('persetujuan:batalkan-kedaluwarsa')->hourly()->withoutOverlapping();

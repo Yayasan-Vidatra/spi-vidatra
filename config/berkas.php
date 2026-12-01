@@ -74,6 +74,17 @@ return [
     'signed_url_ttl_minutes' => 5,
 
     /*
+    | Peringatan unduhan tidak wajar (Rancangan r2 6.7, US-23): lebih dari
+    | sekian unduhan dalam jendela waktu oleh satu akun memicu satu peringatan
+    | per jendela ke Dewan Pengawas dan tim SPI.
+    */
+
+    'download_alert' => [
+        'threshold' => (int) env('BERKAS_UNDUHAN_PERINGATAN_BATAS', 50),
+        'window_minutes' => (int) env('BERKAS_UNDUHAN_PERINGATAN_MENIT', 10),
+    ],
+
+    /*
     |--------------------------------------------------------------------------
     | Enkripsi berkas Rahasia (US-12, Rancangan 6.3)
     |--------------------------------------------------------------------------

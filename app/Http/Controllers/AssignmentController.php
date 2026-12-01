@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\CreateAssignment;
+use App\Enums\ApprovalType;
 use App\Enums\AssignmentStatus;
 use App\Enums\Classification;
 use App\Enums\RoleSlug;
 use App\Http\Requests\StoreAssignmentRequest;
+use App\Models\ApprovalRequest;
 use App\Models\Assignment;
 use App\Models\AssignmentMember;
 use App\Models\Folder;
@@ -53,6 +55,7 @@ class AssignmentController extends Controller
                 'team_lead' => $assignment->teamLead?->name,
                 'start_date' => $assignment->start_date->toDateString(),
                 'closed_at' => $assignment->closed_at?->toDateString(),
+                'reopen_request_pending' => $assignment->isClosed() && ApprovalRequest::isPendingFor(ApprovalType::BukaKunciPenugasan, $assignment),
             ]),
             'can' => ['create' => $user->can('create', Assignment::class)],
         ]);
@@ -106,6 +109,7 @@ class AssignmentController extends Controller
                 'start_date' => $assignment->start_date->toDateString(),
                 'end_date' => $assignment->end_date?->toDateString(),
                 'closed_at' => $assignment->closed_at?->toDateString(),
+                'reopen_request_pending' => $assignment->isClosed() && ApprovalRequest::isPendingFor(ApprovalType::BukaKunciPenugasan, $assignment),
                 'team_lead' => $assignment->teamLead?->name,
             ],
             'folders' => $activeFolders->map(fn (Folder $folder): array => $this->folderData($folder, $user)),

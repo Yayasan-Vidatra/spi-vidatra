@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -79,6 +80,16 @@ class User extends Authenticatable implements FilamentUser
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class);
+    }
+
+    /**
+     * Pengajuan terakhir atas akun ini, untuk kolom status di H-12 (US-22).
+     *
+     * @return MorphOne<ApprovalRequest, $this>
+     */
+    public function latestApprovalRequest(): MorphOne
+    {
+        return $this->morphOne(ApprovalRequest::class, 'subject')->latestOfMany();
     }
 
     /**

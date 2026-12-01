@@ -137,6 +137,44 @@ function DeleteFile({ file }) {
     );
 }
 
+function RequestDeletion({ file, isPending }) {
+    const [isOpen, setIsOpen] = useState(false);
+
+    if (isPending) {
+        return <p className="text-sm text-gray-600">Pengajuan hapus berkas menunggu persetujuan Dewan Pengawas.</p>;
+    }
+
+    if (!isOpen) {
+        return (
+            <button type="button" onClick={() => setIsOpen(true)} className="rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">
+                Ajukan hapus berkas
+            </button>
+        );
+    }
+
+    return (
+        <Form action={`/berkas/${file.id}/pengajuan-hapus`} method="post" className="w-full max-w-md space-y-2 rounded-md border border-red-200 bg-red-50 p-3">
+            {({ errors, processing }) => (
+                <>
+                    <label className="block text-sm text-red-800">
+                        Berkas ini diunggah orang lain. Alasan hapus (wajib); berkas pindah ke Tempat Sampah setelah disetujui Dewan Pengawas.
+                        <textarea name="reason" rows={2} maxLength={500} className="mt-1 w-full rounded-md border px-2 py-1.5 text-sm text-gray-900" />
+                    </label>
+                    {errors.reason && <p className="text-sm text-red-600">{errors.reason}</p>}
+                    <div className="flex flex-wrap items-center gap-3">
+                        <button type="submit" disabled={processing} className="rounded-md bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-800">
+                            Kirim pengajuan
+                        </button>
+                        <button type="button" onClick={() => setIsOpen(false)} className="text-sm text-gray-700 underline">
+                            Batal
+                        </button>
+                    </div>
+                </>
+            )}
+        </Form>
+    );
+}
+
 function AccessHistory({ entries }) {
     return (
         <section className="rounded-lg border bg-white p-4">
@@ -163,7 +201,7 @@ function AccessHistory({ entries }) {
     );
 }
 
-export default function Show({ file, preview, versions, allowedLabels, accessHistory, sharing, can }) {
+export default function Show({ file, preview, versions, allowedLabels, accessHistory, sharing, can, deletionRequestPending }) {
     const currentVersion = versions.find((version) => version.is_current);
 
     return (
@@ -194,6 +232,7 @@ export default function Show({ file, preview, versions, allowedLabels, accessHis
                 )}
                 </div>
                 {can.delete && <DeleteFile file={file} />}
+                {can.requestDeletion && <RequestDeletion file={file} isPending={deletionRequestPending} />}
             </div>
 
             <div className="mt-6 grid gap-6 lg:grid-cols-3">

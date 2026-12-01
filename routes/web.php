@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\AssignmentClosureController;
 use App\Http\Controllers\AssignmentController;
 use App\Http\Controllers\AssignmentMemberController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\DocumentRequestController;
 use App\Http\Controllers\DocumentRequestDueDateController;
 use App\Http\Controllers\FileContentController;
 use App\Http\Controllers\FileController;
+use App\Http\Controllers\FileDeletionRequestController;
 use App\Http\Controllers\FileVersionController;
 use App\Http\Controllers\FolderArchiveController;
 use App\Http\Controllers\FolderController;
@@ -156,8 +158,12 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                         ->name('halaman');
                 });
 
-            // US-20: H-09 Persetujuan berbagi Rahasia oleh Dewan Pengawas dengan kode 2FA.
-            Route::get('/persetujuan', [ShareApprovalController::class, 'index'])->name('persetujuan.index');
+            // US-20, US-22: H-09 Persetujuan oleh Dewan Pengawas dengan kode 2FA.
+            Route::get('/persetujuan', [ApprovalController::class, 'index'])->name('persetujuan.index');
+            Route::post('/persetujuan/pengajuan/{approvalRequest}', [ApprovalController::class, 'store'])
+                ->whereNumber('approvalRequest')
+                ->middleware('throttle:two-factor')
+                ->name('persetujuan.pengajuan.store');
             Route::post('/persetujuan/berbagi/{share}', [ShareApprovalController::class, 'store'])
                 ->whereNumber('share')
                 ->middleware('throttle:two-factor')
@@ -189,6 +195,7 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                     Route::patch('/', [FileController::class, 'update'])->name('update');
                     Route::delete('/', [FileController::class, 'destroy'])->name('destroy');
                     Route::post('/bagikan', [ShareController::class, 'storeForFile'])->name('bagikan');
+                    Route::post('/pengajuan-hapus', [FileDeletionRequestController::class, 'store'])->name('pengajuan-hapus');
 
                     Route::post('/versi/{version}/pulihkan', [FileVersionController::class, 'restore'])
                         ->whereNumber('version')

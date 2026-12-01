@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\PurgeFile;
 use App\Actions\RestoreTrashedFile;
+use App\Actions\SubmitApprovalRequest;
+use App\Enums\ApprovalType;
+use App\Http\Requests\PurgeFileRequest;
+use App\Models\ApprovalRequest;
 use App\Models\File;
 use App\Services\FolderFileList;
 use Illuminate\Database\Eloquent\Builder;
@@ -55,6 +58,7 @@ class TrashController extends Controller
                 'can' => [
                     'restore' => $user->can('restore', $file),
                     'forceDelete' => $user->can('forceDelete', $file),
+                    'purgeRequestPending' => ApprovalRequest::isPendingFor(ApprovalType::HapusPermanen, $file),
                 ],
             ]),
             'retentionDays' => $retentionDays,
@@ -75,14 +79,15 @@ class TrashController extends Controller
         return redirect()->to($folderFileList->folderUrl($restored->folder));
     }
 
-    public function destroy(File $file, PurgeFile $purgeFile): RedirectResponse
+    /**
+     * Mengajukan hapus permanen dengan alasan wajib; berkas baru dihapus setelah disetujui Dewan Pengawas selain pengaju
+     * di H-09 (F-12 r2, Langkah 4a).
+     */
+    public function destroy(PurgeFileRequest $request, File $file, SubmitApprovalRequest $submitApprovalRequest): RedirectResponse
     {
-        abort_unless($file->trashed(), 404);
-        Gate::authorize('forceDelete', $file);
+        $submitApprovalRequest->handle($request->user(), ApprovalType::HapusPermanen, $file, $request->validated('reason'));
 
-        $purgeFile->handle($file);
-
-        Inertia::flash('success', "Berkas {$file->original_name} dihapus permanen.");
+        Inertia::flash('success', "Pengajuan hapus permanen {$file->original_name} dikirim ke Dewan Pengawas.");
 
         return redirect()->route('tempat-sampah.index');
     }

@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Models\ApprovalRequest;
 use App\Models\Assignment;
 use App\Models\File;
 use App\Models\Folder;
@@ -47,6 +48,7 @@ class AppServiceProvider extends ServiceProvider
             'berkas' => File::class,
             'pengguna' => User::class,
             'berbagi' => Share::class,
+            'pengajuan' => ApprovalRequest::class,
         ]);
     }
 

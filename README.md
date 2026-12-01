@@ -892,6 +892,20 @@ Lalu `sudo systemctl restart clamav-daemon`. Jika batas ini lebih kecil dari ber
 
 ZIP bersandi (Rancangan r2 Bagian 6.4, P6): aplikasi menolak ZIP yang entrinya bersandi saat validasi unggah, juga ZIP yang berisi lebih dari 10.000 entri atau lebih dari 100 MB setelah diekstrak (`berkas.zip_max_entries`, `berkas.zip_max_uncompressed_mb`; keduanya tidak boleh melebihi `MaxFiles` dan `MaxScanSize` di atas agar seluruh isi ZIP terpindai). ZIP bersandi yang tersembunyi di dalam ZIP lain hanya terlihat oleh clamd, jadi `AlertEncryptedArchive yes` wajib: clamd melaporkannya sebagai `Heuristics.Encrypted.Zip` dan berkas dikarantina. Skrip deploy Langkah 6 harus memeriksa baris ini. Karena clamd dipakai bersama, opsi ini juga berlaku untuk unggahan SIGAP.
 
+### Reset darurat akun (r2 6.8 butir 7)
+
+Bila persetujuan di H-09 tidak bisa dipakai (misalnya Ketua dan anggota Dewan Pengawas tidak bisa masuk), reset 2FA atau nonaktifkan akun dilakukan dua orang di server:
+
+```bash
+php artisan akun:reset-darurat <surel-akun> --2fa        # hapus 2FA dan keluarkan semua sesi
+php artisan akun:reset-darurat <surel-akun> --nonaktif   # nonaktifkan, cabut semua peran, keluarkan semua sesi
+```
+
+- Admin IT menjalankannya lewat SSH, lalu mengetik surel dan kode 2FA miliknya. Seorang anggota Dewan Pengawas yang hadir mengetik sendiri surel dan kode 2FA atau kode cadangannya. Kode diketik di input tersembunyi, jadi tidak masuk riwayat shell maupun log.
+- Akun yang direset tidak boleh akun Admin IT atau anggota Dewan Pengawas yang hadir. Perintah menolak dijalankan tanpa terminal interaktif, dan terkunci 15 menit setelah 3 kegagalan.
+- Hasilnya dicatat di log audit (kedua orang, pengguna OS, dan host) dan log aplikasi, lalu diperingatkan otomatis ke Dewan Pengawas dan tim SPI.
+- Bila tidak ada anggota Dewan Pengawas yang bisa membuktikan diri dengan kode, ikuti prosedur segel root di Rancangan r2 6.8.
+
 ### Ghostscript (baca saja ber-watermark, US-21)
 
 Laporan yang dibagikan ke Pengurus Yayasan, PIC Unit, dan Peninjau Tamu dibaca per halaman sebagai gambar ber-watermark. Halaman PDF dirender oleh program Ghostscript (bukan paket composer), lalu diberi watermark dengan ekstensi GD.
@@ -925,6 +939,7 @@ Supervisor lalu menyalakan worker baru dengan kode terbaru. Selama enkripsi ulan
 
 Tugas terjadwal:
 
+- `persetujuan:batalkan-kedaluwarsa` setiap jam: pengajuan H-09 yang tidak diputuskan dalam 7 hari dibatalkan, dicatat, dan pengajunya diberi tahu (US-22).
 - `berbagi:akhiri-kedaluwarsa` setiap hari pukul 00.05 WITA: share yang lewat tanggal kedaluwarsanya ditandai Kedaluwarsa dan dicatat di log audit (US-19). Akses sendiri sudah berhenti saat tanggalnya lewat; perintah ini bisa dijalankan manual.
 - `berkas:periksa-enkripsi` setiap 5 menit: berkas yang isinya belum mengikuti label lebih dari 10 menit (misalnya karena worker mati atau masih kode lama) dijadwalkan ulang, dicatat di log audit (`berkas.enkripsi_dijadwalkan_ulang`) dan log aplikasi (US-12). Jika peringatan ini sering muncul, periksa queue worker.
 

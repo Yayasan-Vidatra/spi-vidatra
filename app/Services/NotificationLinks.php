@@ -33,7 +33,7 @@ class NotificationLinks
         return $notifications
             ->mapWithKeys(fn (DatabaseNotification $notification): array => [
                 $notification->id => match (true) {
-                    isset($notification->data['share_id']) => $this->shareUrl($user),
+                    isset($notification->data['share_id']), isset($notification->data['approval_request_id']) => $this->approvalOrSharingUrl($user),
                     isset($notification->data['document_request_id']) => $this->requestUrl($user, $documentRequests->get($notification->data['document_request_id'])),
                     default => $this->assignmentUrl($user, $assignments->get($notification->data['assignment_id'] ?? null)),
                 },
@@ -43,9 +43,10 @@ class NotificationLinks
     }
 
     /**
-     * Notifikasi berbagi mengarah ke H-09 untuk Dewan Pengawas dan ke H-10 untuk penerima.
+     * Notifikasi berbagi dan pengajuan mengarah ke H-09 untuk Dewan Pengawas, dan notifikasi berbagi ke H-10 untuk
+     * penerima.
      */
-    private function shareUrl(User $user): ?string
+    private function approvalOrSharingUrl(User $user): ?string
     {
         return match (true) {
             $user->can('viewApprovals', Share::class) => route('persetujuan.index'),

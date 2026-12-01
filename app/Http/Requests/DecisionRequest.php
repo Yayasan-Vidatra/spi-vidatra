@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Models\ApprovalRequest;
 use App\Models\Share;
 use App\Services\TwoFactorAuthenticator;
 use Illuminate\Contracts\Validation\ValidationRule;
@@ -10,10 +11,11 @@ use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 /**
- * Menyetujui atau menolak pengajuan berbagi Rahasia (US-20) dengan kode 2FA aplikasi; kode cadangan tidak diterima.
- * Alasan wajib saat menolak dan saat anggota memutuskan sebagai pengganti Ketua.
+ * Menyetujui atau menolak pengajuan di H-09, yaitu berbagi Rahasia (US-20) atau pengajuan lain (US-22, Langkah 4a),
+ * dengan kode 2FA aplikasi; kode cadangan tidak diterima. Alasan wajib saat menolak dan saat anggota memutuskan sebagai
+ * pengganti Ketua.
  */
-class DecideShareRequest extends FormRequest
+class DecisionRequest extends FormRequest
 {
     public const string Approve = 'setujui';
 
@@ -23,7 +25,7 @@ class DecideShareRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user()->can('decide', $this->share());
+        return $this->user()->can('decide', $this->decisionSubject());
     }
 
     /**
@@ -31,7 +33,7 @@ class DecideShareRequest extends FormRequest
      */
     public function rules(): array
     {
-        $reasonIsRequired = $this->input('decision') === self::Reject || $this->share()->needsSubstituteReason($this->user());
+        $reasonIsRequired = $this->input('decision') === self::Reject || $this->decisionSubject()->needsSubstituteReason($this->user());
 
         return [
             'decision' => ['required', Rule::in([self::Approve, self::Reject])],
@@ -70,9 +72,9 @@ class DecideShareRequest extends FormRequest
         ];
     }
 
-    public function share(): Share
+    public function decisionSubject(): Share|ApprovalRequest
     {
-        return $this->route('share');
+        return $this->route('share') ?? $this->route('approvalRequest');
     }
 
     public function approves(): bool

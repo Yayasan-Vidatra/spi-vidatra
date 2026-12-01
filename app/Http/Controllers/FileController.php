@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Actions\StoreFileUpload;
+use App\Enums\ApprovalType;
 use App\Enums\AuditAction;
 use App\Enums\Classification;
 use App\Http\Requests\StoreFileRequest;
 use App\Http\Requests\UpdateFileRequest;
+use App\Models\ApprovalRequest;
 use App\Models\AuditLog;
 use App\Models\File;
 use App\Models\FileVersion;
@@ -100,7 +102,9 @@ class FileController extends Controller
             'can' => [
                 'changeLabel' => $user->can('changeLabel', $file),
                 'delete' => $user->can('delete', $file),
+                'requestDeletion' => $user->can('requestDeletion', $file),
             ],
+            'deletionRequestPending' => ApprovalRequest::isPendingFor(ApprovalType::HapusBerkas, $file),
         ]);
     }
 
