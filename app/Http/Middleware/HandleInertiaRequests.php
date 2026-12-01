@@ -44,22 +44,32 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
 
+        // Sebelum 2FA terverifikasi, halaman hanya menampilkan nama aplikasi dan tombol Keluar: tanpa navigasi, identitas,
+        // atau jumlah notifikasi.
+        if ($user === null || ! EnsureTwoFactorIsVerified::isSatisfied($request)) {
+            return [
+                ...parent::share($request),
+                'auth' => ['user' => null, 'isSignedIn' => $user !== null, 'can' => []],
+            ];
+        }
+
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $user === null ? null : [
+                'isSignedIn' => true,
+                'user' => [
                     'name' => $user->name,
                     'email' => $user->email,
                     'role' => $user->roles->sortBy(fn (Role $role): int => array_search($role->slug, RoleSlug::cases(), true))->pluck('name')->implode(', '),
                     'unread_notification_count' => $user->unreadNotifications()->count(),
                 ],
                 'can' => [
-                    'viewAssignments' => (bool) $user?->can('viewAny', Assignment::class),
-                    'viewGeneralFolders' => (bool) $user?->can('viewAnyGeneral', Folder::class),
-                    'searchFiles' => (bool) $user?->can('viewAny', File::class),
-                    'viewUnitRequests' => (bool) $user?->can('viewAnyForUnit', DocumentRequest::class),
-                    'viewSharedWithMe' => (bool) $user?->can('viewSharedWithMe', Share::class),
-                    'viewApprovals' => (bool) $user?->can('viewApprovals', Share::class),
+                    'viewAssignments' => $user->can('viewAny', Assignment::class),
+                    'viewGeneralFolders' => $user->can('viewAnyGeneral', Folder::class),
+                    'searchFiles' => $user->can('viewAny', File::class),
+                    'viewUnitRequests' => $user->can('viewAnyForUnit', DocumentRequest::class),
+                    'viewSharedWithMe' => $user->can('viewSharedWithMe', Share::class),
+                    'viewApprovals' => $user->can('viewApprovals', Share::class),
                 ],
             ],
         ];

@@ -65,12 +65,15 @@ export default function AppLayout({ children }) {
                             />
                         </Form>
                     )}
-                    {auth.user && (
+                    {/* Sebelum 2FA terverifikasi, server tidak mengirim auth.user: hanya tombol Keluar yang tampil. */}
+                    {auth.isSignedIn && (
                         <div className="flex items-center gap-4 text-sm">
-                            <span className="text-gray-600">
-                                {auth.user.name}
-                                {auth.user.role && <span className="ml-1 text-gray-400">· {auth.user.role}</span>}
-                            </span>
+                            {auth.user && (
+                                <span className="text-gray-600">
+                                    {auth.user.name}
+                                    {auth.user.role && <span className="ml-1 text-gray-400">· {auth.user.role}</span>}
+                                </span>
+                            )}
                             <Link
                                 href="/logout"
                                 method="post"
