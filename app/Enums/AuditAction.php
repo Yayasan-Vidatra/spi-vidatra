@@ -12,6 +12,7 @@ enum AuditAction: string
     case LogExported = 'log.diekspor';
     case LogCopied = 'log.disalin';
     case LogCopyFailed = 'log.salinan_gagal';
+    case LogHashRecipientsChanged = 'log.penerima_hash_diubah';
     case GoogleAdminLogReviewReminded = 'log.pengingat_tinjauan_google';
     case GoogleAdminLogReviewed = 'log.tinjauan_google_dicatat';
     case DemoRoleAssigned = 'akun.peran_demo_ditetapkan';

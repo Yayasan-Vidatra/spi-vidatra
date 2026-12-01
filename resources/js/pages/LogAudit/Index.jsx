@@ -94,10 +94,29 @@ function Verification({ lastVerification }) {
     );
 }
 
+function DailyCopy({ dailyCopy }) {
+    return (
+        <section className="rounded-lg border bg-white p-4 text-sm">
+            <h2 className="font-semibold">Salinan harian ke luar server</h2>
+            <p className="mt-1 text-gray-600">
+                Pukul 00.15 WITA log hari sebelumnya disalin ke Shared Drive ({dailyCopy.drive_configured ? 'aktif' : 'belum dikonfigurasi'}) dan hash ujung
+                rantai dikirim ke: {dailyCopy.recipients.length > 0 ? dailyCopy.recipients.join(', ') : 'belum ada penerima'}.
+            </p>
+            <p className="mt-1 text-gray-600">Perubahan penerima diajukan Super Admin dan disetujui Dewan Pengawas di H-09.</p>
+            {dailyCopy.last && (
+                <p className={`mt-2 ${dailyCopy.last.failed ? 'text-red-700' : 'text-gray-700'}`}>
+                    Terakhir {formatDateTime(dailyCopy.last.occurred_at)} untuk log {dailyCopy.last.date}:{' '}
+                    {dailyCopy.last.failed ? `bermasalah (${dailyCopy.last.problems.join(' ')})` : `berhasil, unggah ${dailyCopy.last.upload}`}
+                </p>
+            )}
+        </section>
+    );
+}
+
 /**
  * H-11 Log Audit (US-24, US-26): penelusuran per peran, ekspor CSV, dan verifikasi rantai hash oleh Dewan Pengawas.
  */
-export default function Index({ logs, filters, options, lastVerification, can }) {
+export default function Index({ logs, filters, options, lastVerification, dailyCopy, can }) {
     return (
         <AppLayout>
             <Head title="Log Audit" />
@@ -113,6 +132,7 @@ export default function Index({ logs, filters, options, lastVerification, can })
 
             <div className="mt-6 space-y-6">
                 {can.oversee && <Verification lastVerification={lastVerification} />}
+                {dailyCopy && <DailyCopy dailyCopy={dailyCopy} />}
 
                 <Filters filters={filters} options={options} />
 

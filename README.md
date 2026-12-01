@@ -892,6 +892,36 @@ Lalu `sudo systemctl restart clamav-daemon`. Jika batas ini lebih kecil dari ber
 
 ZIP bersandi (Rancangan r2 Bagian 6.4, P6): aplikasi menolak ZIP yang entrinya bersandi saat validasi unggah, juga ZIP yang berisi lebih dari 10.000 entri atau lebih dari 100 MB setelah diekstrak (`berkas.zip_max_entries`, `berkas.zip_max_uncompressed_mb`; keduanya tidak boleh melebihi `MaxFiles` dan `MaxScanSize` di atas agar seluruh isi ZIP terpindai). ZIP bersandi yang tersembunyi di dalam ZIP lain hanya terlihat oleh clamd, jadi `AlertEncryptedArchive yes` wajib: clamd melaporkannya sebagai `Heuristics.Encrypted.Zip` dan berkas dikarantina. Skrip deploy Langkah 6 harus memeriksa baris ini. Karena clamd dipakai bersama, opsi ini juga berlaku untuk unggahan SIGAP.
 
+### Salinan log harian ke Shared Drive dan hash ujung rantai (US-25, F-20)
+
+Setiap hari pukul 00.15 WITA, `log:salin-harian` memverifikasi rantai log audit, menulis log hari sebelumnya ke `storage/app/log-harian/` (disimpan 30 hari untuk dicoba ulang), mengunggahnya ke folder Shared Drive, lalu mengirim hash ujung rantai ke alamat Dewan Pengawas di luar domain yayasan. Kegagalan apa pun dicatat di log audit dan diperingatkan ke Dewan Pengawas dan tim SPI. Jalankan manual dengan `php artisan log:salin-harian --tanggal=YYYY-MM-DD`; periksa rantai kapan saja dengan `php artisan log:verifikasi`.
+
+**Penyiapan service account (sekali, oleh Admin IT bersama Dewan Pengawas):**
+
+1. Di Google Cloud Console, project Vidatra Internal Apps: aktifkan **Google Drive API**.
+2. Buat service account, misalnya `salin-log-spi`, tanpa peran di project. Di tab **Keys**, buat kunci JSON dan unduh sekali.
+3. Di Google Drive, buat **Shared Drive** khusus, misalnya "Log Audit SPI", dengan Dewan Pengawas sebagai **Pengelola** (Manager). Buat folder di dalamnya dan catat ID folder dari URL (`https://drive.google.com/drive/folders/<ID>`).
+4. Tambahkan surel service account ke Shared Drive dengan peran **Kontributor** (Contributor), bukan Pengelola atau Pengelola konten. Kontributor bisa menambah berkas tetapi tidak bisa menghapusnya, sehingga server tidak bisa menghapus salinan yang sudah terkirim.
+5. Salin berkas kunci ke server di luar folder proyek, milik pengguna aplikasi, hanya bisa dibaca pemiliknya:
+
+   ```bash
+   sudo install -d -o spi -g spi -m 0500 /etc/spi-vidatra
+   sudo install -o spi -g spi -m 0400 salin-log-spi.json /etc/spi-vidatra/drive-log.json
+   shred -u salin-log-spi.json
+   ```
+
+   Jangan pernah meng-commit berkas kunci atau menyimpannya di folder proyek.
+6. Isi `.env` server:
+
+   ```dotenv
+   LOG_DRIVE_CREDENTIALS_PATH=/etc/spi-vidatra/drive-log.json
+   LOG_DRIVE_FOLDER_ID=<ID folder>
+   ```
+
+   Selama salah satu kosong, unggah dilewati dan H-11 menampilkan "belum dikonfigurasi".
+
+**Penerima hash ujung rantai:** disimpan di basis data. `LOG_HASH_RECIPIENTS` (alamat di luar domain, pisahkan koma) hanya isi awal saat daftar masih kosong. Perubahan berikutnya diajukan Super Admin di panel (`/panel/penerima-hash-log`) dan berlaku setelah disetujui Ketua Dewan Pengawas di H-09; alamat lama dan baru diberi tahu saat diajukan dan saat berlaku. Daftar penerima tercantum di setiap surel harian dan di log audit. Surel membutuhkan pengirim surel (Langkah 5) dan queue worker untuk pemberitahuan perubahan.
+
 ### Reset darurat akun (r2 6.8 butir 7)
 
 Bila persetujuan di H-09 tidak bisa dipakai (misalnya Ketua dan anggota Dewan Pengawas tidak bisa masuk), reset 2FA atau nonaktifkan akun dilakukan dua orang di server:
@@ -939,6 +969,7 @@ Supervisor lalu menyalakan worker baru dengan kode terbaru. Selama enkripsi ulan
 
 Tugas terjadwal:
 
+- `log:salin-harian` setiap hari pukul 00.15 WITA: salinan log ke Shared Drive dan hash ujung rantai ke Dewan Pengawas (US-25).
 - `persetujuan:batalkan-kedaluwarsa` setiap jam: pengajuan H-09 yang tidak diputuskan dalam 7 hari dibatalkan, dicatat, dan pengajunya diberi tahu (US-22).
 - `berbagi:akhiri-kedaluwarsa` setiap hari pukul 00.05 WITA: share yang lewat tanggal kedaluwarsanya ditandai Kedaluwarsa dan dicatat di log audit (US-19). Akses sendiri sudah berhenti saat tanggalnya lewat; perintah ini bisa dijalankan manual.
 - `berkas:periksa-enkripsi` setiap 5 menit: berkas yang isinya belum mengikuti label lebih dari 10 menit (misalnya karena worker mati atau masih kode lama) dijadwalkan ulang, dicatat di log audit (`berkas.enkripsi_dijadwalkan_ulang`) dan log aplikasi (US-12). Jika peringatan ini sering muncul, periksa queue worker.

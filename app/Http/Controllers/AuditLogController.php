@@ -4,10 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Actions\VerifyAuditChain;
 use App\Enums\AuditAction;
+use App\Enums\RoleSlug;
 use App\Http\Requests\AuditLogFilterRequest;
 use App\Models\AuditLog;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\GoogleDriveUploader;
+use App\Services\HeadHashRecipients;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -51,6 +54,7 @@ class AuditLogController extends Controller
                 'subjectTypes' => collect(AuditLogFilterRequest::SubjectTypes)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values(),
             ],
             'lastVerification' => $canOversee ? $this->lastVerification() : null,
+            'dailyCopy' => $canOversee || $user->hasRole(RoleSlug::SuperAdmin) ? $this->dailyCopyStatus() : null,
             'can' => ['oversee' => $canOversee],
         ]);
     }
@@ -111,6 +115,28 @@ class AuditLogController extends Controller
     private static function safeCell(mixed $value): mixed
     {
         return is_string($value) && preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
+    }
+
+    /**
+     * Penerima hash ujung rantai dan hasil salinan harian terakhir (US-25).
+     *
+     * @return array{recipients: list<string>, drive_configured: bool, last: array{occurred_at: string, date: string, failed: bool, upload: string, problems: list<string>}|null}
+     */
+    private function dailyCopyStatus(): array
+    {
+        $log = AuditLog::query()->whereIn('action', [AuditAction::LogCopied, AuditAction::LogCopyFailed])->latest('id')->first();
+
+        return [
+            'recipients' => app(HeadHashRecipients::class)->emails(),
+            'drive_configured' => app(GoogleDriveUploader::class)->isConfigured(),
+            'last' => $log === null ? null : [
+                'occurred_at' => $log->occurred_at->toIso8601String(),
+                'date' => $log->properties['date'],
+                'failed' => $log->action === AuditAction::LogCopyFailed,
+                'upload' => $log->properties['upload'],
+                'problems' => $log->properties['problems'] ?? [],
+            ],
+        ];
     }
 
     /**

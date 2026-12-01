@@ -44,7 +44,7 @@ class ExpireApprovalRequests extends Command
                 $message = "Pengajuan {$approvalRequest->summary()} batal karena tidak diputuskan dalam ".ApprovalRequest::ValidDays.' hari.';
                 $approvalRequest->requester->notify(new ApprovalRequestUpdated($approvalRequest, AuditAction::ApprovalExpired, $message));
 
-                if ($approvalRequest->type->isAccountChange()) {
+                if ($approvalRequest->type->isSystemChange()) {
                     $alerts->send(AuditAction::ApprovalExpired, $message, actorName: 'Sistem', fromServer: true);
                 }
 

@@ -10,8 +10,10 @@ use App\Models\ApprovalRequest;
 use App\Models\File;
 use App\Models\User;
 use App\Notifications\ApprovalRequestUpdated;
+use App\Notifications\LogHashRecipientsChangeNotice;
 use App\Services\AccountChanges;
 use App\Services\AuditLogger;
+use App\Services\HeadHashRecipients;
 use App\Services\SensitiveActionAlerts;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
@@ -30,6 +32,7 @@ class DecideApprovalRequest
         private SensitiveActionAlerts $alerts,
         private ReopenAssignment $reopenAssignment,
         private PurgeFile $purgeFile,
+        private HeadHashRecipients $headHashRecipients,
     ) {}
 
     /**
@@ -54,7 +57,7 @@ class DecideApprovalRequest
 
             $this->auditLogger->record($action, $approvalRequest, [
                 'type' => $approvalRequest->type->value,
-                'subject' => "{$approvalRequest->subject_type}:{$approvalRequest->subject_id}",
+                'subject' => $approvalRequest->subject_type === null ? null : "{$approvalRequest->subject_type}:{$approvalRequest->subject_id}",
                 'reason' => $reason,
                 'by_substitute' => $bySubstitute,
             ]);
@@ -76,7 +79,7 @@ class DecideApprovalRequest
             );
         }
 
-        if ($approvalRequest->type->isAccountChange()) {
+        if ($approvalRequest->type->isSystemChange()) {
             $this->alerts->send($action, ucfirst("{$verdict} pengajuan {$approvalRequest->summary()}."), $decider);
         }
     }
@@ -98,6 +101,7 @@ class DecideApprovalRequest
             ApprovalType::NonaktifkanAkun => $this->accountChanges->deactivationRefusal($subject),
             ApprovalType::ResetDuaFaktor => null,
             ApprovalType::BukaKunciPenugasan => $subject->isClosed() ? null : 'Penugasan sudah aktif.',
+            ApprovalType::PenerimaHashLog => $this->headHashRecipients->refusal($approvalRequest->payload['emails']),
             ApprovalType::HapusPermanen => match (true) {
                 ! $subject->trashed() => 'Berkas sudah tidak di Tempat Sampah.',
                 ! $subject->isReadyForPurge() => 'Berkas belum 30 hari di Tempat Sampah.',
@@ -136,7 +140,25 @@ class DecideApprovalRequest
             ApprovalType::BukaKunciPenugasan => $this->reopenAssignment->handle($subject, $decider, $approvalRequest->reason),
             ApprovalType::HapusPermanen => $this->purgeFile->handle($subject),
             ApprovalType::HapusBerkas => $this->moveToTrash($approvalRequest),
+            ApprovalType::PenerimaHashLog => $this->replaceHeadHashRecipients($approvalRequest, $decider),
         };
+    }
+
+    /**
+     * Daftar penerima hash log diganti; alamat lama dan baru diberi tahu setelah perubahan tersimpan.
+     */
+    private function replaceHeadHashRecipients(ApprovalRequest $approvalRequest, User $decider): void
+    {
+        $previous = $this->headHashRecipients->emails();
+        $this->headHashRecipients->replace($approvalRequest->payload['emails'], $decider, $approvalRequest);
+
+        DB::afterCommit(fn () => $this->headHashRecipients->notifyChange(
+            LogHashRecipientsChangeNotice::StageApplied,
+            $previous,
+            $approvalRequest->payload['emails'],
+            $decider,
+            $approvalRequest->reason,
+        ));
     }
 
     /**

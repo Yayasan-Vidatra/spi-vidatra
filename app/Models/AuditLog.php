@@ -104,7 +104,7 @@ class AuditLog extends Model
     {
         $accountChangeTypes = array_map(
             fn (ApprovalType $type): string => $type->value,
-            array_filter(ApprovalType::cases(), fn (ApprovalType $type): bool => $type->isAccountChange()),
+            array_filter(ApprovalType::cases(), fn (ApprovalType $type): bool => $type->isSystemChange()),
         );
 
         $query->where(fn (Builder $query) => $query

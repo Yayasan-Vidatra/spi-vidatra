@@ -9,7 +9,9 @@ use App\Enums\RoleSlug;
 use App\Models\ApprovalRequest;
 use App\Models\User;
 use App\Notifications\ApprovalRequestUpdated;
+use App\Notifications\LogHashRecipientsChangeNotice;
 use App\Services\AuditLogger;
+use App\Services\HeadHashRecipients;
 use App\Services\SensitiveActionAlerts;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
@@ -25,20 +27,20 @@ use Illuminate\Validation\ValidationException;
  */
 class SubmitApprovalRequest
 {
-    public function __construct(private AuditLogger $auditLogger, private SensitiveActionAlerts $alerts) {}
+    public function __construct(private AuditLogger $auditLogger, private SensitiveActionAlerts $alerts, private HeadHashRecipients $headHashRecipients) {}
 
     /**
      * @param  array<string, mixed>|null  $payload
      *
      * @throws ValidationException when the subject already has a pending request of this type
      */
-    public function handle(User $requester, ApprovalType $type, Model $subject, string $reason, ?array $payload = null): ApprovalRequest
+    public function handle(User $requester, ApprovalType $type, ?Model $subject, string $reason, ?array $payload = null): ApprovalRequest
     {
         $approvalRequest = DB::transaction(function () use ($requester, $type, $subject, $reason, $payload): ApprovalRequest {
             $hasPendingRequest = ApprovalRequest::query()
                 ->awaitingDecision()
                 ->where('type', $type)
-                ->whereMorphedTo('subject', $subject)
+                ->when($subject, fn ($query, Model $subject) => $query->whereMorphedTo('subject', $subject), fn ($query) => $query->whereNull('subject_type'))
                 ->lockForUpdate()
                 ->exists();
 
@@ -54,12 +56,16 @@ class SubmitApprovalRequest
                 'status' => ApprovalStatus::Menunggu,
                 'expires_at' => now()->addDays(ApprovalRequest::ValidDays),
             ]);
-            $approvalRequest->subject()->associate($subject)->save();
+            if ($subject !== null) {
+                $approvalRequest->subject()->associate($subject);
+            }
+
+            $approvalRequest->save();
             $approvalRequest->setRelation('requester', $requester);
 
             $this->auditLogger->record(AuditAction::ApprovalRequested, $approvalRequest, [
                 'type' => $type->value,
-                'subject' => "{$approvalRequest->subject_type}:{$approvalRequest->subject_id}",
+                'subject' => $subject === null ? null : "{$approvalRequest->subject_type}:{$approvalRequest->subject_id}",
                 'payload' => $payload,
                 'reason' => $reason,
             ]);
@@ -69,7 +75,11 @@ class SubmitApprovalRequest
 
         $message = "{$requester->name} mengajukan {$approvalRequest->summary()}. Alasan: {$reason}";
 
-        if ($type->isAccountChange()) {
+        if ($type === ApprovalType::PenerimaHashLog) {
+            $this->headHashRecipients->notifyChange(LogHashRecipientsChangeNotice::StageRequested, $this->headHashRecipients->emails(), $payload['emails'], $requester, $reason);
+        }
+
+        if ($type->isSystemChange()) {
             $this->alerts->send(AuditAction::ApprovalRequested, "Pengajuan {$approvalRequest->summary()} menunggu persetujuan Dewan Pengawas.", $requester, approvalRequestId: $approvalRequest->id);
         } else {
             Notification::send(
