@@ -1,0 +1,106 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\ApprovalStatus;
+use App\Enums\ApprovalType;
+use Database\Factories\ApprovalRequestFactory;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
+
+/**
+ * Pengajuan yang menunggu persetujuan Dewan Pengawas di H-09 (Langkah 4a). Objeknya akun (perubahan akun), penugasan
+ * (buka kunci), atau berkas (hapus). Semua kolom diisi eksplisit oleh aplikasi.
+ */
+class ApprovalRequest extends Model
+{
+    /** @use HasFactory<ApprovalRequestFactory> */
+    use HasFactory;
+
+    public const int ValidDays = 7;
+
+    /**
+     * Get the attributes that should be cast.
+     *
+     * @return array<string, string>
+     */
+    protected function casts(): array
+    {
+        return [
+            'type' => ApprovalType::class,
+            'status' => ApprovalStatus::class,
+            'payload' => 'array',
+            'expires_at' => 'datetime',
+            'decided_at' => 'datetime',
+        ];
+    }
+
+    /**
+     * Berkas yang diajukan hapus permanen ada di Tempat Sampah, jadi scope soft delete dilepas; model lain tidak punya
+     * global scope.
+     *
+     * @return MorphTo<Model, $this>
+     */
+    public function subject(): MorphTo
+    {
+        return $this->morphTo()->withoutGlobalScopes();
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function decider(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    /**
+     * Pengajuan Menunggu yang belum lewat batas waktunya.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeAwaitingDecision(Builder $query): void
+    {
+        $query->where('status', ApprovalStatus::Menunggu)->where('expires_at', '>', now());
+    }
+
+    public function isAwaitingDecision(): bool
+    {
+        return $this->status === ApprovalStatus::Menunggu && $this->expires_at->isFuture();
+    }
+
+    /**
+     * Ketua memutuskan; anggota lain yang memutuskan padahal Ketua tidak terkait bertindak sebagai pengganti dengan alasan
+     * wajib. Pengajuan oleh Ketua atau atas akun Ketua diputuskan anggota lain tanpa alasan pengganti (P3).
+     */
+    public function needsSubstituteReason(User $decider): bool
+    {
+        $isAboutChair = $this->subject instanceof User && $this->subject->isOversightChair();
+
+        return ! $decider->isOversightChair() && ! $this->requester->isOversightChair() && ! $isAboutChair;
+    }
+
+    /**
+     * Uraian singkat untuk antrean, notifikasi, dan peringatan.
+     */
+    public function summary(): string
+    {
+        return match (true) {
+            $this->subject instanceof User => "{$this->type->label()} untuk {$this->subject->name} ({$this->subject->email})",
+            $this->subject instanceof Assignment => "{$this->type->label()} {$this->subject->code}",
+            $this->subject instanceof File => "{$this->type->label()}: {$this->subject->original_name}",
+            default => $this->type->label(),
+        };
+    }
+}

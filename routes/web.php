@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\AssignmentClosureController;
 use App\Http\Controllers\AssignmentController;
 use App\Http\Controllers\AssignmentMemberController;
@@ -156,8 +157,12 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                         ->name('halaman');
                 });
 
-            // US-20: H-09 Persetujuan berbagi Rahasia oleh Dewan Pengawas dengan kode 2FA.
-            Route::get('/persetujuan', [ShareApprovalController::class, 'index'])->name('persetujuan.index');
+            // US-20, US-22: H-09 Persetujuan oleh Dewan Pengawas dengan kode 2FA.
+            Route::get('/persetujuan', [ApprovalController::class, 'index'])->name('persetujuan.index');
+            Route::post('/persetujuan/pengajuan/{approvalRequest}', [ApprovalController::class, 'store'])
+                ->whereNumber('approvalRequest')
+                ->middleware('throttle:two-factor')
+                ->name('persetujuan.pengajuan.store');
             Route::post('/persetujuan/berbagi/{share}', [ShareApprovalController::class, 'store'])
                 ->whereNumber('share')
                 ->middleware('throttle:two-factor')

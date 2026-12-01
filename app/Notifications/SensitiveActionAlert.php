@@ -24,6 +24,7 @@ class SensitiveActionAlert extends Notification implements ShouldQueue
         public string $actorName,
         public ?string $ipAddress,
         public CarbonImmutable $occurredAt,
+        public ?int $approvalRequestId = null,
     ) {}
 
     /**
@@ -49,7 +50,7 @@ class SensitiveActionAlert extends Notification implements ShouldQueue
     }
 
     /**
-     * @return array{action: string, message: string, ip_address: string|null}
+     * @return array{action: string, message: string, ip_address: string|null, approval_request_id?: int}
      */
     public function toArray(object $notifiable): array
     {
@@ -57,6 +58,7 @@ class SensitiveActionAlert extends Notification implements ShouldQueue
             'action' => $this->action->value,
             'message' => "{$this->summary} Oleh {$this->actorName}, {$this->occurredAtLabel()}, IP ".($this->ipAddress ?? 'server').'.',
             'ip_address' => $this->ipAddress,
+            ...($this->approvalRequestId === null ? [] : ['approval_request_id' => $this->approvalRequestId]),
         ];
     }
 

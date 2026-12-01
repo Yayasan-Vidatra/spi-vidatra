@@ -21,8 +21,9 @@ class SensitiveActionAlerts
 
     /**
      * @param  bool  $fromServer  true for console commands, which have no client IP
+     * @param  int|null  $approvalRequestId  links the alert to H-09 for Dewan Pengawas
      */
-    public function send(AuditAction $action, string $summary, ?User $actor = null, ?string $actorName = null, bool $fromServer = false): void
+    public function send(AuditAction $action, string $summary, ?User $actor = null, ?string $actorName = null, bool $fromServer = false, ?int $approvalRequestId = null): void
     {
         $recipients = User::query()
             ->where('is_active', true)
@@ -37,6 +38,7 @@ class SensitiveActionAlerts
             $actorName ?? ($actor === null ? 'Sistem' : "{$actor->name} ({$actor->email})"),
             $fromServer ? null : $this->request->ip(),
             CarbonImmutable::now(),
+            $approvalRequestId,
         ));
     }
 }
