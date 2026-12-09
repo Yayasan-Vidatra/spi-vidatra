@@ -102,16 +102,17 @@ class ApprovalRequest extends Model
     }
 
     /**
-     * Uraian singkat untuk antrean, notifikasi, dan peringatan. Perubahan peran menyebut peran barunya.
+     * Uraian singkat untuk antrean, notifikasi, dan peringatan. Perubahan peran menyebut peran barunya. Dengan
+     * $hidesFileName nama berkas diganti "berkas Rahasia", untuk penerima notifikasi yang tidak boleh melihatnya.
      */
-    public function summary(): string
+    public function summary(bool $hidesFileName = false): string
     {
         $roleChange = $this->type === ApprovalType::PerubahanPeran ? ": {$this->newRolesLabel()}" : '';
 
         return match (true) {
             $this->subject instanceof User => "{$this->type->label()} untuk {$this->subject->name} ({$this->subject->email}){$roleChange}",
             $this->subject instanceof Assignment => "{$this->type->label()} {$this->subject->code}",
-            $this->subject instanceof File => "{$this->type->label()}: {$this->subject->original_name}",
+            $this->subject instanceof File => "{$this->type->label()}: ".($hidesFileName ? 'berkas Rahasia' : $this->subject->original_name),
             $this->type === ApprovalType::PenerimaHashLog => "{$this->type->label()} menjadi ".implode(', ', $this->payload['emails']),
             $this->type === ApprovalType::UbahPengaturan => "{$this->type->label()}: ".SettingType::from($this->payload['setting'])->label(),
             default => $this->type->label(),

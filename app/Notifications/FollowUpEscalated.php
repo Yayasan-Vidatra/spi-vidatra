@@ -3,27 +3,24 @@
 namespace App\Notifications;
 
 use App\Models\FollowUp;
+use App\Notifications\Concerns\MailsInAppMessage;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 
 /**
- * Eskalasi tenggat tindak lanjut Piagam (F-21, UC-17) ke Dewan Pengawas dan Kepala SPI. Untuk sementara hanya disimpan
- * di basis data; surel di Langkah 5b (US-30).
+ * Eskalasi tenggat tindak lanjut Piagam (F-21, UC-17) ke Dewan Pengawas dan Kepala SPI. Juga dikirim lewat surel (US-30).
  */
-class FollowUpEscalated extends Notification
+class FollowUpEscalated extends Notification implements ShouldQueueAfterCommit
 {
+    use MailsInAppMessage;
     use Queueable;
 
     public function __construct(public FollowUp $followUp) {}
 
-    /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
+    protected function mailSubject(): string
     {
-        return ['database'];
+        return 'Eskalasi tenggat tindak lanjut';
     }
 
     /**

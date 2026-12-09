@@ -5,28 +5,26 @@ namespace App\Notifications;
 use App\Enums\AuditAction;
 use App\Models\Assignment;
 use App\Models\User;
+use App\Notifications\Concerns\MailsInAppMessage;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 
 /**
  * Pemberitahuan antara pengawas dan pemilik ruang kerja SPI (Rancangan r2 Bagian 4): Dewan Pengawas diberi tahu
  * saat Kepala SPI membuat atau menutup penugasan (UC-03, UC-13), dan Kepala SPI diberi tahu saat Dewan Pengawas
- * membuka kembali penugasan beserta alasannya. Untuk sementara hanya disimpan di basis data; surel di US-30.
+ * membuka kembali penugasan beserta alasannya. Juga dikirim lewat surel (US-30).
  */
-class AssignmentStatusChanged extends Notification
+class AssignmentStatusChanged extends Notification implements ShouldQueueAfterCommit
 {
+    use MailsInAppMessage;
     use Queueable;
 
     public function __construct(public Assignment $assignment, public AuditAction $action, public User $actor, public ?string $reason = null) {}
 
-    /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
-     */
-    public function via(object $notifiable): array
+    protected function mailSubject(): string
     {
-        return ['database'];
+        return 'Pembaruan penugasan';
     }
 
     /**

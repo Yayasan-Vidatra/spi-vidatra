@@ -4,18 +4,21 @@ namespace App\Notifications;
 
 use App\Models\DocumentRequest;
 use App\Models\RequestItem;
+use App\Notifications\Concerns\MailsInAppMessage;
 use Carbon\CarbonInterface;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Collection;
 
 /**
  * Eskalasi tenggat Piagam (F-21, UC-17): slot permintaan yang belum Diterima 10 hari kerja setelah tenggat,
  * dikirim ke Dewan Pengawas dan Kepala SPI, satu notifikasi per permintaan per pemeriksaan. Tiap slot memuat
- * statusnya dan di pihak mana ia tertahan. Untuk sementara hanya disimpan di basis data; surel di US-30.
+ * statusnya dan di pihak mana ia tertahan. Juga dikirim lewat surel (US-30).
  */
-class RequestItemsEscalated extends Notification
+class RequestItemsEscalated extends Notification implements ShouldQueueAfterCommit
 {
+    use MailsInAppMessage;
     use Queueable;
 
     /**
@@ -24,13 +27,16 @@ class RequestItemsEscalated extends Notification
     public function __construct(public DocumentRequest $documentRequest, public Collection $items, public CarbonInterface $charterDeadline) {}
 
     /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
+     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
-    public function via(object $notifiable): array
+    protected function coversConfidential(): bool
     {
-        return ['database'];
+        return $this->documentRequest->folder->isWithinConfidential();
+    }
+
+    protected function mailSubject(): string
+    {
+        return 'Eskalasi tenggat permintaan dokumen';
     }
 
     /**

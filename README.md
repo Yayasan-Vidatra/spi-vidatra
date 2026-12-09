@@ -920,7 +920,7 @@ Setiap hari pukul 00.15 WITA, `log:salin-harian` memverifikasi rantai log audit,
 
    Selama salah satu kosong, unggah dilewati dan H-11 menampilkan "belum dikonfigurasi".
 
-**Penerima hash ujung rantai:** disimpan di basis data. `LOG_HASH_RECIPIENTS` (alamat di luar domain, pisahkan koma) hanya isi awal saat daftar masih kosong. Perubahan berikutnya diajukan Super Admin di panel (`/panel/penerima-hash-log`) dan berlaku setelah disetujui Ketua Dewan Pengawas di H-09; alamat lama dan baru diberi tahu saat diajukan dan saat berlaku. Daftar penerima tercantum di setiap surel harian dan di log audit. Surel membutuhkan pengirim surel (Langkah 5) dan queue worker untuk pemberitahuan perubahan.
+**Penerima hash ujung rantai:** disimpan di basis data. `LOG_HASH_RECIPIENTS` (alamat di luar domain, pisahkan koma) hanya isi awal saat daftar masih kosong. Perubahan berikutnya diajukan Super Admin di panel (`/panel/penerima-hash-log`) dan berlaku setelah disetujui Ketua Dewan Pengawas di H-09; alamat lama dan baru diberi tahu saat diajukan dan saat berlaku. Daftar penerima tercantum di setiap surel harian dan di log audit. Surel membutuhkan pengirim surel (bagian Surel notifikasi di bawah) dan queue worker untuk pemberitahuan perubahan.
 
 ### Reset darurat akun (r2 6.8 butir 7)
 
@@ -965,6 +965,47 @@ php artisan queue:restart
 
 Supervisor lalu menyalakan worker baru dengan kode terbaru. Selama enkripsi ulang belum selesai, H-05 dan H-06 menampilkan **Menunggu enkripsi** atau **Menunggu dekripsi**; akses tetap mengikuti label baru.
 
+### Surel notifikasi (US-30)
+
+Setiap notifikasi di aplikasi juga dikirim lewat surel dari `noreply-spi@vidatra.sch.id`, termasuk pengingat tenggat H-3 dan hari-H, eskalasi, berbagi, pengajuan, dan peringatan aksi sensitif. Notifikasi di aplikasi langsung tersimpan; surelnya lewat antrean setelah aksinya selesai, jadi **butuh queue worker** di atas. Surel yang gagal dicoba ulang 3 kali (jeda 1 lalu 10 menit) tanpa menggagalkan aksinya, lalu masuk tabel `failed_jobs` dan log aplikasi (`Notifikasi gagal terkirim.`). Kirim ulang dengan `php artisan queue:retry all`.
+
+Untuk objek Rahasia, surel hanya berisi "Ada pembaruan pada dokumen Rahasia di Folder Kerja SPI." dan tautan, tanpa nama berkas, judul, penugasan, atau alasan. Tautan surel membuka notifikasinya di aplikasi (`/notifikasi/{id}/buka`), yang memeriksa hak pengguna saat diklik. Tautan dibentuk dari `APP_URL`, jadi isi `APP_URL=https://spi.vidatra.sch.id` di server.
+
+Di lokal dan tes, `MAIL_MAILER=log` (surel ditulis ke `storage/logs/laravel.log`). Jangan simpan kredensial surel di repo.
+
+**Penyiapan di server** (dikerjakan admin Google Workspace yayasan):
+
+1. Di Google Admin Console, buat pengguna `noreply-spi@vidatra.sch.id` (Direktori > Pengguna). Akun ini hanya alamat pengirim: tidak dipakai login aplikasi dan tidak butuh sandi aplikasi. Bila ada surel balasan yang masuk, atur penerusan atau balasan otomatis "surel otomatis, jangan dibalas" di akun itu.
+2. Buka Aplikasi > Google Workspace > Gmail > Pemilihan rute (Routing) > **Layanan relay SMTP**, lalu Tambahkan:
+   - Pengirim yang diizinkan: **Hanya alamat di domain saya**.
+   - Autentikasi: centang **Hanya terima surel dari alamat IP yang ditentukan**, isi IP publik VPS (`srv1.vidatra.sch.id`). Jangan centang autentikasi SMTP, karena aplikasi tidak menyimpan sandi.
+   - Enkripsi: centang **Wajibkan enkripsi TLS**.
+   - Simpan. Perubahan bisa butuh hingga 24 jam untuk berlaku.
+3. Isi `.env` server:
+
+   ```dotenv
+   APP_URL=https://spi.vidatra.sch.id
+   MAIL_MAILER=smtp
+   MAIL_SCHEME=smtp
+   MAIL_HOST=smtp-relay.gmail.com
+   MAIL_PORT=587
+   MAIL_USERNAME=null
+   MAIL_PASSWORD=null
+   MAIL_EHLO_DOMAIN=vidatra.sch.id
+   MAIL_FROM_ADDRESS="noreply-spi@vidatra.sch.id"
+   MAIL_FROM_NAME="Folder Kerja SPI"
+   ```
+
+   Port 587 memakai STARTTLS. `MAIL_EHLO_DOMAIN` wajib: relay Google menolak sapaan EHLO dengan nama host VPS atau `localhost`.
+4. Jalankan `php artisan config:cache` lalu `php artisan queue:restart`.
+5. Uji kirim dari server ke alamat Anda sendiri:
+
+   ```bash
+   php artisan tinker --execute 'Illuminate\Support\Facades\Mail::raw("Uji surel Folder Kerja SPI.", fn ($message) => $message->to("alamat-anda@vidatra.sch.id")->subject("Uji surel"));'
+   ```
+
+   Surel harus tiba dari `noreply-spi@vidatra.sch.id`. Galat `550 5.7.0 Mail relay denied` berarti IP VPS belum diizinkan di langkah 2 atau perubahannya belum berlaku; `530 5.7.0 Must issue a STARTTLS command first` berarti `MAIL_SCHEME`/`MAIL_PORT` salah. Setelah itu picu satu notifikasi sungguhan (misalnya buat permintaan dokumen uji) dan pastikan surelnya tiba lewat worker.
+
 ### Scheduler
 
 Tugas terjadwal:
@@ -974,6 +1015,9 @@ Tugas terjadwal:
 - `persetujuan:batalkan-kedaluwarsa` setiap jam: pengajuan H-09 yang tidak diputuskan dalam 7 hari dibatalkan, dicatat, dan pengajunya diberi tahu (US-22).
 - `berbagi:akhiri-kedaluwarsa` setiap hari pukul 00.05 WITA: share yang lewat tanggal kedaluwarsanya ditandai Kedaluwarsa dan dicatat di log audit (US-19). Akses sendiri sudah berhenti saat tanggalnya lewat; perintah ini bisa dijalankan manual.
 - `berkas:periksa-enkripsi` setiap 5 menit: berkas yang isinya belum mengikuti label lebih dari 10 menit (misalnya karena worker mati atau masih kode lama) dijadwalkan ulang, dicatat di log audit (`berkas.enkripsi_dijadwalkan_ulang`) dan log aplikasi (US-12). Jika peringatan ini sering muncul, periksa queue worker.
+- `permintaan:periksa-salinan` setiap 15 menit: salinan slot Diterima ke "04 Bukti Unit" yang tertahan dijadwalkan ulang (US-17).
+- `permintaan:kirim-pengingat` setiap hari pukul 07.00 WITA: pengingat tenggat H-3 (3 hari kerja) dan hari-H ke PIC unit, di aplikasi dan lewat surel (US-18, US-30).
+- `permintaan:eskalasi` dan `tindak-lanjut:eskalasi` pada hari kerja pukul 07.00 WITA: slot dan tindak lanjut yang melewati tenggat Piagam diteruskan ke Dewan Pengawas (F-21).
 
 Tambahkan cron untuk pengguna `spi`:
 

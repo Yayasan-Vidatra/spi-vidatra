@@ -11,8 +11,10 @@ use App\Models\DocumentRequest;
 use App\Models\FileVersion;
 use App\Models\RequestItem;
 use App\Models\User;
+use App\Notifications\RequestItemEscalationResolved;
 use App\Notifications\RequestItemReviewed;
 use App\Services\AuditLogger;
+use App\Services\EscalationRecipients;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
@@ -22,7 +24,7 @@ use Illuminate\Validation\ValidationException;
  * Auditor menandai slot Diterima atau Perlu Perbaikan dengan catatan (US-17, UC-08). Diterima bersifat final:
  * slot terkunci untuk PIC dan versi yang diterima disalin ke "04 Bukti Unit" oleh job antrean. Permintaan
  * menjadi Selesai saat semua slotnya Diterima, dan eskalasi slot ke Dewan Pengawas, bila ada, selesai. PIC unit
- * diberi tahu hasilnya setelah commit.
+ * diberi tahu hasilnya setelah commit, dan Dewan Pengawas serta tim SPI diberi tahu bila eskalasinya selesai.
  */
 class ReviewRequestItem
 {
@@ -32,13 +34,24 @@ class ReviewRequestItem
 
     public const string WaitingForScanMessage = 'Berkas belum bisa diperiksa karena belum dinyatakan bersih oleh pemindai antivirus.';
 
-    public function __construct(private AuditLogger $auditLogger) {}
+    private bool $isEscalationResolved = false;
+
+    public function __construct(private AuditLogger $auditLogger, private EscalationRecipients $escalationRecipients) {}
 
     public function handle(User $reviewer, RequestItem $item, RequestItemStatus $result, string $note, int $versionId): RequestItem
     {
+        $this->isEscalationResolved = false;
         $item = DB::transaction(fn (): RequestItem => $this->review($reviewer, $item, $result, $note, $versionId));
 
         Notification::send($item->documentRequest->unit->picUsers, new RequestItemReviewed($item));
+
+        if ($this->isEscalationResolved) {
+            // Dewan Pengawas dan tim SPI diberi tahu eskalasinya selesai, setara tindak lanjut; pemeriksanya sendiri tidak.
+            Notification::send(
+                $this->escalationRecipients->withAssignmentTeam($item->documentRequest->assignment)->reject(fn (User $user): bool => $user->is($reviewer)),
+                new RequestItemEscalationResolved($item),
+            );
+        }
 
         return $item;
     }
@@ -114,6 +127,8 @@ class ReviewRequestItem
             'name' => $item->name,
             'escalated_at' => $escalation->escalated_at->toIso8601String(),
         ], $reviewer);
+
+        $this->isEscalationResolved = true;
     }
 
     private function completeWhenAllAccepted(DocumentRequest $documentRequest, User $reviewer): void
