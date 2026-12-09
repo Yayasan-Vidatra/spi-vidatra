@@ -93,6 +93,16 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Sesi yang masih berlaku (US-04), untuk daftar dan pencabutan sesi.
+     *
+     * @return HasMany<ActiveSession, $this>
+     */
+    public function activeSessions(): HasMany
+    {
+        return $this->hasMany(ActiveSession::class)->active();
+    }
+
+    /**
      * @return HasMany<ConfidentialityAcceptance, $this>
      */
     public function confidentialityAcceptances(): HasMany

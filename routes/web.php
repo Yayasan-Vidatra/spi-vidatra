@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActiveSessionController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\AssignmentClosureController;
 use App\Http\Controllers\AssignmentController;
@@ -175,6 +176,12 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                 ->whereNumber('share')
                 ->middleware('throttle:two-factor')
                 ->name('persetujuan.berbagi.store');
+
+            // US-04: sesi aktif dan pencabutannya oleh Dewan Pengawas (Super Admin lewat H-12 di panel).
+            Route::get('/sesi-aktif', [ActiveSessionController::class, 'index'])->name('sesi-aktif.index');
+            Route::post('/sesi-aktif/{user}/cabut', [ActiveSessionController::class, 'destroy'])
+                ->whereNumber('user')
+                ->name('sesi-aktif.cabut');
 
             // H-14: rute ini memuat berkas di Tempat Sampah; controller menolak berkas yang belum dihapus.
             Route::get('/tempat-sampah', [TrashController::class, 'index'])->name('tempat-sampah.index');
