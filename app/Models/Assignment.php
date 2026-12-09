@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 /**
  * Penugasan audit (US-05). Kode, nomor urut, status, dan penutupan diisi
@@ -77,6 +78,16 @@ class Assignment extends Model
     public function documentRequests(): HasMany
     {
         return $this->hasMany(DocumentRequest::class);
+    }
+
+    /**
+     * Slot semua permintaan dokumen penugasan ini, untuk hitungan di dasbor (US-28).
+     *
+     * @return HasManyThrough<RequestItem, DocumentRequest, $this>
+     */
+    public function requestItems(): HasManyThrough
+    {
+        return $this->hasManyThrough(RequestItem::class, DocumentRequest::class);
     }
 
     /**
