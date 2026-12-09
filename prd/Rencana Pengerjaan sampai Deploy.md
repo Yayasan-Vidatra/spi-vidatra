@@ -125,6 +125,13 @@ Setelah Langkah 3: **Demo 2** ke pimpinan (lokal atau staging).
   5. Sesi aktif: satu service untuk daftar dan pencabutan, dipakai halaman H-12 di Filament (Super Admin) dan halaman Inertia untuk Dewan Pengawas; panel tetap khusus Super Admin. Alasan wajib, per sesi atau semua sesi seorang pengguna, sesi sendiri yang sedang dipakai tidak bisa dicabut; tercatat di log dan memicu US-23.
   6. F-21: Kepala SPI saja yang mencatat tanggal penyampaian rancangan LHA, LHA final, dan temuan berisiko tinggi (tanggal temuan disampaikan ke unit), mengubahnya dengan alasan, dan menandai selesai. Tenggat: +10 hari kerja, +30 hari kalender, +10 hari kerja. Eskalasi sehari setelah tenggat terlewat dan belum selesai, memakai tabel escalations; tetap berjalan setelah penugasan ditutup. Tanpa pengingat H-3.
   7. Surel untuk semua notifikasi; untuk objek Rahasia isinya kalimat umum dan tautan, tanpa nama berkas atau judul. Peninjau Tamu di dasbor melihat yang dibagikan kepadanya. Langkah SMTP relay (MAIL_EHLO_DOMAIN, pembatasan IP VPS) di README.
+- **Keputusan 5b (9 Des 2026):**
+  1. Dasbor per peran sesuai US-28; 10 berkas terbaru untuk Dewan Pengawas, Kepala SPI, dan Auditor SPI lewat aturan lihat berkas; peran ganda Kepala SPI + Auditor SPI mendapat bagian Kepala SPI.
+  2. Tindak lanjut "mendekati tenggat" di dasbor Kepala SPI: 5 hari kerja sebelum tenggat; yang lewat tenggat ditandai merah.
+  3. Nama objek Rahasia di notifikasi dalam aplikasi ditentukan per penerima: yang boleh melihat berkas itu tetap melihat namanya, yang lain melihat "berkas Rahasia"; surel selalu kalimat umum. Log audit H-11 tidak diubah.
+  4. Super Admin: /dasbor dialihkan ke /panel; dasbor panel menampilkan notifikasinya, ringkasan akun, pengajuan miliknya yang menunggu, dan status log.
+  5. Permintaan dokumen di folder Rahasia: surel ke PIC juga kalimat umum; notifikasi dalam aplikasi untuk PIC tetap lengkap.
+  6. Belum ada pengaturan berhenti berlangganan per pengguna; notifikasi keamanan dan tenggat wajib.
 
 ## Langkah 6: Kesiapan rilis
 
