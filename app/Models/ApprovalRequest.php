@@ -4,6 +4,8 @@ namespace App\Models;
 
 use App\Enums\ApprovalStatus;
 use App\Enums\ApprovalType;
+use App\Enums\SettingType;
+use App\Services\SettingChanges;
 use Database\Factories\ApprovalRequestFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -13,7 +15,7 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
  * Pengajuan yang menunggu persetujuan Dewan Pengawas di H-09 (Langkah 4a). Objeknya akun (perubahan akun), penugasan
- * (buka kunci), atau berkas (hapus). Semua kolom diisi eksplisit oleh aplikasi.
+ * (buka kunci), berkas (hapus), atau tidak ada (penerima hash log, pengaturan). Semua kolom diisi eksplisit oleh aplikasi.
  */
 class ApprovalRequest extends Model
 {
@@ -111,8 +113,17 @@ class ApprovalRequest extends Model
             $this->subject instanceof Assignment => "{$this->type->label()} {$this->subject->code}",
             $this->subject instanceof File => "{$this->type->label()}: {$this->subject->original_name}",
             $this->type === ApprovalType::PenerimaHashLog => "{$this->type->label()} menjadi ".implode(', ', $this->payload['emails']),
+            $this->type === ApprovalType::UbahPengaturan => "{$this->type->label()}: ".SettingType::from($this->payload['setting'])->label(),
             default => $this->type->label(),
         };
+    }
+
+    /**
+     * Isi lengkap yang diputuskan di H-09 bila ringkasan tidak cukup, misalnya teks kerahasiaan baru.
+     */
+    public function details(): ?string
+    {
+        return $this->type === ApprovalType::UbahPengaturan ? app(SettingChanges::class)->details($this->payload) : null;
     }
 
     /**

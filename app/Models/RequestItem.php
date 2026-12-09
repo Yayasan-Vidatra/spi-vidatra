@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\EscalationType;
 use App\Enums\RequestItemStatus;
+use App\Services\UploadRules;
 use Carbon\CarbonInterface;
 use Database\Factories\RequestItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -107,7 +108,7 @@ class RequestItem extends Model
      */
     public static function formatGroups(): array
     {
-        $allowedExtensions = config('berkas.allowed_extensions');
+        $allowedExtensions = app(UploadRules::class)->allowedExtensions();
 
         return array_filter(
             config('berkas.request_format_groups'),

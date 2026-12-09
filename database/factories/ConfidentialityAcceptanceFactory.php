@@ -21,7 +21,8 @@ class ConfidentialityAcceptanceFactory extends Factory
     {
         return [
             'user_id' => User::factory(),
-            'confidentiality_statement_id' => ConfidentialityStatement::factory(),
+            // Versi yang berlaku, agar pengguna dari factory lolos gerbang kerahasiaan yang memeriksa versi terbaru.
+            'confidentiality_statement_id' => fn (): int => ConfidentialityStatement::query()->max('id') ?? ConfidentialityStatement::factory()->create()->id,
             'accepted_at' => now(),
             'ip_address' => fake()->ipv4(),
             'user_agent' => fake()->userAgent(),

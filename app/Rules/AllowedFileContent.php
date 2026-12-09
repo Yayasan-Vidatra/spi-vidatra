@@ -3,6 +3,7 @@
 namespace App\Rules;
 
 use App\Services\FileTypeDetector;
+use App\Services\UploadRules;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Http\UploadedFile;
@@ -31,7 +32,7 @@ class AllowedFileContent implements ValidationRule
         $extension = strtolower(pathinfo($value->getClientOriginalName(), PATHINFO_EXTENSION));
 
         if (! $this->detector->isAllowedExtension($extension)) {
-            $allowed = implode(', ', array_map(strtoupper(...), config('berkas.allowed_extensions')));
+            $allowed = implode(', ', array_map(strtoupper(...), app(UploadRules::class)->allowedExtensions()));
 
             $fail("Jenis berkas :attribute tidak diizinkan. Jenis yang diizinkan: {$allowed}.");
 

@@ -20,7 +20,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Menyimpan pengajuan yang menunggu Dewan Pengawas di H-09 (Langkah 4a). Satu objek hanya boleh punya satu pengajuan
- * Menunggu per jenis. Perubahan akun diperingatkan ke Dewan Pengawas dan tim SPI (US-23); jenis lain diberitahukan ke
+ * Menunggu per jenis (per pengaturan untuk ubah pengaturan). Perubahan akun diperingatkan ke Dewan Pengawas dan tim SPI (US-23); jenis lain diberitahukan ke
  * Dewan Pengawas selain pengaju.
  *
  * Aturan khusus tiap jenis (misalnya kombinasi peran) dicek pemanggil sebelum memanggil aksi ini.
@@ -41,6 +41,8 @@ class SubmitApprovalRequest
                 ->awaitingDecision()
                 ->where('type', $type)
                 ->when($subject, fn ($query, Model $subject) => $query->whereMorphedTo('subject', $subject), fn ($query) => $query->whereNull('subject_type'))
+                // Pengajuan pengaturan yang berbeda (misalnya teks kerahasiaan dan templat) boleh menunggu bersamaan.
+                ->when($type === ApprovalType::UbahPengaturan, fn ($query) => $query->where('payload->setting', $payload['setting']))
                 ->lockForUpdate()
                 ->exists();
 

@@ -2,8 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\ApprovalType;
 use App\Enums\AuditAction;
+use App\Enums\FollowUpType;
 use App\Enums\RoleSlug;
+use App\Enums\SettingType;
 use App\Http\Requests\AuditLogFilterRequest;
 use App\Http\Requests\GoogleAdminLogReviewRequest;
 use App\Jobs\VerifyAuditChainInBackground;
@@ -13,16 +16,22 @@ use App\Models\AuditLog;
 use App\Models\DocumentRequest;
 use App\Models\File;
 use App\Models\Folder;
+use App\Models\FollowUp;
+use App\Models\Holiday;
 use App\Models\RequestItem;
 use App\Models\Share;
+use App\Models\Unit;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\GoogleDriveUploader;
 use App\Services\HeadHashRecipients;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -44,14 +53,17 @@ class AuditLogController extends Controller
         $user = $request->user();
         $canOversee = $user->can('oversee', AuditLog::class);
 
+        $logs = $request->logs()
+            ->with(['user:id,name,email', 'subject' => fn (MorphTo $morphTo) => $morphTo->morphWith([
+                DocumentRequest::class => ['folder:id,name'],
+                Share::class => ['shareable'],
+            ])])
+            ->paginate(self::PerPage)
+            ->withQueryString();
+        $propertySubjectNames = self::propertySubjectNames($logs->getCollection());
+
         return Inertia::render('LogAudit/Index', [
-            'logs' => $request->logs()
-                ->with(['user:id,name,email', 'subject' => fn (MorphTo $morphTo) => $morphTo->morphWith([
-                    DocumentRequest::class => ['folder:id,name'],
-                    Share::class => ['shareable'],
-                ])])
-                ->paginate(self::PerPage)
-                ->withQueryString()
+            'logs' => $logs
                 ->through(fn (AuditLog $log): array => [
                     'id' => $log->id,
                     'occurred_at' => $log->occurred_at->toIso8601String(),
@@ -61,10 +73,11 @@ class AuditLogController extends Controller
                     'subject' => $log->subject_type === null ? null : [
                         'type' => AuditLogFilterRequest::SubjectTypes[$log->subject_type] ?? $log->subject_type,
                         'id' => $log->subject_id,
-                        'name' => self::subjectName($log->subject),
+                        'name' => self::subjectName($log->subject) ?? self::deletedSubjectName($log),
                     ],
                     'ip_address' => $log->ip_address,
                     'properties' => $log->properties,
+                    'property_values' => self::propertyValues($log->properties ?? [], $propertySubjectNames),
                 ]),
             'filters' => $request->filters(),
             'options' => [
@@ -192,8 +205,80 @@ class AuditLogController extends Controller
             $subject instanceof RequestItem => $subject->name,
             $subject instanceof Share => $subject->shareable === null ? null : $subject->shareableName(),
             $subject instanceof ApprovalRequest => $subject->type->label(),
+            $subject instanceof Unit => $subject->name,
+            $subject instanceof Holiday => $subject->label(),
+            $subject instanceof FollowUp => $subject->label(),
             default => null,
         };
+    }
+
+    /**
+     * Nama dari rincian log untuk objek yang barisnya sudah dihapus (hari libur dan unit dihapus dari H-13).
+     */
+    private static function deletedSubjectName(AuditLog $log): ?string
+    {
+        return $log->properties['holiday'] ?? ($log->subject_type === 'unit' ? $log->properties['name'] ?? null : null);
+    }
+
+    /**
+     * Nama objek pengajuan di rincian log ("penugasan:2" → "Penugasan PGS-2026-001") untuk satu halaman log, satu query
+     * per jenis objek.
+     *
+     * @param  Collection<int, AuditLog>  $logs
+     * @return array<string, string> "jenis:id" → nama yang bisa dibaca
+     */
+    private static function propertySubjectNames(Collection $logs): array
+    {
+        return $logs
+            ->map(fn (AuditLog $log): mixed => $log->properties['subject'] ?? null)
+            ->filter(fn (mixed $subject): bool => is_string($subject) && str_contains($subject, ':'))
+            ->unique()
+            ->groupBy(fn (string $subject): string => strstr($subject, ':', true))
+            ->flatMap(function (Collection $subjects, string $type): array {
+                $class = Relation::getMorphedModel($type);
+
+                if ($class === null) {
+                    return [];
+                }
+
+                $query = in_array(SoftDeletes::class, class_uses_recursive($class), true) ? $class::withTrashed() : $class::query();
+                $typeLabel = AuditLogFilterRequest::SubjectTypes[$type] ?? $type;
+
+                return $query->findMany($subjects->map(fn (string $subject): string => substr($subject, strlen($type) + 1)))
+                    ->mapWithKeys(fn (Model $model): array => ["{$type}:{$model->getKey()}" => trim($typeLabel.' '.self::subjectName($model))])
+                    ->all();
+            })
+            ->all();
+    }
+
+    /**
+     * Nilai rincian yang ditampilkan dengan nama yang bisa dibaca; kunci lain tampil apa adanya. JSON mentah tetap utuh.
+     *
+     * @param  array<string, mixed>  $properties
+     * @param  array<string, string>  $subjectNames
+     * @return array<string, string>
+     */
+    private static function propertyValues(array $properties, array $subjectNames): array
+    {
+        $values = [];
+        $setting = is_string($properties['setting'] ?? null) ? SettingType::tryFrom($properties['setting']) : null;
+        $type = is_string($properties['type'] ?? null) ? (ApprovalType::tryFrom($properties['type']) ?? FollowUpType::tryFrom($properties['type'])) : null;
+        $subject = $properties['subject'] ?? null;
+
+        if ($setting !== null) {
+            $values['setting'] = ucfirst($setting->label());
+        }
+
+        if ($type !== null) {
+            $values['type'] = $type->label();
+        }
+
+        if (is_string($subject)) {
+            [$subjectType, $subjectId] = array_pad(explode(':', $subject, 2), 2, null);
+            $values['subject'] = $subjectNames[$subject] ?? (AuditLogFilterRequest::SubjectTypes[$subjectType] ?? $subjectType)." #{$subjectId} (tidak ada lagi)";
+        }
+
+        return $values;
     }
 
     /**

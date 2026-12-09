@@ -80,6 +80,16 @@ class Assignment extends Model
     }
 
     /**
+     * Tindak lanjut bertenggat Piagam (F-21).
+     *
+     * @return HasMany<FollowUp, $this>
+     */
+    public function followUps(): HasMany
+    {
+        return $this->hasMany(FollowUp::class);
+    }
+
+    /**
      * The top-level standard folder created from the template with the given purpose, such as
      * "02 Permintaan Dokumen".
      */

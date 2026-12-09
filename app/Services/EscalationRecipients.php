@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\RoleSlug;
+use App\Models\Assignment;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -39,5 +40,17 @@ class EscalationRecipients
     public function all(): Collection
     {
         return $this->overseers()->merge($this->headsOfSpi())->unique('id')->values();
+    }
+
+    /**
+     * Dewan Pengawas, Kepala SPI, dan auditor aktif penugasan itu: penerima kabar bahwa eskalasi selesai.
+     *
+     * @return Collection<int, User>
+     */
+    public function withAssignmentTeam(Assignment $assignment): Collection
+    {
+        $auditors = User::query()->where('is_active', true)->whereIn('id', $assignment->members()->select('user_id'))->get();
+
+        return $this->all()->merge($auditors)->unique('id')->values();
     }
 }

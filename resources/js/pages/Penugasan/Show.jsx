@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import FolderFiles from '../../components/FolderFiles';
+import FollowUpPanel from '../../components/FollowUpPanel';
 import FolderTree from '../../components/FolderTree';
 import AppLayout from '../../layouts/AppLayout';
 
@@ -155,7 +156,7 @@ function MemberPanel({ assignment, members, availableAuditors, canManage }) {
     );
 }
 
-export default function Show({ assignment, folders, selectedFolder, uploadRules, archivedFolders, members, availableAuditors, can }) {
+export default function Show({ assignment, folders, selectedFolder, uploadRules, archivedFolders, members, availableAuditors, followUps, followUpTypes, can }) {
     const isClosed = assignment.status === 'ditutup';
 
     return (
@@ -229,6 +230,10 @@ export default function Show({ assignment, folders, selectedFolder, uploadRules,
                             <FolderFiles folder={selectedFolder} uploadRules={uploadRules} />
                         </div>
                     </section>
+
+                    {can.viewDetails && (
+                        <FollowUpPanel assignmentId={assignment.id} followUps={followUps} types={followUpTypes} canManage={can.manageFollowUps} />
+                    )}
                 </div>
 
                 {can.viewDetails ? (

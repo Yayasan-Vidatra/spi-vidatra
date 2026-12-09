@@ -65,7 +65,10 @@ function Escalations({ escalations }) {
     return (
         <section className="rounded-lg border border-red-200 bg-white p-4">
             <h2 className="font-semibold">Eskalasi tenggat Piagam ({escalations.total})</h2>
-            <p className="mt-1 text-xs text-gray-600">Slot permintaan yang belum diterima 10 hari kerja setelah tenggat (Piagam Pasal 17 ayat (2)).</p>
+            <p className="mt-1 text-xs text-gray-600">
+                Slot permintaan yang belum diterima 10 hari kerja setelah tenggat (Piagam Pasal 17 ayat (2)), dan tindak lanjut yang melewati tenggat
+                (Pasal 20 dan 22).
+            </p>
             {escalations.items.length === 0 ? (
                 <p className="mt-2 text-sm text-gray-600">Tidak ada eskalasi yang terbuka.</p>
             ) : (
@@ -89,7 +92,8 @@ function Escalations({ escalations }) {
                                         </Link>
                                     </td>
                                     <td className="py-2 pr-3">
-                                        {escalation.assignment_code} · {requestLabel(escalation.request_number)} · {escalation.unit}
+                                        {escalation.assignment_code} · {escalation.request_number ? requestLabel(escalation.request_number) : escalation.type_label} ·{' '}
+                                        {escalation.unit}
                                     </td>
                                     <td className="py-2 pr-3">
                                         {escalation.status_label}, <span className="text-red-700">{escalation.hold_label}</span>

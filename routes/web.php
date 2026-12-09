@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActiveSessionController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\AssignmentClosureController;
 use App\Http\Controllers\AssignmentController;
@@ -17,6 +18,7 @@ use App\Http\Controllers\FileDeletionRequestController;
 use App\Http\Controllers\FileVersionController;
 use App\Http\Controllers\FolderArchiveController;
 use App\Http\Controllers\FolderController;
+use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\GeneralFolderController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\ReadOnlyFileController;
@@ -121,6 +123,15 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                     Route::post('/permintaan/{documentRequest}/slot/{item}/periksa', [RequestItemReviewController::class, 'store'])
                         ->whereNumber(['documentRequest', 'item'])
                         ->name('permintaan.slot.periksa');
+
+                    // F-21: tindak lanjut bertenggat Piagam, juga setelah penugasan ditutup.
+                    Route::post('/tindak-lanjut', [FollowUpController::class, 'store'])->name('tindak-lanjut.store');
+                    Route::patch('/tindak-lanjut/{followUp}', [FollowUpController::class, 'update'])
+                        ->whereNumber('followUp')
+                        ->name('tindak-lanjut.update');
+                    Route::post('/tindak-lanjut/{followUp}/selesai', [FollowUpController::class, 'complete'])
+                        ->whereNumber('followUp')
+                        ->name('tindak-lanjut.selesai');
                 });
 
             // H-08 Permintaan untuk Unit Saya (PIC Unit). Scoped binding: slot dari permintaan lain menghasilkan 404.
@@ -175,6 +186,12 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                 ->whereNumber('share')
                 ->middleware('throttle:two-factor')
                 ->name('persetujuan.berbagi.store');
+
+            // US-04: sesi aktif dan pencabutannya oleh Dewan Pengawas (Super Admin lewat H-12 di panel).
+            Route::get('/sesi-aktif', [ActiveSessionController::class, 'index'])->name('sesi-aktif.index');
+            Route::post('/sesi-aktif/{user}/cabut', [ActiveSessionController::class, 'destroy'])
+                ->whereNumber('user')
+                ->name('sesi-aktif.cabut');
 
             // H-14: rute ini memuat berkas di Tempat Sampah; controller menolak berkas yang belum dihapus.
             Route::get('/tempat-sampah', [TrashController::class, 'index'])->name('tempat-sampah.index');

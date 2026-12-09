@@ -59,9 +59,9 @@ class FolderFileList
     public function uploadRules(): array
     {
         return [
-            'max_size_mb' => config('berkas.max_size_mb'),
+            'max_size_mb' => app(UploadRules::class)->maxSizeMb(),
             'max_files' => config('berkas.max_files_per_upload'),
-            'allowed_extensions' => config('berkas.allowed_extensions'),
+            'allowed_extensions' => app(UploadRules::class)->allowedExtensions(),
         ];
     }
 

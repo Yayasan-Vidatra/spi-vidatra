@@ -93,6 +93,16 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Sesi yang masih berlaku (US-04), untuk daftar dan pencabutan sesi.
+     *
+     * @return HasMany<ActiveSession, $this>
+     */
+    public function activeSessions(): HasMany
+    {
+        return $this->hasMany(ActiveSession::class)->active();
+    }
+
+    /**
      * @return HasMany<ConfidentialityAcceptance, $this>
      */
     public function confidentialityAcceptances(): HasMany
@@ -170,9 +180,15 @@ class User extends Authenticatable implements FilamentUser
         return $this->two_factor_confirmed_at !== null;
     }
 
+    /**
+     * Versi terbaru yang sudah disetujui. Versi baru dari H-13 (US-29) membuat semua pengguna diminta menyetujuinya lagi
+     * di permintaan berikutnya, termasuk yang sedang login.
+     */
     public function hasAcceptedConfidentialityStatement(): bool
     {
-        return $this->confidentialityAcceptances()->exists();
+        $statementId = ConfidentialityStatement::query()->max('id');
+
+        return $statementId !== null && $this->confidentialityAcceptances()->where('confidentiality_statement_id', $statementId)->exists();
     }
 
     public function canAccessPanel(Panel $panel): bool

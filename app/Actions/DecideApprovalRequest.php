@@ -15,6 +15,7 @@ use App\Services\AccountChanges;
 use App\Services\AuditLogger;
 use App\Services\HeadHashRecipients;
 use App\Services\SensitiveActionAlerts;
+use App\Services\SettingChanges;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
@@ -33,6 +34,7 @@ class DecideApprovalRequest
         private ReopenAssignment $reopenAssignment,
         private PurgeFile $purgeFile,
         private HeadHashRecipients $headHashRecipients,
+        private SettingChanges $settingChanges,
     ) {}
 
     /**
@@ -102,6 +104,7 @@ class DecideApprovalRequest
             ApprovalType::ResetDuaFaktor => null,
             ApprovalType::BukaKunciPenugasan => $subject->isClosed() ? null : 'Penugasan sudah aktif.',
             ApprovalType::PenerimaHashLog => $this->headHashRecipients->refusal($approvalRequest->payload['emails']),
+            ApprovalType::UbahPengaturan => $this->settingChanges->refusal($approvalRequest->payload),
             ApprovalType::HapusPermanen => match (true) {
                 ! $subject->trashed() => 'Berkas sudah tidak di Tempat Sampah.',
                 ! $subject->isReadyForPurge() => 'Berkas belum 30 hari di Tempat Sampah.',
@@ -141,6 +144,7 @@ class DecideApprovalRequest
             ApprovalType::HapusPermanen => $this->purgeFile->handle($subject),
             ApprovalType::HapusBerkas => $this->moveToTrash($approvalRequest),
             ApprovalType::PenerimaHashLog => $this->replaceHeadHashRecipients($approvalRequest, $decider),
+            ApprovalType::UbahPengaturan => $this->settingChanges->apply($approvalRequest->payload, $decider, $approvalRequest),
         };
     }
 
