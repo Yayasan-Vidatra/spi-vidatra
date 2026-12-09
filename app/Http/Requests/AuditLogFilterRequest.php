@@ -29,6 +29,9 @@ class AuditLogFilterRequest extends FormRequest
         'berbagi' => 'Berbagi',
         'pengajuan' => 'Pengajuan',
         'pengguna' => 'Pengguna',
+        'unit' => 'Unit',
+        'hari-libur' => 'Hari libur',
+        'tindak-lanjut' => 'Tindak lanjut',
     ];
 
     public function authorize(): bool

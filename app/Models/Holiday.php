@@ -31,6 +31,14 @@ class Holiday extends Model
     }
 
     /**
+     * "31-12-2026 (Cuti bersama Natal, Cuti bersama)" untuk log dan peringatan H-13.
+     */
+    public function label(): string
+    {
+        return "{$this->date->format('d-m-Y')} ({$this->description}, {$this->type->label()})";
+    }
+
+    /**
      * Holidays from today on, keyed by date, so date fields can warn about a deadline on a holiday.
      *
      * @return array<string, string>

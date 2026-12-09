@@ -74,15 +74,15 @@ class HolidayResource extends Resource
             ->recordActions([
                 EditAction::make()
                     ->using(function (Holiday $record, array $data): Holiday {
-                        $before = self::label($record);
+                        $before = $record->label();
                         $record->update($data);
-                        self::recordChange(AuditAction::HolidayUpdated, $record, "Hari libur diubah dari {$before} menjadi ".self::label($record).'.', ['from' => $before]);
+                        self::recordChange(AuditAction::HolidayUpdated, $record, "Hari libur diubah dari {$before} menjadi ".$record->label().'.', ['from' => $before]);
 
                         return $record;
                     }),
                 DeleteAction::make()
                     ->using(function (Holiday $record): bool {
-                        self::recordChange(AuditAction::HolidayDeleted, $record, 'Hari libur '.self::label($record).' dihapus.');
+                        self::recordChange(AuditAction::HolidayDeleted, $record, 'Hari libur '.$record->label().' dihapus.');
 
                         return (bool) $record->delete();
                     }),
@@ -103,12 +103,7 @@ class HolidayResource extends Resource
      */
     public static function recordChange(AuditAction $action, Holiday $holiday, string $summary, array $properties = []): void
     {
-        app(AuditLogger::class)->record($action, $holiday, [...$properties, 'holiday' => self::label($holiday)]);
+        app(AuditLogger::class)->record($action, $holiday, [...$properties, 'holiday' => $holiday->label()]);
         app(SensitiveActionAlerts::class)->send($action, $summary);
-    }
-
-    public static function label(Holiday $holiday): string
-    {
-        return "{$holiday->date->format('d-m-Y')} ({$holiday->description}, {$holiday->type->label()})";
     }
 }

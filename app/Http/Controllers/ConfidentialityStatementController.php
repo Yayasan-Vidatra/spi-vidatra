@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\AuditAction;
 use App\Models\ConfidentialityStatement;
+use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -30,7 +33,7 @@ class ConfidentialityStatementController extends Controller
         ]);
     }
 
-    public function store(Request $request): RedirectResponse
+    public function store(Request $request, AuditLogger $auditLogger): RedirectResponse
     {
         $user = $request->user();
 
@@ -53,12 +56,22 @@ class ConfidentialityStatementController extends Controller
             ],
         );
 
-        $user->confidentialityAcceptances()->create([
-            'confidentiality_statement_id' => $statement->id,
-            'accepted_at' => now(),
-            'ip_address' => $request->ip(),
-            'user_agent' => $request->userAgent(),
-        ]);
+        DB::transaction(function () use ($user, $statement, $request, $auditLogger): void {
+            $isNewVersion = $user->confidentialityAcceptances()->exists();
+
+            $user->confidentialityAcceptances()->create([
+                'confidentiality_statement_id' => $statement->id,
+                'accepted_at' => now(),
+                'ip_address' => $request->ip(),
+                'user_agent' => $request->userAgent(),
+            ]);
+
+            $auditLogger->record(AuditAction::ConfidentialityStatementAccepted, null, [
+                'version' => ConfidentialityStatement::query()->where('id', '<=', $statement->id)->count(),
+                'statement_id' => $statement->id,
+                'is_new_version' => $isNewVersion,
+            ]);
+        });
 
         return redirect()->intended(route('dasbor'));
     }

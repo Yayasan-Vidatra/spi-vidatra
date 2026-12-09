@@ -4,6 +4,7 @@ namespace Tests\Feature\Http\Controllers;
 
 use App\Actions\VerifyAuditChain;
 use App\Enums\AuditAction;
+use App\Enums\HolidayType;
 use App\Enums\RoleSlug;
 use App\Jobs\VerifyAuditChainInBackground;
 use App\Models\ApprovalRequest;
@@ -11,6 +12,8 @@ use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\File;
 use App\Models\Folder;
+use App\Models\Holiday;
+use App\Models\Unit;
 use App\Models\User;
 use App\Notifications\SensitiveActionAlert;
 use App\Services\AuditChainVerifier;
@@ -140,6 +143,37 @@ class AuditLogControllerTest extends TestCase
         $this->assertSame(['name' => '=HYPERLINK("x").pdf'], $rows[$logs['file']->id]['properties']);
         $this->assertSame('Reset 2FA', $rows[$logs['request']->id]['subject']['name']);
         $this->assertNull($rows[$logs['purgedGeneralFile']->id]['subject']['name']);
+    }
+
+    public function test_settings_rows_name_deleted_holidays_and_units_and_details_name_their_objects(): void
+    {
+        $logger = app(AuditLogger::class);
+        $holiday = Holiday::factory()->create(['date' => '2027-08-19', 'description' => 'Tutup tahun', 'type' => HolidayType::CutiBersama]);
+        $deletedHoliday = $logger->record(AuditAction::HolidayDeleted, $holiday, ['holiday' => $holiday->label()]);
+        $holiday->delete();
+        $unit = Unit::factory()->create(['code' => 'UJI', 'name' => 'Unit Uji']);
+        $deletedUnit = $logger->record(AuditAction::UnitDeleted, $unit, ['code' => 'UJI', 'name' => 'Unit Uji']);
+        $unit->delete();
+        $liveHoliday = Holiday::factory()->create(['date' => '2027-08-18', 'description' => 'Libur uji', 'type' => HolidayType::LiburNasional]);
+        $createdHoliday = $logger->record(AuditAction::HolidayCreated, $liveHoliday, ['holiday' => $liveHoliday->label()]);
+        $assignment = Assignment::factory()->create();
+        $setting = $logger->record(AuditAction::SettingChanged, null, ['setting' => 'kerahasiaan', 'from' => 'a', 'to' => 'b']);
+        $decision = $logger->record(AuditAction::ApprovalApproved, ApprovalRequest::factory()->create(), [
+            'type' => 'buka_kunci_penugasan',
+            'subject' => "penugasan:{$assignment->id}",
+            'by_substitute' => false,
+        ]);
+        $goneSubject = $logger->record(AuditAction::ApprovalRequested, ApprovalRequest::factory()->create(), ['type' => 'reset_2fa', 'subject' => 'pengguna:999999']);
+
+        $rows = collect($this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas))->get(route('log-audit.index'))->viewData('page')['props']['logs']['data'])->keyBy('id');
+
+        $this->assertSame(['type' => 'Hari libur', 'id' => $holiday->id, 'name' => '19-08-2027 (Tutup tahun, Cuti bersama)'], $rows[$deletedHoliday->id]['subject']);
+        $this->assertSame('18-08-2027 (Libur uji, Libur nasional)', $rows[$createdHoliday->id]['subject']['name']);
+        $this->assertSame(['type' => 'Unit', 'id' => $unit->id, 'name' => 'Unit Uji'], $rows[$deletedUnit->id]['subject']);
+        $this->assertSame(['setting' => 'Teks pernyataan kerahasiaan'], $rows[$setting->id]['property_values']);
+        $this->assertSame(['type' => 'Buka kunci penugasan', 'subject' => "Penugasan {$assignment->code}"], $rows[$decision->id]['property_values']);
+        $this->assertSame("penugasan:{$assignment->id}", $rows[$decision->id]['properties']['subject']);
+        $this->assertSame('Pengguna #999999 (tidak ada lagi)', $rows[$goneSubject->id]['property_values']['subject']);
     }
 
     public function test_every_action_in_the_filter_has_an_indonesian_label_and_group(): void

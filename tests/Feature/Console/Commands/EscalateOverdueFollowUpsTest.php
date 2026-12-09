@@ -121,4 +121,17 @@ class EscalateOverdueFollowUpsTest extends TestCase
         $this->assertSame('2027-08-20', $escalation->charter_deadline->toDateString());
         $this->assertNull($escalation->resolved_at);
     }
+
+    public function test_notification_keeps_the_capitalisation_of_lha_mid_sentence(): void
+    {
+        $this->followUpDueOn('2027-08-16', ['type' => FollowUpType::TanggapanRancanganLha, 'title' => null]);
+
+        $this->travelToMorning('2027-08-18');
+        $this->artisan('tindak-lanjut:eskalasi')->assertSuccessful();
+
+        Notification::assertSentTo($this->overseer, FollowUpEscalated::class, fn (FollowUpEscalated $notification): bool => str_contains(
+            $notification->toArray($this->overseer)['message'],
+            'Tanggapan rancangan LHA (penugasan ',
+        ) && str_contains($notification->toArray($this->overseer)['message'], '(10 hari kerja sejak rancangan LHA disampaikan 2 Agustus 2027).'));
+    }
 }

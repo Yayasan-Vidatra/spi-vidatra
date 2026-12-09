@@ -11,8 +11,10 @@ use App\Models\Assignment;
 use App\Models\Escalation;
 use App\Models\FollowUp;
 use App\Models\User;
+use App\Notifications\FollowUpEscalationResolved;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\AssertsAuditLog;
 use Tests\Concerns\InteractsWithRoles;
@@ -120,6 +122,8 @@ class FollowUpControllerTest extends TestCase
 
     public function test_changing_the_date_needs_a_reason_and_ends_an_escalation_whose_new_deadline_has_not_passed(): void
     {
+        Notification::fake();
+        $overseer = $this->userWithRole(RoleSlug::DewanPengawas);
         $followUp = $this->followUp();
         $escalation = Escalation::factory()->create([
             'type' => EscalationType::TindakLanjut,
@@ -144,10 +148,18 @@ class FollowUpControllerTest extends TestCase
         $this->assertSame(EscalationStatus::Selesai, $escalation->fresh()->status);
         $this->assertAuditLogged(AuditAction::FollowUpDateChanged, $followUp);
         $this->assertAuditLogged(AuditAction::FollowUpEscalationResolved, $followUp, user: $this->kepalaSpi);
+        Notification::assertSentTo($overseer, FollowUpEscalationResolved::class, fn (FollowUpEscalationResolved $notification): bool => str_ends_with(
+            $notification->toArray($overseer)['message'],
+            ') tanggalnya diubah; tenggat baru 3 September 2027.',
+        ));
     }
 
     public function test_marking_complete_ends_the_escalation_and_cannot_be_repeated(): void
     {
+        Notification::fake();
+        $overseer = $this->userWithRole(RoleSlug::DewanPengawas);
+        $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
+        $this->assignment = Assignment::factory()->withAuditor($auditor)->create();
         $followUp = $this->followUp();
         $escalation = Escalation::factory()->create([
             'type' => EscalationType::TindakLanjut,
@@ -162,9 +174,26 @@ class FollowUpControllerTest extends TestCase
 
         $this->assertSame('2027-08-20', $followUp->fresh()->completed_on->toDateString());
         $this->assertSame(EscalationStatus::Selesai, $escalation->fresh()->status);
+        Notification::assertSentTo([$overseer, $auditor], FollowUpEscalationResolved::class, fn (FollowUpEscalationResolved $notification): bool => str_starts_with(
+            $notification->toArray($overseer)['message'],
+            "Eskalasi tindak lanjut selesai. Tindak lanjut temuan berisiko tinggi: Kas kecil (penugasan {$this->assignment->code}",
+        ) && str_ends_with($notification->toArray($overseer)['message'], ') ditandai selesai pada 20 Agustus 2027.'));
+        Notification::assertNotSentTo($this->kepalaSpi, FollowUpEscalationResolved::class);
         $this->actingAsVerified($this->kepalaSpi)
             ->post(route('penugasan.tindak-lanjut.selesai', [$this->assignment, $followUp]), ['completed_on' => '2027-08-21'])
             ->assertForbidden();
+    }
+
+    public function test_completing_a_follow_up_that_was_never_escalated_sends_no_resolution_notice(): void
+    {
+        Notification::fake();
+        $this->userWithRole(RoleSlug::DewanPengawas);
+
+        $this->actingAsVerified($this->kepalaSpi)
+            ->post(route('penugasan.tindak-lanjut.selesai', [$this->assignment, $this->followUp()]), ['completed_on' => '2027-08-20'])
+            ->assertSessionHasNoErrors();
+
+        Notification::assertNothingSent();
     }
 
     public function test_assignment_page_lists_follow_ups_with_their_state(): void

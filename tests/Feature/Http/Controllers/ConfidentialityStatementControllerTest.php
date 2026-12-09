@@ -6,6 +6,7 @@ use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
 use App\Http\Middleware\EnsureTwoFactorIsVerified;
 use App\Models\Assignment;
+use App\Models\AuditLog;
 use App\Models\ConfidentialityStatement;
 use App\Models\User;
 use App\Notifications\AssignmentStatusChanged;
@@ -90,6 +91,26 @@ class ConfidentialityStatementControllerTest extends TestCase
             'ip_address' => '127.0.0.1',
             'user_agent' => 'Peramban Uji',
         ]);
+    }
+
+    public function test_acceptance_and_re_acceptance_of_a_new_version_are_audit_logged_with_the_version(): void
+    {
+        $first = ConfidentialityStatement::factory()->create();
+        $user = User::factory()->withRole(RoleSlug::PicUnit)->create();
+
+        $this->actingAs($user)->post(route('kerahasiaan.store'), ['statement_id' => $first->id, 'agreed' => '1']);
+        $second = ConfidentialityStatement::factory()->create();
+        $this->actingAs($user)->post(route('kerahasiaan.store'), ['statement_id' => $second->id, 'agreed' => '1']);
+
+        $logs = AuditLog::query()->where('action', AuditAction::ConfidentialityStatementAccepted)->orderBy('id')->get();
+        $this->assertSame([$user->id, $user->id], $logs->pluck('user_id')->all());
+        $this->assertEquals(
+            [
+                ['version' => 1, 'statement_id' => $first->id, 'is_new_version' => false],
+                ['version' => 2, 'statement_id' => $second->id, 'is_new_version' => true],
+            ],
+            $logs->pluck('properties')->all(),
+        );
     }
 
     public function test_rejects_submission_without_agreement(): void

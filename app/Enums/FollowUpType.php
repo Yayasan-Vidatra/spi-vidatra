@@ -37,6 +37,18 @@ enum FollowUpType: string
         };
     }
 
+    /**
+     * deliveredLabel() di tengah kalimat ("... sejak rancangan LHA disampaikan"), singkatan tetap kapital.
+     */
+    public function deliveredPhrase(): string
+    {
+        return match ($this) {
+            self::TanggapanRancanganLha => 'rancangan LHA disampaikan',
+            self::RencanaAksi => 'LHA final disampaikan',
+            self::TemuanRisikoTinggi => 'temuan disampaikan ke unit',
+        };
+    }
+
     public function termLabel(): string
     {
         return match ($this) {

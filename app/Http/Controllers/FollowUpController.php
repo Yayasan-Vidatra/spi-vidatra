@@ -11,11 +11,14 @@ use App\Http\Requests\UpdateFollowUpRequest;
 use App\Models\Assignment;
 use App\Models\FollowUp;
 use App\Models\User;
+use App\Notifications\FollowUpEscalationResolved;
 use App\Services\AuditLogger;
+use App\Services\EscalationRecipients;
 use App\Services\WorkingCalendar;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Notification;
 use Inertia\Inertia;
 
 /**
@@ -25,7 +28,7 @@ use Inertia\Inertia;
  */
 class FollowUpController extends Controller
 {
-    public function __construct(private AuditLogger $auditLogger, private WorkingCalendar $calendar) {}
+    public function __construct(private AuditLogger $auditLogger, private WorkingCalendar $calendar, private EscalationRecipients $recipients) {}
 
     public function store(StoreFollowUpRequest $request, Assignment $assignment): RedirectResponse
     {
@@ -63,7 +66,7 @@ class FollowUpController extends Controller
         ]);
         $followUp->due_on = $followUp->type->dueOn($followUp->delivered_on, $this->calendar);
 
-        DB::transaction(function () use ($request, $followUp, $before): void {
+        $isResolved = DB::transaction(function () use ($request, $followUp, $before): bool {
             $followUp->save();
 
             $this->auditLogger->record(AuditAction::FollowUpDateChanged, $followUp, [
@@ -72,10 +75,11 @@ class FollowUpController extends Controller
                 'reason' => $request->validated('reason'),
             ]);
 
-            if ($followUp->due_on->toDateString() >= CarbonImmutable::now(config('app.business_timezone'))->toDateString()) {
-                $this->resolveEscalation($followUp, $request->user(), 'tanggal diubah');
-            }
+            return $followUp->due_on->toDateString() >= CarbonImmutable::now(config('app.business_timezone'))->toDateString()
+                && $this->resolveEscalation($followUp, $request->user(), 'tanggal diubah');
         });
+
+        $this->notifyResolved($isResolved, $followUp, $request->user());
 
         Inertia::flash('success', "Tanggal diubah. Tenggat baru {$followUp->due_on->locale('id')->translatedFormat('j F Y')}.");
 
@@ -84,7 +88,7 @@ class FollowUpController extends Controller
 
     public function complete(CompleteFollowUpRequest $request, Assignment $assignment, FollowUp $followUp): RedirectResponse
     {
-        DB::transaction(function () use ($request, $followUp): void {
+        $isResolved = DB::transaction(function () use ($request, $followUp): bool {
             $followUp->forceFill([
                 'completed_on' => $request->validated('completed_on'),
                 'completed_by' => $request->user()->id,
@@ -95,8 +99,10 @@ class FollowUpController extends Controller
                 'due_on' => $followUp->due_on->toDateString(),
             ]);
 
-            $this->resolveEscalation($followUp, $request->user(), 'selesai');
+            return $this->resolveEscalation($followUp, $request->user(), 'selesai');
         });
+
+        $this->notifyResolved($isResolved, $followUp, $request->user());
 
         Inertia::flash('success', "{$followUp->label()} ditandai selesai.");
 
@@ -106,12 +112,12 @@ class FollowUpController extends Controller
     /**
      * Eskalasi yang masih Diteruskan tidak lagi menjadi hambatan di dasbor Dewan Pengawas (UC-17 langkah 3).
      */
-    private function resolveEscalation(FollowUp $followUp, User $user, string $cause): void
+    private function resolveEscalation(FollowUp $followUp, User $user, string $cause): bool
     {
         $escalation = $followUp->escalation()->where('status', EscalationStatus::Diteruskan)->lockForUpdate()->first();
 
         if ($escalation === null) {
-            return;
+            return false;
         }
 
         $escalation->forceFill(['status' => EscalationStatus::Selesai, 'resolved_at' => now()])->save();
@@ -121,5 +127,24 @@ class FollowUpController extends Controller
             'cause' => $cause,
             'escalated_at' => $escalation->escalated_at->toIso8601String(),
         ], $user);
+
+        return true;
+    }
+
+    /**
+     * Dewan Pengawas dan tim SPI diberi tahu bahwa eskalasi selesai; pelakunya sendiri tidak.
+     */
+    private function notifyResolved(bool $isResolved, FollowUp $followUp, User $actor): void
+    {
+        if (! $isResolved) {
+            return;
+        }
+
+        $followUp->loadMissing('assignment.unit');
+
+        Notification::send(
+            $this->recipients->withAssignmentTeam($followUp->assignment)->reject(fn (User $user): bool => $user->is($actor)),
+            new FollowUpEscalationResolved($followUp),
+        );
     }
 }

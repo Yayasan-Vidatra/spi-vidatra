@@ -65,6 +65,23 @@ const propertyLabels = {
     broken_at_id: 'Putus di baris',
     reviewed_on: 'Tanggal tinjauan',
     has_findings: 'Ada temuan',
+    setting: 'Pengaturan',
+    subject: 'Objek pengajuan',
+    by_substitute: 'Sebagai pengganti',
+    holiday: 'Hari libur',
+    title: 'Judul',
+    delivered_on: 'Tanggal disampaikan',
+    due_on: 'Tenggat',
+    completed_on: 'Tanggal selesai',
+    cause: 'Penyebab',
+    escalation_id: 'ID eskalasi',
+    escalated_at: 'Dieskalasi pada',
+    forwarded_to: 'Diteruskan ke (ID pengguna)',
+    scope: 'Cakupan',
+    sessions: 'Jumlah sesi',
+    ip_addresses: 'Alamat IP',
+    statement_id: 'ID teks pernyataan',
+    is_new_version: 'Versi baru',
 };
 
 const hashPattern = /^[0-9a-f]{40,}$/i;
@@ -97,7 +114,7 @@ function PropertyValue({ value }) {
     return String(value);
 }
 
-function Properties({ properties }) {
+function Properties({ properties, values }) {
     if (!properties || Object.keys(properties).length === 0) {
         return '-';
     }
@@ -109,7 +126,7 @@ function Properties({ properties }) {
                     <div key={key} className="contents">
                         <dt className="text-gray-500">{propertyLabels[key] ?? key}</dt>
                         <dd className="break-words text-gray-800">
-                            <PropertyValue value={value} />
+                            <PropertyValue value={values?.[key] ?? value} />
                         </dd>
                     </div>
                 ))}
@@ -372,7 +389,7 @@ export default function Index({ logs, filters, options, lastVerification, verifi
                                         </td>
                                         <td className="px-3 py-2">{log.ip_address ?? '-'}</td>
                                         <td className="max-w-sm px-3 py-2">
-                                            <Properties properties={log.properties} />
+                                            <Properties properties={log.properties} values={log.property_values} />
                                         </td>
                                     </tr>
                                 ))}

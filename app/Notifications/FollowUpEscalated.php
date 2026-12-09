@@ -44,7 +44,7 @@ class FollowUpEscalated extends Notification
                 $followUp->assignment->unit->name,
                 $followUp->due_on->locale('id')->translatedFormat('j F Y'),
                 $followUp->type->termLabel(),
-                mb_strtolower($followUp->type->deliveredLabel()).' '.$followUp->delivered_on->locale('id')->translatedFormat('j F Y'),
+                $followUp->type->deliveredPhrase().' '.$followUp->delivered_on->locale('id')->translatedFormat('j F Y'),
             ),
         ];
     }

@@ -19,7 +19,7 @@ class ManageHolidays extends ManageRecords
                 ->label('Tambah hari libur')
                 ->using(function (array $data): Holiday {
                     $holiday = Holiday::query()->create($data);
-                    HolidayResource::recordChange(AuditAction::HolidayCreated, $holiday, 'Hari libur '.HolidayResource::label($holiday).' ditambahkan.');
+                    HolidayResource::recordChange(AuditAction::HolidayCreated, $holiday, 'Hari libur '.$holiday->label().' ditambahkan.');
 
                     return $holiday;
                 }),

@@ -18,6 +18,7 @@ enum AuditAction: string
     case DemoRoleAssigned = 'akun.peran_demo_ditetapkan';
     case DemoUnitAssigned = 'akun.unit_demo_ditetapkan';
     case UserLoggedIn = 'akun.masuk';
+    case ConfidentialityStatementAccepted = 'akun.kerahasiaan_disetujui';
     case AccountRolesChanged = 'akun.peran_diubah';
     case TwoFactorReset = 'akun.2fa_direset';
     case AccountDeactivated = 'akun.dinonaktifkan';
@@ -98,6 +99,7 @@ enum AuditAction: string
             self::DemoRoleAssigned => 'Menetapkan peran demo',
             self::DemoUnitAssigned => 'Menetapkan unit demo',
             self::UserLoggedIn => 'Masuk',
+            self::ConfidentialityStatementAccepted => 'Menyetujui pernyataan kerahasiaan',
             self::AccountRolesChanged => 'Mengubah peran akun',
             self::TwoFactorReset => 'Mereset 2FA',
             self::AccountDeactivated => 'Menonaktifkan akun',
