@@ -6,6 +6,7 @@ use App\Models\ApprovalRequest;
 use App\Models\Assignment;
 use App\Models\File;
 use App\Models\Folder;
+use App\Models\FollowUp;
 use App\Models\Holiday;
 use App\Models\Share;
 use App\Models\Unit;
@@ -53,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
             'pengajuan' => ApprovalRequest::class,
             'unit' => Unit::class,
             'hari-libur' => Holiday::class,
+            'tindak-lanjut' => FollowUp::class,
         ]);
     }
 

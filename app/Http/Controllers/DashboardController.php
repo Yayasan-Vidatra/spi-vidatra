@@ -9,6 +9,7 @@ use App\Enums\EscalationType;
 use App\Enums\RequestItemStatus;
 use App\Models\Assignment;
 use App\Models\Escalation;
+use App\Models\FollowUp;
 use App\Models\RequestItem;
 use App\Models\User;
 use App\Services\NotificationLinks;
@@ -22,7 +23,7 @@ use Inertia\Response;
 
 /**
  * H-03 Dasbor sementara (US-18, UC-17): notifikasi terbaru untuk semua peran, slot Terlambat untuk tim SPI, dan
- * eskalasi tenggat Piagam yang masih Diteruskan untuk Dewan Pengawas. Ringkasan lengkap sesuai peran di US-28.
+ * eskalasi tenggat Piagam (slot permintaan dan tindak lanjut) yang masih Diteruskan untuk Dewan Pengawas. Ringkasan lengkap sesuai peran di US-28.
  */
 class DashboardController extends Controller
 {
@@ -114,13 +115,12 @@ class DashboardController extends Controller
      */
     private function escalations(): array
     {
-        $query = Escalation::query()
-            ->where('type', EscalationType::PermintaanDokumen)
-            ->where('status', EscalationStatus::Diteruskan);
+        $query = Escalation::query()->where('status', EscalationStatus::Diteruskan);
 
         $escalations = (clone $query)
             ->with(['subject' => fn (MorphTo $subject) => $subject->morphWith([
                 RequestItem::class => ['documentRequest.assignment', 'documentRequest.unit'],
+                FollowUp::class => ['assignment.unit'],
             ])])
             ->orderBy('escalated_at')
             ->orderBy('id')
@@ -130,12 +130,17 @@ class DashboardController extends Controller
         return [
             'total' => $query->count(),
             'items' => $escalations->map(function (Escalation $escalation): array {
+                if ($escalation->type === EscalationType::TindakLanjut) {
+                    return $this->followUpEscalation($escalation);
+                }
+
                 /** @var RequestItem $item */
                 $item = $escalation->subject;
                 $documentRequest = $item->documentRequest;
 
                 return [
                     'id' => $escalation->id,
+                    'type_label' => $escalation->type->label(),
                     'name' => $item->name,
                     'status_label' => $item->status->label(),
                     'hold_label' => $item->status->holdLabel(),
@@ -148,6 +153,32 @@ class DashboardController extends Controller
                     'url' => route('penugasan.permintaan.show', [$documentRequest->assignment_id, $documentRequest]),
                 ];
             })->values()->all(),
+        ];
+    }
+
+    /**
+     * Tindak lanjut yang melewati tenggat Piagam (F-21), dengan kolom yang sama seperti slot permintaan.
+     *
+     * @return array<string, mixed>
+     */
+    private function followUpEscalation(Escalation $escalation): array
+    {
+        /** @var FollowUp $followUp */
+        $followUp = $escalation->subject;
+
+        return [
+            'id' => $escalation->id,
+            'type_label' => $escalation->type->label(),
+            'name' => $followUp->label(),
+            'status_label' => 'Belum selesai',
+            'hold_label' => "{$followUp->type->deliveredLabel()} {$followUp->delivered_on->toDateString()}",
+            'assignment_code' => $followUp->assignment->code,
+            'request_number' => null,
+            'unit' => $followUp->assignment->unit->name,
+            'due_date' => $followUp->due_on->toDateString(),
+            'charter_deadline' => $escalation->charter_deadline->toDateString(),
+            'escalated_at' => $escalation->escalated_at->toIso8601String(),
+            'url' => route('penugasan.show', $followUp->assignment_id),
         ];
     }
 }

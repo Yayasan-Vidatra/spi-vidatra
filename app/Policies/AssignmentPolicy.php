@@ -59,6 +59,15 @@ class AssignmentPolicy
     }
 
     /**
+     * Mencatat, mengubah tanggal, dan menandai selesai tindak lanjut bertenggat Piagam (F-21): hanya Kepala SPI, juga
+     * setelah penugasan ditutup karena rencana aksi jatuh tempo sesudah LHA final (keputusan Langkah 5).
+     */
+    public function manageFollowUps(User $user, Assignment $assignment): bool
+    {
+        return $user->hasRole(RoleSlug::KepalaSpi);
+    }
+
+    /**
      * Menunjuk, mencabut, dan mengatur akses Rahasia auditor (US-06, US-07, UC-04).
      */
     public function manageMembers(User $user, Assignment $assignment): bool

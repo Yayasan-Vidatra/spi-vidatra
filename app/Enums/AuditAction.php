@@ -40,6 +40,11 @@ enum AuditAction: string
     case AuditorAssigned = 'penugasan.auditor_ditunjuk';
     case AuditorRevoked = 'penugasan.auditor_dicabut';
     case ConfidentialAccessChanged = 'penugasan.akses_rahasia_diubah';
+    case FollowUpRecorded = 'penugasan.tindak_lanjut_dicatat';
+    case FollowUpDateChanged = 'penugasan.tindak_lanjut_diubah';
+    case FollowUpCompleted = 'penugasan.tindak_lanjut_selesai';
+    case FollowUpEscalated = 'penugasan.tindak_lanjut_dieskalasi';
+    case FollowUpEscalationResolved = 'penugasan.eskalasi_tindak_lanjut_selesai';
     case FolderCreated = 'folder.dibuat';
     case FolderRenamed = 'folder.diubah_nama';
     case FolderMoved = 'folder.dipindah';
@@ -115,6 +120,11 @@ enum AuditAction: string
             self::AuditorAssigned => 'Menunjuk auditor',
             self::AuditorRevoked => 'Mencabut auditor',
             self::ConfidentialAccessChanged => 'Mengubah akses Rahasia',
+            self::FollowUpRecorded => 'Mencatat tindak lanjut',
+            self::FollowUpDateChanged => 'Mengubah tanggal tindak lanjut',
+            self::FollowUpCompleted => 'Menandai tindak lanjut selesai',
+            self::FollowUpEscalated => 'Mengeskalasi tindak lanjut',
+            self::FollowUpEscalationResolved => 'Eskalasi tindak lanjut selesai',
             self::FolderCreated => 'Membuat folder',
             self::FolderRenamed => 'Mengubah nama folder',
             self::FolderMoved => 'Memindah folder',

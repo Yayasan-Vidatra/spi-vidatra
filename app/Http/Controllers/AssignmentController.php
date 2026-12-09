@@ -6,15 +6,19 @@ use App\Actions\CreateAssignment;
 use App\Enums\ApprovalType;
 use App\Enums\AssignmentStatus;
 use App\Enums\Classification;
+use App\Enums\EscalationStatus;
+use App\Enums\FollowUpType;
 use App\Enums\RoleSlug;
 use App\Http\Requests\StoreAssignmentRequest;
 use App\Models\ApprovalRequest;
 use App\Models\Assignment;
 use App\Models\AssignmentMember;
 use App\Models\Folder;
+use App\Models\FollowUp;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\FolderFileList;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\RedirectResponse;
@@ -138,13 +142,51 @@ class AssignmentController extends Controller
                     ->map->only(['id', 'name', 'email'])
                     ->values()
                 : [],
+            'followUps' => ! $canViewDetails ? [] : $this->followUps($assignment),
+            'followUpTypes' => collect(FollowUpType::cases())->map(fn (FollowUpType $type): array => [
+                'value' => $type->value,
+                'label' => $type->label(),
+                'delivered_label' => $type->deliveredLabel(),
+                'term_label' => $type->termLabel(),
+            ]),
             'can' => [
                 'close' => $user->can('close', $assignment),
+                'manageFollowUps' => $user->can('manageFollowUps', $assignment),
                 'reopen' => $user->can('reopen', $assignment),
                 'manageMembers' => $canManageMembers,
                 'viewDetails' => $canViewDetails,
             ],
         ]);
+    }
+
+    /**
+     * Tindak lanjut bertenggat Piagam (F-21): yang belum selesai lebih dulu, urut tenggat.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function followUps(Assignment $assignment): array
+    {
+        $today = CarbonImmutable::now(config('app.business_timezone'))->toDateString();
+
+        return $assignment->followUps()
+            ->with('escalation')
+            ->orderByRaw('completed_on is not null')
+            ->orderBy('due_on')
+            ->get()
+            ->map(fn (FollowUp $followUp): array => [
+                'id' => $followUp->id,
+                'type' => $followUp->type->value,
+                'label' => $followUp->label(),
+                'title' => $followUp->title,
+                'delivered_label' => $followUp->type->deliveredLabel(),
+                'delivered_on' => $followUp->delivered_on->toDateString(),
+                'due_on' => $followUp->due_on->toDateString(),
+                'term_label' => $followUp->type->termLabel(),
+                'completed_on' => $followUp->completed_on?->toDateString(),
+                'is_overdue' => ! $followUp->isCompleted() && $followUp->due_on->toDateString() < $today,
+                'is_escalated' => $followUp->escalation?->status === EscalationStatus::Diteruskan,
+            ])
+            ->all();
     }
 
     /**

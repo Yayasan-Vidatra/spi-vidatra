@@ -63,7 +63,7 @@ class AuditLog extends Model
     {
         return match (true) {
             $subject instanceof Assignment => $subject->id,
-            $subject instanceof Folder, $subject instanceof DocumentRequest => $subject->assignment_id,
+            $subject instanceof Folder, $subject instanceof DocumentRequest, $subject instanceof FollowUp => $subject->assignment_id,
             $subject instanceof File => self::assignmentIdOfFolder($subject->folder_id),
             $subject instanceof RequestItem => $subject->documentRequest?->assignment_id,
             $subject instanceof Share => self::assignmentIdFor($subject->shareable()->withoutGlobalScopes()->first()),

@@ -33,3 +33,6 @@ Schedule::command('log:salin-harian')->dailyAt('00:15')->timezone(config('app.bu
 
 // Pengingat tinjauan log admin Google Workspace tiap 3 bulan ke Dewan Pengawas (US-27, r2 6.8 butir 5).
 Schedule::command('log:ingatkan-tinjauan-google')->cron('0 8 1 1,4,7,10 *')->timezone(config('app.business_timezone'));
+
+// Tindak lanjut yang belum selesai sesudah tenggat Piagam diteruskan ke Dewan Pengawas (F-21, Langkah 5a).
+Schedule::command('tindak-lanjut:eskalasi')->weekdays()->dailyAt('07:00')->timezone(config('app.business_timezone'))->withoutOverlapping();
