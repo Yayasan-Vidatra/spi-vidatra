@@ -112,8 +112,8 @@ class AuditLog extends Model
     }
 
     /**
-     * Log sistem untuk Super Admin: akun, peran, login, reset darurat, log itu sendiri, dan pengajuan perubahan akun;
-     * tanpa log berkas, folder, atau penugasan.
+     * Log sistem untuk Super Admin: akun, peran, login, sesi, reset darurat, log itu sendiri, pengaturan H-13, dan pengajuan
+     * perubahan akun dan pengaturan; tanpa log berkas, folder, atau penugasan.
      *
      * @param  Builder<self>  $query
      */
@@ -127,6 +127,7 @@ class AuditLog extends Model
         $query->where(fn (Builder $query) => $query
             ->where('action', 'like', 'akun.%')
             ->orWhere('action', 'like', 'log.%')
+            ->orWhere('action', 'like', 'pengaturan.%')
             ->orWhere(fn (Builder $query) => $query->where('action', 'like', 'persetujuan.%')->whereIn('properties->type', array_values($accountChangeTypes))));
     }
 

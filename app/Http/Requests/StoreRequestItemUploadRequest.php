@@ -8,6 +8,7 @@ use App\Models\RequestItem;
 use App\Rules\AllowedFileContent;
 use App\Services\Encryption\ConfidentialFileEncryption;
 use App\Services\Encryption\FileCipher;
+use App\Services\UploadRules;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
@@ -36,7 +37,7 @@ class StoreRequestItemUploadRequest extends FormRequest
                 'bail',
                 'required',
                 'file',
-                'max:'.(config('berkas.max_size_mb') * 1024),
+                'max:'.(app(UploadRules::class)->maxSizeMb() * 1024),
                 $this->container->make(AllowedFileContent::class),
             ],
         ];
@@ -47,7 +48,7 @@ class StoreRequestItemUploadRequest extends FormRequest
      */
     public function messages(): array
     {
-        $maxSizeMb = config('berkas.max_size_mb');
+        $maxSizeMb = app(UploadRules::class)->maxSizeMb();
 
         return [
             'file.required' => 'Pilih berkas yang akan diunggah.',

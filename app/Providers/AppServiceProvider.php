@@ -6,7 +6,9 @@ use App\Models\ApprovalRequest;
 use App\Models\Assignment;
 use App\Models\File;
 use App\Models\Folder;
+use App\Models\Holiday;
 use App\Models\Share;
+use App\Models\Unit;
 use App\Models\User;
 use App\Services\Encryption\FileCipher;
 use App\Services\Scanning\ClamAvScanner;
@@ -49,6 +51,8 @@ class AppServiceProvider extends ServiceProvider
             'pengguna' => User::class,
             'berbagi' => Share::class,
             'pengajuan' => ApprovalRequest::class,
+            'unit' => Unit::class,
+            'hari-libur' => Holiday::class,
         ]);
     }
 

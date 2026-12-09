@@ -8,6 +8,7 @@ use App\Models\DocumentRequest;
 use App\Models\FileVersion;
 use App\Models\RequestItem;
 use App\Models\User;
+use App\Services\UploadRules;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
@@ -72,7 +73,7 @@ class UnitDocumentRequestController extends Controller
                 $item->setRelation('documentRequest', $documentRequest),
                 $user,
             )),
-            'maxSizeMb' => config('berkas.max_size_mb'),
+            'maxSizeMb' => app(UploadRules::class)->maxSizeMb(),
         ]);
     }
 

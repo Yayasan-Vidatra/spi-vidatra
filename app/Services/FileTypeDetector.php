@@ -95,7 +95,17 @@ class FileTypeDetector
     {
         $extension = strtolower($extension);
 
-        return isset(self::MimeTypes[$extension]) && in_array($extension, config('berkas.allowed_extensions'), true);
+        return isset(self::MimeTypes[$extension]) && in_array($extension, app(UploadRules::class)->allowedExtensions(), true);
+    }
+
+    /**
+     * Jenis yang bisa diperiksa isinya, dan karena itu yang bisa diizinkan di H-13 (US-29).
+     *
+     * @return list<string>
+     */
+    public static function knownExtensions(): array
+    {
+        return array_keys(self::MimeTypes);
     }
 
     private function isZipArchive(string $path): bool

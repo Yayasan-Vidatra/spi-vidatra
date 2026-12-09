@@ -76,6 +76,11 @@ export default function Index({ requests, shares }) {
                                 <p className="font-medium">
                                     {request.summary} <span className="text-xs font-normal text-gray-500">· {request.type_label}</span>
                                 </p>
+                                {request.details && (
+                                    <pre className="mt-2 max-h-80 overflow-y-auto rounded-md bg-gray-50 p-3 font-sans text-sm whitespace-pre-wrap text-gray-800">
+                                        {request.details}
+                                    </pre>
+                                )}
                                 <p className="mt-1 text-gray-600">Alasan: {request.reason}</p>
                                 <p className="mt-1 text-xs text-gray-500">
                                     Diajukan {request.requested_by} · {formatDateTime(request.requested_at)} · batal {formatDateTime(request.expires_at)}

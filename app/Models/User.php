@@ -170,9 +170,15 @@ class User extends Authenticatable implements FilamentUser
         return $this->two_factor_confirmed_at !== null;
     }
 
+    /**
+     * Versi terbaru yang sudah disetujui. Versi baru dari H-13 (US-29) membuat semua pengguna diminta menyetujuinya lagi
+     * di permintaan berikutnya, termasuk yang sedang login.
+     */
     public function hasAcceptedConfidentialityStatement(): bool
     {
-        return $this->confidentialityAcceptances()->exists();
+        $statementId = ConfidentialityStatement::query()->max('id');
+
+        return $statementId !== null && $this->confidentialityAcceptances()->where('confidentiality_statement_id', $statementId)->exists();
     }
 
     public function canAccessPanel(Panel $panel): bool

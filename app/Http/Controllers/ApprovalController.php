@@ -45,6 +45,7 @@ class ApprovalController extends Controller
                 'type' => $approvalRequest->type->value,
                 'type_label' => $approvalRequest->type->label(),
                 'summary' => $approvalRequest->summary(),
+                'details' => $approvalRequest->details(),
                 'reason' => $approvalRequest->reason,
                 'requested_by' => $approvalRequest->requester->name,
                 'requested_at' => $approvalRequest->created_at->toIso8601String(),

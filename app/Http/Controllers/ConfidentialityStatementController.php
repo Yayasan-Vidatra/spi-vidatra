@@ -10,7 +10,7 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Persetujuan pernyataan kerahasiaan saat login pertama (H-02, US-03).
+ * Persetujuan pernyataan kerahasiaan saat login pertama dan setiap ada versi baru dari H-13 (H-02, US-03, US-29).
  */
 class ConfidentialityStatementController extends Controller
 {
@@ -26,6 +26,7 @@ class ConfidentialityStatementController extends Controller
 
         return Inertia::render('Keamanan/PernyataanKerahasiaan', [
             'statement' => $statement->only(['id', 'body']),
+            'isNewVersion' => $request->user()->confidentialityAcceptances()->exists(),
         ]);
     }
 
