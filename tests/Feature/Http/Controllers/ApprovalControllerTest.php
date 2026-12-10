@@ -77,7 +77,7 @@ class ApprovalControllerTest extends TestCase
         $user->refresh();
         $this->assertTrue($user->hasRole(RoleSlug::KepalaSpi) && $user->hasRole(RoleSlug::AuditorSpi));
         $this->assertSame(ApprovalStatus::Disetujui, $approvalRequest->fresh()->status);
-        $this->assertAuditLogged(AuditAction::AccountRolesChanged, $user, ['from' => 'auditor-spi', 'to' => 'kepala-spi+auditor-spi', 'unit_id' => null], $chair);
+        $this->assertAuditLogged(AuditAction::AccountRolesChanged, $user, ['from' => 'auditor-spi', 'to' => 'kepala-spi+auditor-spi', 'unit_id' => null, 'removed_notifications' => 0], $chair);
         $this->assertFalse($this->assertAuditLogged(AuditAction::ApprovalApproved, $approvalRequest, user: $chair)->properties['by_substitute']);
         Notification::assertSentTo($approvalRequest->requester, ApprovalRequestUpdated::class);
         Notification::assertSentTo($user, SensitiveActionAlert::class);
