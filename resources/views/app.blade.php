@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
+    {{-- Dibaca klien Vite dev dan Inertia untuk tag <style> yang mereka sisipkan (CSP tanpa 'unsafe-inline'). --}}
+    <meta property="csp-nonce" nonce="{{ Vite::cspNonce() }}">
     @viteReactRefresh
     @vite(['resources/css/app.css', 'resources/js/app.jsx'])
     @inertiaHead
