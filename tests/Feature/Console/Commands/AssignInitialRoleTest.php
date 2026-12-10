@@ -92,9 +92,9 @@ class AssignInitialRoleTest extends TestCase
     }
 
     #[DataProvider('bootstrapRoles')]
-    public function test_refuses_when_the_role_already_has_a_holder(RoleSlug $roleSlug, string $argument): void
+    public function test_refuses_when_the_role_already_has_a_holder(RoleSlug $roleSlug, string $argument, bool $isChair): void
     {
-        User::factory()->withRole($roleSlug)->create();
+        User::factory()->withRole($roleSlug, $isChair)->create();
         Log::spy();
 
         $this->artisan('akun:tetapkan-peran', ['email' => 'kedua@vidatra.sch.id', 'peran' => $argument])
