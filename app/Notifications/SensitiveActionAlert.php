@@ -5,16 +5,16 @@ namespace App\Notifications;
 use App\Enums\AuditAction;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
 /**
  * Peringatan otomatis atas aksi sensitif (US-23, Rancangan r2 6.7 dan 6.8 butir 3) ke Dewan Pengawas dan tim SPI:
  * siapa, apa, kapan, dan dari IP mana. Dikirim lewat antrean setelah aksinya tercatat di log audit, sehingga surel
- * yang gagal tidak membatalkan pencatatan. Di lokal MAIL_MAILER=log; pengirim surel disiapkan di Langkah 5 (US-30).
+ * yang gagal tidak membatalkan pencatatan. Pengirim surel: README bagian Surel (US-30).
  */
-class SensitiveActionAlert extends Notification implements ShouldQueue
+class SensitiveActionAlert extends Notification implements ShouldQueueAfterCommit
 {
     use Queueable;
 
@@ -37,6 +37,16 @@ class SensitiveActionAlert extends Notification implements ShouldQueue
         return ['database', 'mail'];
     }
 
+    /**
+     * Notifikasi dalam aplikasi langsung tersimpan; hanya surelnya yang lewat antrean (US-30).
+     *
+     * @return array<string, string>
+     */
+    public function viaConnections(): array
+    {
+        return ['database' => 'sync'];
+    }
+
     public function toMail(object $notifiable): MailMessage
     {
         return (new MailMessage)
@@ -46,7 +56,8 @@ class SensitiveActionAlert extends Notification implements ShouldQueue
             ->line("Siapa: {$this->actorName}")
             ->line('Kapan: '.$this->occurredAtLabel())
             ->line('IP: '.($this->ipAddress ?? 'tidak tercatat (dari server)'))
-            ->line('Rincian lengkap tercatat di log audit aplikasi. Bila aksi ini tidak Anda kenali, segera hubungi Dewan Pengawas.');
+            ->line('Rincian lengkap tercatat di log audit aplikasi. Bila aksi ini tidak Anda kenali, segera hubungi Dewan Pengawas.')
+            ->action('Buka di aplikasi', route('notifikasi.buka', $this->id));
     }
 
     /**

@@ -203,11 +203,15 @@ class Share extends Model
     /**
      * Nama objek yang dibagikan, untuk notifikasi dan antrean persetujuan.
      */
-    public function shareableName(): string
+    /**
+     * "folder Kas" atau "berkas LHA.pdf"; dengan $hidesName "folder Rahasia" atau "berkas Rahasia", untuk penerima
+     * notifikasi yang tidak boleh melihat nama objek Rahasia.
+     */
+    public function shareableName(bool $hidesName = false): string
     {
         return $this->shareable instanceof Folder
-            ? "folder {$this->shareable->name}"
-            : "berkas {$this->shareable->original_name}";
+            ? 'folder '.($hidesName ? 'Rahasia' : $this->shareable->name)
+            : 'berkas '.($hidesName ? 'Rahasia' : $this->shareable->original_name);
     }
 
     public function assignment(): ?Assignment

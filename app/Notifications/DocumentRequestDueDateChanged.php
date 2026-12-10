@@ -3,28 +3,33 @@
 namespace App\Notifications;
 
 use App\Models\DocumentRequest;
+use App\Notifications\Concerns\MailsInAppMessage;
 use Carbon\CarbonImmutable;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 
 /**
- * Tenggat permintaan diubah SPI (US-18); dikirim ke PIC unit tujuan beserta alasannya. Untuk sementara hanya
- * disimpan di basis data; channel surel ditambahkan di US-30.
+ * Tenggat permintaan diubah SPI (US-18); dikirim ke PIC unit tujuan beserta alasannya. Juga dikirim lewat surel (US-30).
  */
-class DocumentRequestDueDateChanged extends Notification
+class DocumentRequestDueDateChanged extends Notification implements ShouldQueueAfterCommit
 {
+    use MailsInAppMessage;
     use Queueable;
 
     public function __construct(public DocumentRequest $documentRequest, public string $previousDueDate, public string $reason) {}
 
     /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
+     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
-    public function via(object $notifiable): array
+    protected function coversConfidential(): bool
     {
-        return ['database'];
+        return $this->documentRequest->folder->isWithinConfidential();
+    }
+
+    protected function mailSubject(): string
+    {
+        return 'Tenggat permintaan dokumen diubah';
     }
 
     /**

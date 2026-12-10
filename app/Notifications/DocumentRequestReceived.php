@@ -3,27 +3,32 @@
 namespace App\Notifications;
 
 use App\Models\DocumentRequest;
+use App\Notifications\Concerns\MailsInAppMessage;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 
 /**
- * Permintaan dokumen baru untuk unit PIC (US-15). Untuk sementara hanya disimpan di basis data dan tampil di
- * dasbor; channel surel ditambahkan di US-30.
+ * Permintaan dokumen baru untuk unit PIC (US-15). Juga dikirim lewat surel (US-30).
  */
-class DocumentRequestReceived extends Notification
+class DocumentRequestReceived extends Notification implements ShouldQueueAfterCommit
 {
+    use MailsInAppMessage;
     use Queueable;
 
     public function __construct(public DocumentRequest $documentRequest) {}
 
     /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
+     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
-    public function via(object $notifiable): array
+    protected function coversConfidential(): bool
     {
-        return ['database'];
+        return $this->documentRequest->folder->isWithinConfidential();
+    }
+
+    protected function mailSubject(): string
+    {
+        return 'Permintaan dokumen baru';
     }
 
     /**

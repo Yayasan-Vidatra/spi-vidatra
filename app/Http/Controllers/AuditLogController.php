@@ -23,8 +23,7 @@ use App\Models\Share;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AuditLogger;
-use App\Services\GoogleDriveUploader;
-use App\Services\HeadHashRecipients;
+use App\Services\AuditLogStatus;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
@@ -47,6 +46,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class AuditLogController extends Controller
 {
     private const int PerPage = 50;
+
+    public function __construct(private AuditLogStatus $auditLogStatus) {}
 
     public function index(AuditLogFilterRequest $request): Response
     {
@@ -85,9 +86,9 @@ class AuditLogController extends Controller
                 'actions' => array_map(fn (AuditAction $action): array => ['value' => $action->value, 'label' => $action->label(), 'group' => $action->group()], AuditAction::cases()),
                 'subjectTypes' => collect(AuditLogFilterRequest::SubjectTypes)->map(fn (string $label, string $value): array => ['value' => $value, 'label' => $label])->values(),
             ],
-            'lastVerification' => $canOversee ? $this->lastVerification() : null,
+            'lastVerification' => $canOversee ? $this->auditLogStatus->lastVerification() : null,
             'verificationRunning' => $canOversee ? Cache::get(VerifyAuditChainInBackground::RunningCacheKey) : null,
-            'dailyCopy' => $canOversee || $user->hasRole(RoleSlug::SuperAdmin) ? $this->dailyCopyStatus() : null,
+            'dailyCopy' => $canOversee || $user->hasRole(RoleSlug::SuperAdmin) ? $this->auditLogStatus->dailyCopy() : null,
             'googleReview' => $canOversee ? $this->googleReviewStatus() : null,
             'can' => ['oversee' => $canOversee],
         ]);
@@ -287,43 +288,5 @@ class AuditLogController extends Controller
     private static function safeCell(mixed $value): mixed
     {
         return is_string($value) && preg_match('/^[=+\-@\t\r]/', $value) === 1 ? "'".$value : $value;
-    }
-
-    /**
-     * Penerima hash ujung rantai dan hasil salinan harian terakhir (US-25).
-     *
-     * @return array{recipients: list<string>, drive_configured: bool, last: array{occurred_at: string, date: string, failed: bool, upload: string, problems: list<string>}|null}
-     */
-    private function dailyCopyStatus(): array
-    {
-        $log = AuditLog::query()->whereIn('action', [AuditAction::LogCopied, AuditAction::LogCopyFailed])->latest('id')->first();
-
-        return [
-            'recipients' => app(HeadHashRecipients::class)->emails(),
-            'drive_configured' => app(GoogleDriveUploader::class)->isConfigured(),
-            'last' => $log === null ? null : [
-                'occurred_at' => $log->occurred_at->toIso8601String(),
-                'date' => $log->properties['date'],
-                'failed' => $log->action === AuditAction::LogCopyFailed,
-                'upload' => $log->properties['upload'],
-                'problems' => $log->properties['problems'] ?? [],
-            ],
-        ];
-    }
-
-    /**
-     * @return array{occurred_at: string, user: string, is_valid: bool, checked_rows: int, broken_at_id: int|null}|null
-     */
-    private function lastVerification(): ?array
-    {
-        $log = AuditLog::query()->where('action', AuditAction::LogVerified)->with('user:id,name')->latest('id')->first();
-
-        return $log === null ? null : [
-            'occurred_at' => $log->occurred_at->toIso8601String(),
-            'user' => $log->user instanceof User ? $log->user->name : 'Sistem',
-            'is_valid' => (bool) $log->properties['is_valid'],
-            'checked_rows' => (int) $log->properties['checked_rows'],
-            'broken_at_id' => $log->properties['broken_at_id'],
-        ];
     }
 }

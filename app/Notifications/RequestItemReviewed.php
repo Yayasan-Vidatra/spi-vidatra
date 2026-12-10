@@ -4,27 +4,32 @@ namespace App\Notifications;
 
 use App\Enums\RequestItemStatus;
 use App\Models\RequestItem;
+use App\Notifications\Concerns\MailsInAppMessage;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 
 /**
- * Hasil periksa slot oleh auditor (US-17); dikirim ke PIC unit tujuan (tambahan F-10). Untuk sementara hanya
- * disimpan di basis data dan tampil di dasbor; channel surel ditambahkan di US-30.
+ * Hasil periksa slot oleh auditor (US-17); dikirim ke PIC unit tujuan (tambahan F-10). Juga dikirim lewat surel (US-30).
  */
-class RequestItemReviewed extends Notification
+class RequestItemReviewed extends Notification implements ShouldQueueAfterCommit
 {
+    use MailsInAppMessage;
     use Queueable;
 
     public function __construct(public RequestItem $item) {}
 
     /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
+     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
-    public function via(object $notifiable): array
+    protected function coversConfidential(): bool
     {
-        return ['database'];
+        return $this->item->documentRequest->folder->isWithinConfidential();
+    }
+
+    protected function mailSubject(): string
+    {
+        return 'Hasil pemeriksaan dokumen';
     }
 
     /**

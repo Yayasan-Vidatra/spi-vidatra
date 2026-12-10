@@ -3,27 +3,33 @@
 namespace App\Notifications;
 
 use App\Models\DocumentRequest;
+use App\Notifications\Concerns\MailsInAppMessage;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 
 /**
  * Pengingat hari-H ke PIC unit: tenggat permintaan hari ini dan masih ada slot yang belum diunggah atau perlu
- * diperbaiki (US-18). Untuk sementara hanya disimpan di basis data; channel surel ditambahkan di US-30.
+ * diperbaiki (US-18). Juga dikirim lewat surel (US-30).
  */
-class DocumentRequestDueToday extends Notification
+class DocumentRequestDueToday extends Notification implements ShouldQueueAfterCommit
 {
+    use MailsInAppMessage;
     use Queueable;
 
     public function __construct(public DocumentRequest $documentRequest, public int $pendingItemCount) {}
 
     /**
-     * Get the notification's delivery channels.
-     *
-     * @return array<int, string>
+     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
-    public function via(object $notifiable): array
+    protected function coversConfidential(): bool
     {
-        return ['database'];
+        return $this->documentRequest->folder->isWithinConfidential();
+    }
+
+    protected function mailSubject(): string
+    {
+        return 'Tenggat permintaan dokumen hari ini';
     }
 
     /**

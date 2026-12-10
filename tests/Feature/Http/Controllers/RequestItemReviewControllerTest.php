@@ -18,6 +18,7 @@ use App\Models\FileVersion;
 use App\Models\RequestItem;
 use App\Models\Unit;
 use App\Models\User;
+use App\Notifications\RequestItemEscalationResolved;
 use App\Notifications\RequestItemReviewed;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -150,6 +151,8 @@ class RequestItemReviewControllerTest extends TestCase
     public function test_accepting_an_escalated_slot_resolves_its_escalation(): void
     {
         $this->freezeSecond();
+        $overseer = $this->userWithRole(RoleSlug::DewanPengawas);
+        $kepalaSpi = $this->userWithRole(RoleSlug::KepalaSpi);
         $item = $this->uploadedSlot();
         $escalation = Escalation::factory()->create(['subject_id' => $item->id, 'escalated_at' => now()->subDays(2)]);
 
@@ -164,6 +167,9 @@ class RequestItemReviewControllerTest extends TestCase
             'name' => 'Laporan kas Oktober',
             'escalated_at' => now()->subDays(2)->toIso8601String(),
         ], $this->auditor);
+        Notification::assertSentTo([$overseer, $kepalaSpi], RequestItemEscalationResolved::class, fn (RequestItemEscalationResolved $notification, array $channels): bool => $channels === ['database', 'mail']
+            && str_starts_with($notification->toArray($overseer)['message'], 'Eskalasi slot selesai. "Laporan kas Oktober" (permintaan #'));
+        Notification::assertNotSentTo($this->auditor, RequestItemEscalationResolved::class);
     }
 
     public function test_perlu_perbaikan_keeps_the_escalation_forwarded(): void
@@ -177,6 +183,18 @@ class RequestItemReviewControllerTest extends TestCase
 
         $this->assertSame(EscalationStatus::Diteruskan, $escalation->fresh()->status);
         $this->assertNull($escalation->fresh()->resolved_at);
+        Notification::assertNotSentTo($this->userWithRole(RoleSlug::DewanPengawas), RequestItemEscalationResolved::class);
+        Notification::assertNothingSentTo($this->auditor);
+    }
+
+    public function test_accepting_a_slot_that_was_never_escalated_sends_no_resolution_notice(): void
+    {
+        $overseer = $this->userWithRole(RoleSlug::DewanPengawas);
+        $item = $this->uploadedSlot();
+
+        $this->actingAsVerified($this->auditor)->post($this->reviewUrl($item), $this->payload($item))->assertSessionHasNoErrors();
+
+        Notification::assertNotSentTo($overseer, RequestItemEscalationResolved::class);
     }
 
     public function test_kepala_spi_can_review(): void
