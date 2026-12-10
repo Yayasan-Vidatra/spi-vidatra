@@ -1,0 +1,73 @@
+# Langkah 6a: seluruh tes PHP di MySQL 8, Pint, build, dan tes komponen React di setiap PR dan push ke main.
+# ClamAV tidak dipasang: phpunit.xml memakai BERKAS_SCANNER=lokal dan tes ClamAvScanner memakai clamd palsu
+# (tests/Fixtures/fake-clamd.php). Ghostscript dipasang agar tes render watermark H-10 ikut berjalan.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-24.04
+
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: spi_vidatra_test
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: bcmath, exif, fileinfo, gd, intl, mbstring, pdo_mysql, sodium, zip
+          coverage: none
+
+      - name: Pasang Ghostscript
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ghostscript
+
+      - name: Cache Composer
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/composer
+          key: composer-${{ hashFiles('composer.lock') }}
+
+      - run: composer install --no-interaction --prefer-dist --no-progress
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - run: npm ci
+
+      # Sebelum tes PHP: respons Inertia halaman penuh membaca manifest Vite.
+      - run: npm run build
+
+      - name: Siapkan .env
+        run: cp .env.example .env && php artisan key:generate
+
+      - run: vendor/bin/pint --test
+
+      - run: php artisan test
+
+      - run: npm test
