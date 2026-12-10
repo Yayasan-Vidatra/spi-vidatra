@@ -1,7 +1,10 @@
 <?php
 
+use App\Console\Commands\CheckProductionReadiness;
+use App\Jobs\RecordQueueHeartbeat;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -36,3 +39,9 @@ Schedule::command('log:ingatkan-tinjauan-google')->cron('0 8 1 1,4,7,10 *')->tim
 
 // Tindak lanjut yang belum selesai sesudah tenggat Piagam diteruskan ke Dewan Pengawas (F-21, Langkah 5a).
 Schedule::command('tindak-lanjut:eskalasi')->weekdays()->dailyAt('07:00')->timezone(config('app.business_timezone'))->withoutOverlapping();
+
+// Detak scheduler dan queue worker untuk sistem:cek-produksi (Langkah 6a).
+Schedule::call(function (): void {
+    Cache::forever(CheckProductionReadiness::SchedulerHeartbeatKey, now()->timestamp);
+    RecordQueueHeartbeat::dispatch();
+})->everyMinute()->name('detak-scheduler');

@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 class AccountChanges
 {
-    public function __construct(private AuditLogger $auditLogger) {}
+    public function __construct(private AuditLogger $auditLogger, private StaleNotifications $staleNotifications) {}
 
     /**
      * @param  list<RoleSlug>  $roleSlugs
@@ -62,7 +62,7 @@ class AccountChanges
 
     /**
      * Mengganti semua peran akun. Penanda Ketua dipindah: Ketua lama kehilangan penandanya, sehingga Ketua selalu satu.
-     * Akun yang tidak aktif diaktifkan kembali.
+     * Akun yang tidak aktif diaktifkan kembali. Notifikasi yang tidak lagi berhak diterima peran barunya dihapus.
      *
      * @param  list<RoleSlug>  $roleSlugs
      */
@@ -87,6 +87,7 @@ class AccountChanges
                 'from' => $before,
                 'to' => $this->roleLabel($user),
                 'unit_id' => $user->unit_id,
+                'removed_notifications' => $this->staleNotifications->remove($user),
             ], $actor);
         });
     }
@@ -110,7 +111,7 @@ class AccountChanges
     }
 
     /**
-     * Akun ditandai tidak aktif, semua perannya dicabut, dan semua sesinya dikeluarkan.
+     * Akun ditandai tidak aktif, semua perannya dicabut, semua sesinya dikeluarkan, dan semua notifikasinya dihapus.
      */
     public function deactivate(User $user, ?User $actor = null, array $auditProperties = []): void
     {
@@ -120,8 +121,9 @@ class AccountChanges
             $user->forceFill(['is_active' => false])->save();
             $endedSessions = $this->endSessions($user);
             $user->load('roles');
+            $removedNotifications = $this->staleNotifications->remove($user);
 
-            $this->auditLogger->record(AuditAction::AccountDeactivated, $user, ['roles' => $before, 'ended_sessions' => $endedSessions, ...$auditProperties], $actor);
+            $this->auditLogger->record(AuditAction::AccountDeactivated, $user, ['roles' => $before, 'ended_sessions' => $endedSessions, 'removed_notifications' => $removedNotifications, ...$auditProperties], $actor);
         });
     }
 

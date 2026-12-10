@@ -2,10 +2,12 @@
 
 namespace App\Providers\Filament;
 
+use App\Filament\AvatarProviders\InitialsAvatarProvider;
 use App\Http\Middleware\EnsureAccountHasAccess;
 use App\Http\Middleware\EnsureConfidentialityStatementAccepted;
 use App\Http\Middleware\EnsureTwoFactorIsVerified;
 use App\Http\Middleware\UseIndonesianLocale;
+use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -13,12 +15,15 @@ use Filament\Pages\Dashboard;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\Facades\Vite;
+use Illuminate\Support\HtmlString;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
 
 /**
@@ -35,6 +40,15 @@ class PanelPanelProvider extends PanelProvider
             ->id('panel')
             ->path('panel')
             ->brandName('Folder Kerja SPI')
+            // Tanpa permintaan ke layanan luar (keputusan Langkah 6a): font sistem dan avatar inisial.
+            ->font('Inter', provider: LocalFontProvider::class)
+            ->defaultAvatarProvider(InitialsAvatarProvider::class)
+            // Pengganti dialog 419 bawaan Livewire yang berbahasa Inggris ("This page has expired").
+            ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn (): HtmlString => new HtmlString('<script nonce="'.Vite::cspNonce().'">'
+                ."document.addEventListener('livewire:init', () => Livewire.interceptRequest(({ onError }) => onError(({ response, preventDefault }) => {"
+                .'if (response.status !== 419) { return; } preventDefault();'
+                ."if (confirm('Sesi Anda sudah berakhir. Muat ulang halaman?')) { window.location.reload(); }"
+                .'})));</script>'))
             ->colors([
                 'primary' => Color::Amber,
             ])

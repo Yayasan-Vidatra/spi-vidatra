@@ -23,6 +23,7 @@ enum AuditAction: string
     case TwoFactorReset = 'akun.2fa_direset';
     case AccountDeactivated = 'akun.dinonaktifkan';
     case SessionRevoked = 'akun.sesi_dicabut';
+    case StaleNotificationsRemoved = 'akun.notifikasi_peran_lama_dihapus';
     case ApprovalRequested = 'persetujuan.diajukan';
     case ApprovalApproved = 'persetujuan.disetujui';
     case ApprovalRejected = 'persetujuan.ditolak';
@@ -105,6 +106,7 @@ enum AuditAction: string
             self::TwoFactorReset => 'Mereset 2FA',
             self::AccountDeactivated => 'Menonaktifkan akun',
             self::SessionRevoked => 'Mencabut sesi',
+            self::StaleNotificationsRemoved => 'Menghapus notifikasi peran lama',
             self::ApprovalRequested => 'Mengajukan persetujuan',
             self::ApprovalApproved => 'Menyetujui pengajuan',
             self::ApprovalRejected => 'Menolak pengajuan',

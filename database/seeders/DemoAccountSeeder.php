@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\StaleNotifications;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Seeder;
@@ -27,7 +28,7 @@ use RuntimeException;
  */
 class DemoAccountSeeder extends Seeder
 {
-    public function __construct(private AuditLogger $auditLogger) {}
+    public function __construct(private AuditLogger $auditLogger, private StaleNotifications $staleNotifications) {}
 
     /**
      * Run the database seeds.
@@ -223,6 +224,7 @@ class DemoAccountSeeder extends Seeder
             $context = [
                 'source' => 'DemoAccountSeeder',
                 'environment' => app()->environment(),
+                'removed_notifications' => $this->staleNotifications->remove($user->load('roles')),
             ];
 
             if ($previousRoleLabel !== $roleLabel) {

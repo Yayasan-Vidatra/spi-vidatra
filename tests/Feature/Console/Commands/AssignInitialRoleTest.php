@@ -2,15 +2,21 @@
 
 namespace Tests\Feature\Console\Commands;
 
+use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
 use App\Models\User;
+use App\Notifications\SensitiveActionAlert;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\AssertsAuditLog;
 use Tests\TestCase;
 
 class AssignInitialRoleTest extends TestCase
 {
+    use AssertsAuditLog;
     use LazilyRefreshDatabase;
 
     /**
@@ -43,6 +49,38 @@ class AssignInitialRoleTest extends TestCase
                 && $context['peran'] === $argument);
     }
 
+    public function test_first_bootstrap_is_written_to_the_audit_chain_by_the_system_even_without_alert_recipients(): void
+    {
+        Notification::fake();
+
+        $this->artisan('akun:tetapkan-peran', ['email' => 'admin@vidatra.sch.id', 'peran' => 'super-admin'])->assertSuccessful();
+
+        $user = User::query()->where('email', 'admin@vidatra.sch.id')->sole();
+        $log = $this->assertAuditLogged(AuditAction::AccountRolesChanged, $user);
+        $this->assertNull($log->user_id);
+        $this->assertSame('akun:tetapkan-peran', $log->properties['source']);
+        $this->assertSame('', $log->properties['from']);
+        $this->assertSame('super-admin', $log->properties['to']);
+        $this->assertSame(0, $log->properties['removed_notifications']);
+        Notification::assertNothingSent();
+    }
+
+    public function test_bootstrap_alerts_oversight_and_spi_team_and_removes_notifications_the_new_role_may_not_receive(): void
+    {
+        $overseer = User::factory()->withRole(RoleSlug::DewanPengawas)->create();
+        $auditor = User::factory()->withRole(RoleSlug::AuditorSpi)->create();
+        $user = User::factory()->create(['email' => 'admin@vidatra.sch.id']);
+        $user->notifications()->create(['id' => (string) Str::uuid(), 'type' => SensitiveActionAlert::class, 'data' => ['message' => 'Super Admin masuk dari IP 10.0.0.1.']]);
+        Notification::fake();
+
+        $this->artisan('akun:tetapkan-peran', ['email' => 'admin@vidatra.sch.id', 'peran' => 'super-admin'])->assertSuccessful();
+
+        $this->assertSame(1, $this->assertAuditLogged(AuditAction::AccountRolesChanged, $user)->properties['removed_notifications']);
+        $this->assertSame(0, $user->notifications()->count());
+        Notification::assertSentTo([$overseer, $auditor], SensitiveActionAlert::class, fn (SensitiveActionAlert $alert): bool => str_contains($alert->toArray($overseer)['message'], 'admin@vidatra.sch.id'));
+        Notification::assertNotSentTo($user, SensitiveActionAlert::class);
+    }
+
     public function test_assigns_role_to_existing_account_without_role(): void
     {
         $user = User::factory()->create(['email' => 'admin@vidatra.sch.id']);
@@ -54,9 +92,9 @@ class AssignInitialRoleTest extends TestCase
     }
 
     #[DataProvider('bootstrapRoles')]
-    public function test_refuses_when_the_role_already_has_a_holder(RoleSlug $roleSlug, string $argument): void
+    public function test_refuses_when_the_role_already_has_a_holder(RoleSlug $roleSlug, string $argument, bool $isChair): void
     {
-        User::factory()->withRole($roleSlug)->create();
+        User::factory()->withRole($roleSlug, $isChair)->create();
         Log::spy();
 
         $this->artisan('akun:tetapkan-peran', ['email' => 'kedua@vidatra.sch.id', 'peran' => $argument])

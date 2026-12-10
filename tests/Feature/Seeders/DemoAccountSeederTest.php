@@ -4,9 +4,14 @@ namespace Tests\Feature\Seeders;
 
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
+use App\Models\Assignment;
+use App\Models\DocumentRequest;
 use App\Models\Unit;
 use App\Models\User;
+use App\Notifications\DocumentRequestReceived;
+use App\Notifications\SensitiveActionAlert;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\DataProvider;
 use RuntimeException;
 use Tests\Concerns\AssertsAuditLog;
@@ -72,6 +77,7 @@ class DemoAccountSeederTest extends TestCase
             'to_unit' => null,
             'source' => 'DemoAccountSeeder',
             'environment' => $environment,
+            'removed_notifications' => 0,
         ]);
         $this->assertAuditLogged(AuditAction::DemoRoleAssigned, $dewanPengawas);
     }
@@ -93,6 +99,7 @@ class DemoAccountSeederTest extends TestCase
             'to_unit' => null,
             'source' => 'DemoAccountSeeder',
             'environment' => 'local',
+            'removed_notifications' => 0,
         ]);
     }
 
@@ -114,6 +121,7 @@ class DemoAccountSeederTest extends TestCase
             'to_unit' => 'SMP',
             'source' => 'DemoAccountSeeder',
             'environment' => 'local',
+            'removed_notifications' => 0,
         ]);
     }
 
@@ -131,8 +139,25 @@ class DemoAccountSeederTest extends TestCase
             'to_unit' => 'SMA',
             'source' => 'DemoAccountSeeder',
             'environment' => 'local',
+            'removed_notifications' => 0,
         ]);
         $this->assertDatabaseMissing('audit_logs', ['action' => AuditAction::DemoRoleAssigned->value]);
+    }
+
+    public function test_changing_the_role_removes_notifications_the_new_role_may_not_receive(): void
+    {
+        $user = User::factory()->withRole(RoleSlug::DewanPengawas)->create(['email' => 'siti@vidatra.sch.id']);
+        $ownUnitRequest = DocumentRequest::factory()->for(Assignment::factory()->state(['unit_id' => $this->unit('SMP')->id]))->create();
+        $otherUnitRequest = DocumentRequest::factory()->for(Assignment::factory()->state(['unit_id' => $this->unit('SD')->id]))->create();
+        $notify = fn (string $type, array $data) => $user->notifications()->create(['id' => (string) Str::uuid(), 'type' => $type, 'data' => $data]);
+        $notify(SensitiveActionAlert::class, ['message' => 'Super Admin masuk dari IP 10.0.0.1.']);
+        $notify(DocumentRequestReceived::class, ['document_request_id' => $otherUnitRequest->id, 'message' => 'Permintaan SD']);
+        $kept = $notify(DocumentRequestReceived::class, ['document_request_id' => $ownUnitRequest->id, 'message' => 'Permintaan SMP']);
+
+        $this->runSeederIn('local', 'siti@vidatra.sch.id:pic-unit:SMP');
+
+        $this->assertSame(2, $this->assertAuditLogged(AuditAction::DemoRoleAssigned, $user)->properties['removed_notifications']);
+        $this->assertSame([$kept->id], $user->notifications()->pluck('id')->all());
     }
 
     public function test_running_again_does_not_log_an_unchanged_role_or_unit_twice(): void
