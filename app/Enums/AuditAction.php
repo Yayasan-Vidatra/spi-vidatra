@@ -79,6 +79,7 @@ enum AuditAction: string
     case ShareApproved = 'berbagi.disetujui';
     case ShareRejected = 'berbagi.ditolak';
     case ShareRevoked = 'berbagi.dicabut';
+    case ShareCancelled = 'berbagi.dibatalkan';
     case ShareExpired = 'berbagi.kedaluwarsa';
 
     /**
@@ -145,6 +146,7 @@ enum AuditAction: string
             self::ShareApproved => 'Menyetujui berbagi',
             self::ShareRejected => 'Menolak berbagi',
             self::ShareRevoked => 'Mencabut berbagi',
+            self::ShareCancelled => 'Membatalkan pengajuan berbagi',
             self::ShareExpired => 'Berbagi kedaluwarsa',
             self::FileUploaded => 'Mengunggah',
             self::FileVersionAdded => 'Mengunggah versi baru',

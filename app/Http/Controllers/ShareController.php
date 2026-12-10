@@ -49,13 +49,17 @@ class ShareController extends Controller
     {
         Gate::authorize('revoke', $share);
 
-        DB::transaction(function () use ($request, $share, $auditLogger): void {
+        $wasPending = $share->status === ShareStatus::Menunggu;
+
+        DB::transaction(function () use ($request, $share, $auditLogger, $wasPending): void {
             $share->end(ShareStatus::Dicabut, $request->user());
 
-            $auditLogger->record(AuditAction::ShareRevoked, $share, $share->auditProperties());
+            $auditLogger->record($wasPending ? AuditAction::ShareCancelled : AuditAction::ShareRevoked, $share, $share->auditProperties());
         });
 
-        Inertia::flash('success', "Akses {$share->recipientLabel()} dicabut.");
+        Inertia::flash('success', $wasPending
+            ? "Pengajuan berbagi kepada {$share->recipientLabel()} dibatalkan."
+            : "Akses {$share->recipientLabel()} dicabut.");
 
         return back();
     }

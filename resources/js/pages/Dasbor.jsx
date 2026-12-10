@@ -211,8 +211,7 @@ function AssignmentsByUnit({ units }) {
                                     <li key={assignment.id}>
                                         <Link href={assignment.url} className="underline">
                                             {assignment.code}
-                                        </Link>{' '}
-                                        <span className="text-gray-600">{assignment.title}</span>
+                                        </Link>
                                     </li>
                                 ))}
                             </ul>
@@ -312,8 +311,7 @@ function Assignments({ assignments }) {
                             <td className="py-2 pr-3">
                                 <Link href={assignment.url} className="font-medium underline">
                                     {assignment.code}
-                                </Link>{' '}
-                                <span className="text-gray-600">{assignment.title}</span>
+                                </Link>
                             </td>
                             <td className="py-2 pr-3">{assignment.unit}</td>
                             <td className={`py-2 pr-3 ${assignment.overdue_count > 0 ? 'font-medium text-red-700' : 'text-gray-600'}`}>

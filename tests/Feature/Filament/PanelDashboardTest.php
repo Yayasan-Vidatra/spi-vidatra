@@ -84,6 +84,19 @@ class PanelDashboardTest extends TestCase
         $this->assertSame(2, $stats['Auditor SPI']);
         $this->assertSame(1, $stats['Nonaktif']);
         $this->assertSame(1, $stats['Super Admin']);
+        $this->assertSame(3, $stats['Total aktif']);
+    }
+
+    public function test_account_summary_counts_an_account_with_two_roles_once_in_the_total(): void
+    {
+        User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->create();
+
+        Livewire::test(AccountSummary::class)->assertSee('Satu akun bisa memegang dua peran');
+
+        $stats = collect((fn (): array => $this->getStats())->call(new AccountSummary))->mapWithKeys(fn (Stat $stat): array => [$stat->getLabel() => $stat->getValue()]);
+        $this->assertSame(1, $stats['Kepala SPI']);
+        $this->assertSame(1, $stats['Auditor SPI']);
+        $this->assertSame(2, $stats['Total aktif']);
     }
 
     public function test_log_status_shows_the_last_verification(): void

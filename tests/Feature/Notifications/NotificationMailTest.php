@@ -109,6 +109,7 @@ class NotificationMailTest extends TestCase
         $this->assertSame(['Permintaan dokumen baru dari SPI: 2 dokumen, tenggat 15 Januari 2027.'], $mail->introLines);
         $this->assertSame(route('notifikasi.buka', $notification->id), $mail->actionUrl);
         $this->assertStringStartsWith('http', $mail->actionUrl);
+        $this->assertStringContainsString('lang="id"', $html);
         $this->assertStringContainsString('Buka di aplikasi', $html);
         $this->assertStringContainsString('Surel otomatis, jangan dibalas.', $html);
         $this->assertStringContainsString('Salam,', $html);

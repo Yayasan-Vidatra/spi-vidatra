@@ -259,13 +259,31 @@ class ShareControllerTest extends TestCase
         $folder = Folder::factory()->for(Assignment::factory()->withAuditor($auditor))->create();
         $share = Share::factory()->of($folder)->toUser($recipient)->create(['shared_by' => $auditor->id]);
 
-        $this->actingAsVerified($auditor)->delete(route('bagikan.destroy', $share))->assertRedirect();
+        $this->actingAsVerified($auditor)->delete(route('bagikan.destroy', $share))
+            ->assertRedirect()
+            ->assertInertiaFlash('success', "Akses {$share->recipientLabel()} dicabut.");
 
         $share->refresh();
         $this->assertSame(ShareStatus::Dicabut, $share->status);
         $this->assertSame($auditor->id, $share->ended_by);
         $this->assertAuditLogged(AuditAction::ShareRevoked, $share, user: $auditor);
         $this->actingAsVerified($recipient)->get(route('penugasan.show', $folder->assignment_id))->assertForbidden();
+    }
+
+    public function test_sharer_cancels_a_share_still_awaiting_approval_and_it_is_logged_as_a_cancellation(): void
+    {
+        $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
+        $folder = Folder::factory()->for(Assignment::factory()->withAuditor($auditor))->create();
+        $share = Share::factory()->of($folder)->toUser($this->userWithRole(RoleSlug::PengurusYayasan))->pending()->create(['shared_by' => $auditor->id]);
+
+        $this->actingAsVerified($auditor)->delete(route('bagikan.destroy', $share))
+            ->assertRedirect()
+            ->assertInertiaFlash('success', "Pengajuan berbagi kepada {$share->recipientLabel()} dibatalkan.");
+
+        $this->assertSame(ShareStatus::Dicabut, $share->refresh()->status);
+        $this->assertAuditLogged(AuditAction::ShareCancelled, $share, user: $auditor);
+        $this->assertDatabaseMissing('audit_logs', ['action' => AuditAction::ShareRevoked->value]);
+        $this->assertSame('Membatalkan pengajuan berbagi', AuditAction::ShareCancelled->label());
     }
 
     public function test_other_auditors_cannot_revoke_a_share(): void

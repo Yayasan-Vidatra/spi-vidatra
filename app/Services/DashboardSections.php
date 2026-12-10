@@ -83,9 +83,9 @@ class DashboardSections
     }
 
     /**
-     * Penugasan aktif dikelompokkan per unit (Dewan Pengawas).
+     * Penugasan aktif dikelompokkan per unit (Dewan Pengawas). Judul tidak dikirim: kode sudah memuatnya.
      *
-     * @return list<array{unit: string, assignments: list<array{id: int, code: string, title: string, url: string}>}>
+     * @return list<array{unit: string, assignments: list<array{id: int, code: string, url: string}>}>
      */
     public function activeAssignmentsByUnit(): array
     {
@@ -102,7 +102,6 @@ class DashboardSections
                 'assignments' => $assignments->map(fn (Assignment $assignment): array => [
                     'id' => $assignment->id,
                     'code' => $assignment->code,
-                    'title' => $assignment->title,
                     'url' => route('penugasan.show', $assignment),
                 ])->values()->all(),
             ])
@@ -113,7 +112,7 @@ class DashboardSections
     /**
      * Penugasan aktif yang boleh dilihat pengguna, dengan jumlah slot terlambat dan slot yang menunggu diperiksa.
      *
-     * @return list<array{id: int, code: string, title: string, unit: string, overdue_count: int, awaiting_review_count: int, url: string}>
+     * @return list<array{id: int, code: string, unit: string, overdue_count: int, awaiting_review_count: int, url: string}>
      */
     public function activeAssignments(User $user, CarbonImmutable $today): array
     {
@@ -131,7 +130,6 @@ class DashboardSections
             ->map(fn (Assignment $assignment): array => [
                 'id' => $assignment->id,
                 'code' => $assignment->code,
-                'title' => $assignment->title,
                 'unit' => $assignment->unit->name,
                 'overdue_count' => (int) $assignment->overdue_count,
                 'awaiting_review_count' => (int) $assignment->awaiting_review_count,
