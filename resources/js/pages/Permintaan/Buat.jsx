@@ -1,13 +1,12 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { useRef, useState } from 'react';
+import Alert from '../../components/Alert';
+import Button from '../../components/Button';
+import Card from '../../components/Card';
 import DueDateWarning from '../../components/DueDateWarning';
+import Field, { Input, Select, Textarea } from '../../components/Field';
+import PageHeader from '../../components/PageHeader';
 import AppLayout from '../../layouts/AppLayout';
-
-const inputClass = 'mt-1 w-full rounded-md border px-3 py-2 text-sm';
-
-function FieldError({ message }) {
-    return message ? <p className="mt-1 text-sm text-red-600">{message}</p> : null;
-}
 
 /**
  * Error for a list field: the field itself or any of its entries, e.g. items.0.formats.1.
@@ -20,51 +19,42 @@ function ItemFields({ index, formatGroups, selectedFormats, onToggleFormat, erro
     const prefix = `items[${index}]`;
 
     return (
-        <fieldset className="space-y-3 rounded-md border p-4">
-            <div className="flex items-center justify-between">
-                <legend className="text-sm font-medium">Dokumen {index + 1}</legend>
+        <fieldset className="flex min-w-0 flex-col gap-4 rounded-kontrol border border-garis p-4 max-md:p-3">
+            <div className="flex items-center justify-between gap-3">
+                <legend className="text-isi font-semibold">Dokumen {index + 1}</legend>
                 {canRemove && (
-                    <button type="button" onClick={onRemove} className="text-xs font-medium text-red-700 underline">
+                    <button type="button" onClick={onRemove} className="min-h-8 cursor-pointer text-isi font-medium text-bahaya hover:underline">
                         Hapus
                     </button>
                 )}
             </div>
 
-            <div>
-                <label htmlFor={`item-${index}-name`} className="text-sm">
-                    Nama dokumen
-                </label>
-                <input id={`item-${index}-name`} name={`${prefix}[name]`} maxLength={150} placeholder="Laporan kas Oktober" className={inputClass} />
-                <FieldError message={errors[`items.${index}.name`]} />
-            </div>
+            <Field label="Nama dokumen" error={errors[`items.${index}.name`]}>
+                <Input name={`${prefix}[name]`} maxLength={150} placeholder="Laporan kas Oktober" />
+            </Field>
 
-            <div>
-                <label htmlFor={`item-${index}-description`} className="text-sm">
-                    Keterangan (opsional)
-                </label>
-                <textarea id={`item-${index}-description`} name={`${prefix}[description]`} maxLength={1000} rows={2} className={inputClass} />
-                <FieldError message={errors[`items.${index}.description`]} />
-            </div>
+            <Field label="Keterangan (opsional)" error={errors[`items.${index}.description`]}>
+                <Textarea name={`${prefix}[description]`} maxLength={1000} rows={2} />
+            </Field>
 
-            <div>
-                <p className="text-sm">Format yang diterima</p>
-                <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+            <Field as="div" label="Format yang diterima" error={listError(errors, `items.${index}.formats`)}>
+                <div className="flex flex-wrap gap-x-5 gap-y-2 font-normal">
                     {formatGroups.map((group) => (
-                        <label key={group.key} className="flex items-center gap-1.5 text-sm">
+                        <label key={group.key} className="flex min-h-8 items-center gap-2 text-isi">
                             <input
                                 type="checkbox"
+                                className="size-4 accent-aksen"
                                 name={`${prefix}[formats][]`}
                                 value={group.key}
                                 checked={selectedFormats.includes(group.key)}
                                 onChange={(event) => onToggleFormat(group.key, event.target.checked)}
                             />
                             {group.label}
-                            <span className="text-xs text-gray-500">({group.extensions.map((extension) => `.${extension}`).join(', ')})</span>
+                            <span className="text-ket text-teks-3">({group.extensions.map((extension) => `.${extension}`).join(', ')})</span>
                         </label>
                     ))}
                 </div>
-                <FieldError message={listError(errors, `items.${index}.formats`)} />
-            </div>
+            </Field>
         </fieldset>
     );
 }
@@ -101,55 +91,42 @@ export default function Buat({ assignment, units, defaultUnitId, formatGroups, m
     };
 
     return (
-        <AppLayout>
+        <AppLayout rapat>
             <Head title={`Buat permintaan · ${assignment.code}`} />
-            <div className="mx-auto max-w-2xl">
-                <Link href={`/penugasan/${assignment.id}/permintaan`} className="text-sm text-gray-600 underline">
-                    Kembali ke daftar permintaan
-                </Link>
-                <h1 className="mt-4 text-2xl font-semibold">Buat permintaan dokumen</h1>
-                <p className="mt-2 text-sm text-gray-600">
-                    Setiap dokumen menjadi slot unggah di folder 02 Permintaan Dokumen. Semua PIC unit tujuan diberi tahu.
-                </p>
+            <PageHeader
+                breadcrumb={[
+                    { label: 'Penugasan', href: '/penugasan' },
+                    { label: assignment.code, href: `/penugasan/${assignment.id}` },
+                    { label: 'Permintaan dokumen', href: `/penugasan/${assignment.id}/permintaan` },
+                    { label: 'Buat permintaan dokumen' },
+                ]}
+                title="Buat permintaan dokumen"
+                description="Setiap dokumen menjadi slot unggah di folder 02 Permintaan Dokumen. Semua PIC unit tujuan diberi tahu."
+            />
 
-                <Form action={`/penugasan/${assignment.id}/permintaan`} method="post" className="mt-6 space-y-5 rounded-lg border bg-white p-6">
+            <Card padded className="max-w-[720px]">
+                <Form action={`/penugasan/${assignment.id}/permintaan`} method="post" className="flex flex-col gap-5">
                     {({ errors, processing }) => (
                         <>
-                            <div className="grid gap-4 sm:grid-cols-2">
-                                <div>
-                                    <label htmlFor="unit_id" className="text-sm font-medium">
-                                        Unit tujuan
-                                    </label>
-                                    <select id="unit_id" name="unit_id" defaultValue={defaultUnitId} className={inputClass}>
+                            <div className="grid gap-5 md:grid-cols-2">
+                                <Field label="Unit tujuan" error={errors.unit_id}>
+                                    <Select name="unit_id" defaultValue={defaultUnitId}>
                                         {units.map((unit) => (
                                             <option key={unit.id} value={unit.id}>
                                                 {unit.code} · {unit.name}
                                                 {unit.pic_count === 0 ? ' (belum ada PIC)' : ''}
                                             </option>
                                         ))}
-                                    </select>
-                                    <FieldError message={errors.unit_id} />
-                                </div>
-                                <div>
-                                    <label htmlFor="due_date" className="text-sm font-medium">
-                                        Tenggat
-                                    </label>
-                                    <input
-                                        id="due_date"
-                                        name="due_date"
-                                        type="date"
-                                        min={today}
-                                        onChange={(event) => setDueDate(event.target.value)}
-                                        className={inputClass}
-                                    />
-                                    <p className="mt-1 text-xs text-gray-500">Berlaku sampai pukul 23.59 WITA.</p>
+                                    </Select>
+                                </Field>
+                                <Field label="Tenggat" hint="Berlaku sampai pukul 23.59 WITA." error={errors.due_date}>
+                                    <Input name="due_date" type="date" min={today} onChange={(event) => setDueDate(event.target.value)} />
                                     <DueDateWarning date={dueDate} holidays={holidays} />
-                                    <FieldError message={errors.due_date} />
-                                </div>
+                                </Field>
                             </div>
 
-                            <div className="space-y-3">
-                                <p className="text-sm font-medium">Dokumen yang diminta</p>
+                            <div className="flex flex-col gap-3">
+                                <p className="text-isi font-medium">Dokumen yang diminta</p>
                                 {rows.map((row, index) => (
                                     <ItemFields
                                         key={row.id}
@@ -162,25 +139,21 @@ export default function Buat({ assignment, units, defaultUnitId, formatGroups, m
                                         onRemove={() => removeRow(row.id)}
                                     />
                                 ))}
-                                <FieldError message={errors.items} />
+                                {errors.items && <Alert>{errors.items}</Alert>}
                                 {rows.length < maxItems && (
-                                    <button type="button" onClick={addRow} className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-gray-100">
+                                    <Button size="sm" variant="secondary" className="self-start" onClick={addRow}>
                                         Tambah dokumen
-                                    </button>
+                                    </Button>
                                 )}
                             </div>
 
-                            <button
-                                type="submit"
-                                disabled={processing}
-                                className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
-                            >
+                            <Button type="submit" full className="self-start" disabled={processing}>
                                 Buat permintaan
-                            </button>
+                            </Button>
                         </>
                     )}
                 </Form>
-            </div>
+            </Card>
         </AppLayout>
     );
 }

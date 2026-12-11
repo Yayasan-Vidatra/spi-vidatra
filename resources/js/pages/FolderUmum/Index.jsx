@@ -1,45 +1,44 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import ClassificationBadge from '../../components/ClassificationBadge';
+import EmptyState from '../../components/EmptyState';
 import FolderFiles from '../../components/FolderFiles';
+import FolderNav from '../../components/FolderNav';
+import PageHeader from '../../components/PageHeader';
 import AppLayout from '../../layouts/AppLayout';
 
 export default function Index({ folders, selectedFolder, uploadRules }) {
+    const selected = folders.find((folder) => folder.id === selectedFolder?.id);
+
     return (
         <AppLayout>
             <Head title="Regulasi dan Templat" />
-            <h1 className="text-2xl font-semibold">Regulasi dan Templat</h1>
-            <p className="mt-1 text-sm text-gray-600">Peraturan yayasan, SOP, piagam audit, dan format kerja SPI. Dikelola oleh Kepala SPI.</p>
+            <PageHeader title="Regulasi dan Templat" description="Peraturan yayasan, SOP, piagam audit, dan format kerja SPI. Dikelola oleh Kepala SPI." />
 
             {folders.length === 0 ? (
-                <p className="mt-6 text-sm text-gray-500">Belum ada folder yang bisa Anda lihat.</p>
+                <EmptyState icon="folder" description="Belum ada folder yang bisa Anda lihat." />
             ) : (
-                <>
-                    <nav className="mt-6 flex flex-wrap gap-2 border-b" aria-label="Folder umum">
-                        {folders.map((folder) => {
-                            const isSelected = folder.id === selectedFolder?.id;
-
-                            return (
-                                <Link
-                                    key={folder.id}
-                                    href={`/folder-umum?folder=${folder.id}`}
-                                    only={['selectedFolder']}
-                                    preserveState
-                                    aria-current={isSelected ? 'page' : undefined}
-                                    className={`-mb-px inline-flex items-center gap-2 border-b-2 px-3 py-2 text-sm font-medium ${
-                                        isSelected ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-600 hover:text-gray-900'
-                                    }`}
-                                >
-                                    {folder.name}
-                                    <ClassificationBadge value={folder.classification} label={folder.classification_label} />
-                                </Link>
-                            );
-                        })}
-                    </nav>
-
-                    <section className="mt-4 rounded-lg border bg-white p-4">
-                        <FolderFiles folder={selectedFolder} uploadRules={uploadRules} />
-                    </section>
-                </>
+                <div className="flex flex-wrap items-start gap-6">
+                    <FolderNav
+                        label="Folder umum"
+                        items={folders.map((folder) => ({
+                            id: folder.id,
+                            label: folder.name,
+                            href: `/folder-umum?folder=${folder.id}`,
+                            depth: 0,
+                            aside: <ClassificationBadge value={folder.classification} label={folder.classification_label} />,
+                            asideText: folder.classification_label,
+                        }))}
+                        activeId={selectedFolder?.id}
+                        visit={{ only: ['selectedFolder'], preserveState: true }}
+                    />
+                    <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
+                        <FolderFiles
+                            folder={selectedFolder}
+                            uploadRules={uploadRules}
+                            badge={selected && <ClassificationBadge value={selected.classification} label={selected.classification_label} />}
+                        />
+                    </div>
+                </div>
             )}
         </AppLayout>
     );

@@ -40,3 +40,16 @@ export function InfoRow({ label, children, className = '' }) {
         </div>
     );
 }
+
+/**
+ * Panel formulir sebaris di dalam kartu (catat, ubah, konfirmasi): latar redup, garis, radius 8px.
+ */
+export function FormPanel({ as: Tag = 'div', tone, className = '', children, ...props }) {
+    const toneClass = tone === 'bahaya' ? 'border-bahaya-garis bg-bahaya-latar' : 'border-garis bg-permukaan-redup';
+
+    return (
+        <Tag className={`flex flex-col gap-3 rounded-kontrol border p-4 max-md:p-3 ${toneClass} ${className}`} {...props}>
+            {children}
+        </Tag>
+    );
+}

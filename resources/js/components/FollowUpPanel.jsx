@@ -1,49 +1,52 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
+import Badge from './Badge';
+import Button from './Button';
+import Card, { CardHeader, FormPanel } from './Card';
+import Field, { Input, Select, Textarea } from './Field';
 
-const inputClass = 'mt-1 w-full rounded-md border px-2 py-1.5 text-sm';
-const primaryButton = 'rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50';
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' });
+
+function FormButtons({ processing, label, onCancel }) {
+    return (
+        <div className="flex flex-wrap gap-2">
+            <Button type="submit" size="sm" disabled={processing}>
+                {label}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={onCancel}>
+                Batal
+            </Button>
+        </div>
+    );
+}
 
 function RecordForm({ assignmentId, types, onDone }) {
     const [type, setType] = useState(types[0].value);
     const selected = types.find((option) => option.value === type);
 
     return (
-        <Form action={`/penugasan/${assignmentId}/tindak-lanjut`} method="post" className="mt-3 space-y-2 rounded-md border bg-gray-50 p-3" onSuccess={onDone}>
+        <Form action={`/penugasan/${assignmentId}/tindak-lanjut`} method="post" onSuccess={onDone}>
             {({ errors, processing }) => (
-                <>
-                    <label className="block text-sm">
-                        Jenis
-                        <select name="type" value={type} onChange={(event) => setType(event.target.value)} className={inputClass}>
+                <FormPanel>
+                    <Field label="Jenis">
+                        <Select name="type" value={type} onChange={(event) => setType(event.target.value)}>
                             {types.map((option) => (
                                 <option key={option.value} value={option.value}>
                                     {option.label} ({option.term_label})
                                 </option>
                             ))}
-                        </select>
-                    </label>
+                        </Select>
+                    </Field>
                     {type === 'temuan_risiko_tinggi' && (
-                        <label className="block text-sm">
-                            Judul singkat temuan
-                            <input name="title" maxLength={255} className={inputClass} />
-                        </label>
+                        <Field label="Judul singkat temuan" error={errors.title}>
+                            <Input name="title" maxLength={255} />
+                        </Field>
                     )}
-                    {errors.title && <p className="text-sm text-red-600">{errors.title}</p>}
-                    <label className="block text-sm">
-                        {selected.delivered_label}
-                        <input type="date" name="delivered_on" max={today()} className={inputClass} />
-                    </label>
-                    {errors.delivered_on && <p className="text-sm text-red-600">{errors.delivered_on}</p>}
-                    <div className="flex gap-2">
-                        <button type="submit" disabled={processing} className={primaryButton}>
-                            Catat
-                        </button>
-                        <button type="button" onClick={onDone} className="text-sm text-gray-700 underline">
-                            Batal
-                        </button>
-                    </div>
-                </>
+                    <Field label={selected.delivered_label} error={errors.delivered_on}>
+                        <Input type="date" name="delivered_on" max={today()} />
+                    </Field>
+                    <FormButtons processing={processing} label="Catat" onCancel={onDone} />
+                </FormPanel>
             )}
         </Form>
     );
@@ -51,40 +54,22 @@ function RecordForm({ assignmentId, types, onDone }) {
 
 function EditForm({ assignmentId, followUp, onDone }) {
     return (
-        <Form
-            action={`/penugasan/${assignmentId}/tindak-lanjut/${followUp.id}`}
-            method="patch"
-            className="mt-2 space-y-2 rounded-md border bg-gray-50 p-3"
-            onSuccess={onDone}
-        >
+        <Form action={`/penugasan/${assignmentId}/tindak-lanjut/${followUp.id}`} method="patch" onSuccess={onDone}>
             {({ errors, processing }) => (
-                <>
+                <FormPanel>
                     {followUp.title !== null && (
-                        <label className="block text-sm">
-                            Judul singkat temuan
-                            <input name="title" defaultValue={followUp.title} maxLength={255} className={inputClass} />
-                        </label>
+                        <Field label="Judul singkat temuan" error={errors.title}>
+                            <Input name="title" defaultValue={followUp.title} maxLength={255} />
+                        </Field>
                     )}
-                    {errors.title && <p className="text-sm text-red-600">{errors.title}</p>}
-                    <label className="block text-sm">
-                        {followUp.delivered_label}
-                        <input type="date" name="delivered_on" defaultValue={followUp.delivered_on} max={today()} className={inputClass} />
-                    </label>
-                    {errors.delivered_on && <p className="text-sm text-red-600">{errors.delivered_on}</p>}
-                    <label className="block text-sm">
-                        Alasan perubahan (wajib, tercatat di log)
-                        <textarea name="reason" rows={2} maxLength={500} className={inputClass} />
-                    </label>
-                    {errors.reason && <p className="text-sm text-red-600">{errors.reason}</p>}
-                    <div className="flex gap-2">
-                        <button type="submit" disabled={processing} className={primaryButton}>
-                            Simpan
-                        </button>
-                        <button type="button" onClick={onDone} className="text-sm text-gray-700 underline">
-                            Batal
-                        </button>
-                    </div>
-                </>
+                    <Field label={followUp.delivered_label} error={errors.delivered_on}>
+                        <Input type="date" name="delivered_on" defaultValue={followUp.delivered_on} max={today()} />
+                    </Field>
+                    <Field label="Alasan perubahan (wajib, tercatat di log)" error={errors.reason}>
+                        <Textarea name="reason" rows={2} maxLength={500} />
+                    </Field>
+                    <FormButtons processing={processing} label="Simpan" onCancel={onDone} />
+                </FormPanel>
             )}
         </Form>
     );
@@ -92,31 +77,29 @@ function EditForm({ assignmentId, followUp, onDone }) {
 
 function CompleteForm({ assignmentId, followUp, onDone }) {
     return (
-        <Form
-            action={`/penugasan/${assignmentId}/tindak-lanjut/${followUp.id}/selesai`}
-            method="post"
-            className="mt-2 space-y-2 rounded-md border bg-gray-50 p-3"
-            onSuccess={onDone}
-        >
+        <Form action={`/penugasan/${assignmentId}/tindak-lanjut/${followUp.id}/selesai`} method="post" onSuccess={onDone}>
             {({ errors, processing }) => (
-                <>
-                    <label className="block text-sm">
-                        Tanggal selesai
-                        <input type="date" name="completed_on" defaultValue={today()} min={followUp.delivered_on} max={today()} className={inputClass} />
-                    </label>
-                    {errors.completed_on && <p className="text-sm text-red-600">{errors.completed_on}</p>}
-                    <div className="flex gap-2">
-                        <button type="submit" disabled={processing} className={primaryButton}>
-                            Tandai selesai
-                        </button>
-                        <button type="button" onClick={onDone} className="text-sm text-gray-700 underline">
-                            Batal
-                        </button>
-                    </div>
-                </>
+                <FormPanel>
+                    <Field label="Tanggal selesai" error={errors.completed_on}>
+                        <Input type="date" name="completed_on" defaultValue={today()} min={followUp.delivered_on} max={today()} />
+                    </Field>
+                    <FormButtons processing={processing} label="Tandai selesai" onCancel={onDone} />
+                </FormPanel>
             )}
         </Form>
     );
+}
+
+function StatusBadge({ followUp }) {
+    if (followUp.completed_on) {
+        return <Badge tone="sukses">Selesai {followUp.completed_on}</Badge>;
+    }
+
+    if (followUp.is_overdue) {
+        return <Badge tone="bahaya">Melewati tenggat{followUp.is_escalated && ', diteruskan ke Dewan Pengawas'}</Badge>;
+    }
+
+    return <Badge tone="netral">Berjalan</Badge>;
 }
 
 /**
@@ -127,62 +110,56 @@ export default function FollowUpPanel({ assignmentId, followUps, types, canManag
     const [open, setOpen] = useState(null);
 
     return (
-        <section className="rounded-lg border bg-white p-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-semibold">Tindak lanjut (tenggat Piagam)</h2>
-                {canManage && open !== 'new' && (
-                    <button type="button" onClick={() => setOpen('new')} className="rounded-md border px-3 py-1 text-sm font-medium hover:bg-gray-100">
-                        Catat tindak lanjut
-                    </button>
-                )}
-            </div>
-            <p className="mt-1 text-xs text-gray-600">
-                Tanggapan rancangan LHA 10 hari kerja, rencana aksi 30 hari kalender sejak LHA final, dan temuan berisiko tinggi 10 hari kerja sejak
-                disampaikan ke unit. Yang belum selesai sesudah tenggat diteruskan ke Dewan Pengawas.
+        <Card padded>
+            <CardHeader
+                inset
+                title="Tindak lanjut (tenggat Piagam)"
+                actions={
+                    canManage &&
+                    open !== 'new' && (
+                        <Button variant="ghost" onClick={() => setOpen('new')}>
+                            Catat tindak lanjut
+                        </Button>
+                    )
+                }
+            />
+            <p className="text-ket leading-normal text-teks-3">
+                Tanggapan rancangan LHA 10 hari kerja, rencana aksi 30 hari kalender sejak LHA final, dan temuan berisiko tinggi 10 hari kerja sejak disampaikan ke unit. Yang belum
+                selesai sesudah tenggat diteruskan ke Dewan Pengawas.
             </p>
             {open === 'new' && <RecordForm assignmentId={assignmentId} types={types} onDone={() => setOpen(null)} />}
 
             {followUps.length === 0 ? (
-                <p className="mt-3 text-sm text-gray-600">Belum ada tindak lanjut yang dicatat.</p>
+                <p className="text-isi text-teks-3">Belum ada tindak lanjut yang dicatat.</p>
             ) : (
-                <ul className="mt-3 divide-y border-t text-sm">
+                <ul className="flex flex-col divide-y divide-garis-dalam border-t border-garis-dalam text-isi">
                     {followUps.map((followUp) => (
-                        <li key={followUp.id} className="py-2">
-                            <div className="flex flex-wrap items-start justify-between gap-2">
-                                <div>
-                                    <p className="font-medium">{followUp.label}</p>
-                                    <p className="text-xs text-gray-600">
+                        <li key={followUp.id} className="flex flex-col gap-3 py-3">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                                <span className="flex min-w-0 flex-col gap-0.5">
+                                    <span className="font-medium">{followUp.label}</span>
+                                    <span className="text-ket text-teks-3">
                                         {followUp.delivered_label} {followUp.delivered_on} · tenggat {followUp.due_on} ({followUp.term_label})
-                                    </p>
-                                    <p className="text-xs">
-                                        {followUp.completed_on ? (
-                                            <span className="text-green-700">Selesai {followUp.completed_on}</span>
-                                        ) : followUp.is_overdue ? (
-                                            <span className="text-red-700">
-                                                Melewati tenggat{followUp.is_escalated && ', diteruskan ke Dewan Pengawas'}
-                                            </span>
-                                        ) : (
-                                            <span className="text-gray-600">Berjalan</span>
-                                        )}
-                                    </p>
-                                </div>
-                                {canManage && !followUp.completed_on && (
-                                    <div className="flex gap-3 text-xs">
-                                        <button type="button" onClick={() => setOpen(`edit-${followUp.id}`)} className="underline">
-                                            Ubah tanggal
-                                        </button>
-                                        <button type="button" onClick={() => setOpen(`done-${followUp.id}`)} className="underline">
-                                            Tandai selesai
-                                        </button>
-                                    </div>
-                                )}
+                                    </span>
+                                </span>
+                                <StatusBadge followUp={followUp} />
                             </div>
+                            {canManage && !followUp.completed_on && (
+                                <div className="flex flex-wrap gap-4">
+                                    <Button variant="ghost" onClick={() => setOpen(`edit-${followUp.id}`)}>
+                                        Ubah tanggal
+                                    </Button>
+                                    <Button variant="ghost" onClick={() => setOpen(`done-${followUp.id}`)}>
+                                        Tandai selesai
+                                    </Button>
+                                </div>
+                            )}
                             {open === `edit-${followUp.id}` && <EditForm assignmentId={assignmentId} followUp={followUp} onDone={() => setOpen(null)} />}
                             {open === `done-${followUp.id}` && <CompleteForm assignmentId={assignmentId} followUp={followUp} onDone={() => setOpen(null)} />}
                         </li>
                     ))}
                 </ul>
             )}
-        </section>
+        </Card>
     );
 }

@@ -18,3 +18,10 @@ export function formatBytes(bytes) {
 export function formatDateTime(isoString) {
     return new Date(isoString).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' });
 }
+
+/**
+ * Tanggal Y-m-d dari server sebagai "30 Nov 2026".
+ */
+export function formatDate(dateString) {
+    return new Date(`${dateString}T00:00:00`).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+}

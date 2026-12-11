@@ -1,20 +1,26 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
+import Alert from '../../components/Alert';
+import Badge from '../../components/Badge';
+import Button, { buttonClass } from '../../components/Button';
+import Card, { CardHeader } from '../../components/Card';
 import ClassificationBadge from '../../components/ClassificationBadge';
+import EmptyState from '../../components/EmptyState';
 import EncryptionStatusBadge from '../../components/EncryptionStatusBadge';
+import Field, { Select, Textarea } from '../../components/Field';
 import { formatBytes, formatDateTime } from '../../components/fileFormat';
+import Modal from '../../components/Modal';
+import PageHeader from '../../components/PageHeader';
 import ScanStatusBadge from '../../components/ScanStatusBadge';
 import SharePanel from '../../components/SharePanel';
 import AppLayout from '../../layouts/AppLayout';
 
-const primaryButton = 'rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50';
-
 function Preview({ preview, file, currentVersion }) {
     if (preview) {
         return preview.type === 'pdf' ? (
-            <iframe src={preview.url} title={`Pratinjau ${file.name}`} className="h-[70vh] w-full rounded-md border" />
+            <iframe src={preview.url} title={`Pratinjau ${file.name}`} className="h-[70vh] w-full rounded-kontrol border border-garis" />
         ) : (
-            <img src={preview.url} alt={`Pratinjau ${file.name}`} className="max-h-[70vh] w-auto rounded-md border" />
+            <img src={preview.url} alt={`Pratinjau ${file.name}`} className="max-h-[70vh] w-auto max-w-full rounded-kontrol border border-garis" />
         );
     }
 
@@ -26,25 +32,26 @@ function Preview({ preview, file, currentVersion }) {
         message = 'Versi terkini terdeteksi mengandung virus dan dikarantina. Berkas ini tidak bisa dibuka atau diunduh.';
     }
 
-    return <p className="rounded-md border border-dashed px-4 py-8 text-center text-sm text-gray-600">{message}</p>;
+    return <EmptyState icon="dokumen" description={message} />;
 }
 
 function LabelForm({ file, allowedLabels }) {
     return (
-        <Form action={`/berkas/${file.id}`} method="patch" className="flex flex-wrap items-start gap-2">
+        <Form action={`/berkas/${file.id}`} method="patch" className="flex flex-col gap-3">
             {({ errors, processing }) => (
                 <>
-                    <select name="classification" defaultValue={file.classification} className="rounded-md border px-2 py-1.5 text-sm" aria-label="Label">
-                        {allowedLabels.map((label) => (
-                            <option key={label.value} value={label.value}>
-                                {label.label}
-                            </option>
-                        ))}
-                    </select>
-                    <button type="submit" disabled={processing} className={primaryButton}>
+                    <Field label={<span className="sr-only">Label</span>} error={errors.classification}>
+                        <Select name="classification" defaultValue={file.classification} aria-label="Label">
+                            {allowedLabels.map((label) => (
+                                <option key={label.value} value={label.value}>
+                                    {label.label}
+                                </option>
+                            ))}
+                        </Select>
+                    </Field>
+                    <Button type="submit" size="sm" className="self-start" disabled={processing}>
                         Simpan label
-                    </button>
-                    {errors.classification && <p className="w-full text-sm text-red-600">{errors.classification}</p>}
+                    </Button>
                 </>
             )}
         </Form>
@@ -53,227 +60,223 @@ function LabelForm({ file, allowedLabels }) {
 
 function VersionRow({ file, version }) {
     const [isConfirmingRestore, setIsConfirmingRestore] = useState(false);
+    const close = () => setIsConfirmingRestore(false);
 
     return (
-        <li className="py-3 text-sm">
+        <li className="flex flex-col gap-1.5 py-3 text-isi first:pt-0 last:pb-0">
             <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium">Versi {version.number}</span>
-                {version.is_current && <span className="rounded-full bg-gray-200 px-2 py-0.5 text-xs">Terkini</span>}
+                {version.is_current && <Badge tone="aksen">Terkini</Badge>}
                 <ScanStatusBadge value={version.scan_status} label={version.scan_status_label} />
                 <EncryptionStatusBadge value={version.encryption_status} label={version.encryption_status_label} />
             </div>
-            <p className="mt-1 text-gray-600">
+            <p className="text-teks-2">
                 {version.uploader} · {formatDateTime(version.uploaded_at)} · {formatBytes(version.size)}
                 {version.restored_from && ` · dipulihkan dari versi ${version.restored_from}`}
             </p>
-            <p className="mt-1 break-all font-mono text-xs text-gray-500">SHA-256 {version.sha256}</p>
-            {version.is_encrypted && <p className="mt-1 text-xs text-gray-600">Disimpan terenkripsi (AES-256)</p>}
-            <div className="mt-2 flex flex-wrap items-center gap-3">
+            <p className="font-mono text-chip break-all text-teks-3">SHA-256 {version.sha256}</p>
+            {version.is_encrypted && <p className="text-ket text-teks-2">Disimpan terenkripsi (AES-256)</p>}
+            <div className="flex flex-wrap items-center gap-x-4">
                 {version.download_url && (
-                    <a href={version.download_url} className="text-xs font-medium text-gray-700 underline">
+                    <a href={version.download_url} className="tautan flex min-h-8 items-center text-ket font-medium">
                         Unduh
                     </a>
                 )}
-                {version.can.restore &&
-                    (isConfirmingRestore ? (
-                        <Form
-                            action={`/berkas/${file.id}/versi/${version.id}/pulihkan`}
-                            method="post"
-                            className="inline-flex flex-wrap items-center gap-2"
-                            onSuccess={() => setIsConfirmingRestore(false)}
-                        >
-                            {({ errors, processing }) => (
-                                <>
-                                    <span className="text-xs text-gray-700">
-                                        Isi versi {version.number} akan disalin menjadi versi terbaru. Riwayat versi tetap tersimpan.
-                                    </span>
-                                    <button type="submit" disabled={processing} className="text-xs font-medium text-gray-900 underline">
-                                        Ya, pulihkan
-                                    </button>
-                                    <button type="button" onClick={() => setIsConfirmingRestore(false)} className="text-xs font-medium text-gray-600 underline">
-                                        Batal
-                                    </button>
-                                    {errors.version && <p className="w-full text-xs text-red-600">{errors.version}</p>}
-                                </>
-                            )}
-                        </Form>
-                    ) : (
-                        <button type="button" onClick={() => setIsConfirmingRestore(true)} className="text-xs font-medium text-gray-700 underline">
-                            Pulihkan sebagai versi baru
-                        </button>
-                    ))}
+                {version.can.restore && (
+                    <button type="button" onClick={() => setIsConfirmingRestore(true)} className="tautan min-h-8 cursor-pointer text-ket font-medium">
+                        Pulihkan sebagai versi baru
+                    </button>
+                )}
             </div>
+            {version.can.restore && (
+                <Modal open={isConfirmingRestore} onClose={close} title="Pulihkan sebagai versi baru">
+                    <Form action={`/berkas/${file.id}/versi/${version.id}/pulihkan`} method="post" className="flex flex-col gap-4" onSuccess={close}>
+                        {({ errors, processing }) => (
+                            <>
+                                <p className="text-isi leading-normal text-teks-2">Isi versi {version.number} akan disalin menjadi versi terbaru. Riwayat versi tetap tersimpan.</p>
+                                {errors.version && <Alert>{errors.version}</Alert>}
+                                <div className="flex flex-wrap gap-2">
+                                    <Button type="submit" disabled={processing}>
+                                        Ya, pulihkan
+                                    </Button>
+                                    <Button variant="secondary" onClick={close}>
+                                        Batal
+                                    </Button>
+                                </div>
+                            </>
+                        )}
+                    </Form>
+                </Modal>
+            )}
         </li>
     );
 }
 
 function DeleteFile({ file }) {
     const [isConfirming, setIsConfirming] = useState(false);
-
-    if (!isConfirming) {
-        return (
-            <button type="button" onClick={() => setIsConfirming(true)} className="rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">
-                Hapus berkas
-            </button>
-        );
-    }
+    const close = () => setIsConfirming(false);
 
     return (
-        <Form action={`/berkas/${file.id}`} method="delete" className="flex flex-wrap items-center gap-2 rounded-md border border-red-200 bg-red-50 p-3">
-            {({ processing }) => (
-                <>
-                    <span className="text-sm text-red-800">
-                        Berkas dan semua versinya pindah ke Tempat Sampah. Kepala SPI atau Dewan Pengawas bisa memulihkannya.
-                    </span>
-                    <button type="submit" disabled={processing} className="rounded-md bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-800">
-                        Ya, hapus
-                    </button>
-                    <button type="button" onClick={() => setIsConfirming(false)} className="text-sm text-gray-700 underline">
-                        Batal
-                    </button>
-                </>
-            )}
-        </Form>
+        <>
+            <Button variant="danger-outline" full onClick={() => setIsConfirming(true)}>
+                Hapus berkas
+            </Button>
+            <Modal open={isConfirming} onClose={close} title="Hapus berkas">
+                <p className="text-isi leading-normal text-teks-2">Berkas dan semua versinya pindah ke Tempat Sampah. Kepala SPI atau Dewan Pengawas bisa memulihkannya.</p>
+                <Form action={`/berkas/${file.id}`} method="delete" className="flex flex-wrap gap-2">
+                    {({ processing }) => (
+                        <>
+                            <Button type="submit" variant="danger-outline" disabled={processing}>
+                                Ya, hapus
+                            </Button>
+                            <Button variant="secondary" onClick={close}>
+                                Batal
+                            </Button>
+                        </>
+                    )}
+                </Form>
+            </Modal>
+        </>
     );
 }
 
 function RequestDeletion({ file, isPending }) {
     const [isOpen, setIsOpen] = useState(false);
+    const close = () => setIsOpen(false);
 
     if (isPending) {
-        return <p className="text-sm text-gray-600">Pengajuan hapus berkas menunggu persetujuan Dewan Pengawas.</p>;
-    }
-
-    if (!isOpen) {
-        return (
-            <button type="button" onClick={() => setIsOpen(true)} className="rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50">
-                Ajukan hapus berkas
-            </button>
-        );
+        return <p className="self-center text-isi text-teks-2">Pengajuan hapus berkas menunggu persetujuan Dewan Pengawas.</p>;
     }
 
     return (
-        <Form action={`/berkas/${file.id}/pengajuan-hapus`} method="post" className="w-full max-w-md space-y-2 rounded-md border border-red-200 bg-red-50 p-3">
-            {({ errors, processing }) => (
-                <>
-                    <label className="block text-sm text-red-800">
-                        Berkas ini diunggah orang lain. Alasan hapus (wajib); berkas pindah ke Tempat Sampah setelah disetujui Dewan Pengawas.
-                        <textarea name="reason" rows={2} maxLength={500} className="mt-1 w-full rounded-md border px-2 py-1.5 text-sm text-gray-900" />
-                    </label>
-                    {errors.reason && <p className="text-sm text-red-600">{errors.reason}</p>}
-                    <div className="flex flex-wrap items-center gap-3">
-                        <button type="submit" disabled={processing} className="rounded-md bg-red-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-800">
-                            Kirim pengajuan
-                        </button>
-                        <button type="button" onClick={() => setIsOpen(false)} className="text-sm text-gray-700 underline">
-                            Batal
-                        </button>
-                    </div>
-                </>
-            )}
-        </Form>
+        <>
+            <Button variant="danger-outline" full onClick={() => setIsOpen(true)}>
+                Ajukan hapus berkas
+            </Button>
+            <Modal open={isOpen} onClose={close} title="Ajukan hapus berkas">
+                <Form action={`/berkas/${file.id}/pengajuan-hapus`} method="post" className="flex flex-col gap-4" onSuccess={close}>
+                    {({ errors, processing }) => (
+                        <>
+                            <Field label="Berkas ini diunggah orang lain. Alasan hapus (wajib); berkas pindah ke Tempat Sampah setelah disetujui Dewan Pengawas." error={errors.reason}>
+                                <Textarea name="reason" rows={3} maxLength={500} />
+                            </Field>
+                            <div className="flex flex-wrap gap-2">
+                                <Button type="submit" variant="danger-outline" disabled={processing}>
+                                    Kirim pengajuan
+                                </Button>
+                                <Button variant="secondary" onClick={close}>
+                                    Batal
+                                </Button>
+                            </div>
+                        </>
+                    )}
+                </Form>
+            </Modal>
+        </>
     );
 }
 
 function AccessHistory({ entries }) {
     return (
-        <section className="rounded-lg border bg-white p-4">
-            <h2 className="font-semibold">Riwayat akses</h2>
+        <Card padded>
+            <CardHeader inset title="Riwayat akses" />
             {entries.length === 0 ? (
-                <p className="mt-2 text-sm text-gray-500">Belum ada catatan.</p>
+                <p className="text-isi text-teks-3">Belum ada catatan.</p>
             ) : (
-                <ul className="mt-3 divide-y text-sm">
+                <ul className="flex flex-col divide-y divide-garis-dalam text-isi">
                     {entries.map((entry) => (
-                        <li key={entry.id} className="py-2">
-                            <p>
+                        <li key={entry.id} className="flex flex-col gap-0.5 py-2.5 first:pt-0 last:pb-0">
+                            <span>
                                 <span className="font-medium">{entry.user}</span> · {entry.action_label}
                                 {entry.version && ` (versi ${entry.version})`}
-                            </p>
-                            <p className="text-xs text-gray-500">
+                            </span>
+                            <span className="text-ket text-teks-3">
                                 {formatDateTime(entry.occurred_at)}
                                 {entry.ip_address && ` · IP ${entry.ip_address}`}
-                            </p>
+                            </span>
                         </li>
                     ))}
                 </ul>
             )}
-        </section>
+        </Card>
     );
 }
 
 export default function Show({ file, preview, versions, allowedLabels, accessHistory, sharing, can, deletionRequestPending }) {
     const currentVersion = versions.find((version) => version.is_current);
+    const hasActions = can.delete || can.requestDeletion;
 
     return (
-        <AppLayout>
+        <AppLayout rapat>
             <Head title={file.name} />
-            <Link href={file.folder_url} className="text-sm text-gray-600 underline">
-                Kembali ke folder
-            </Link>
+            <PageHeader
+                back={{ href: file.folder_url, label: 'Kembali ke folder' }}
+                title={<span className="break-all">{file.name}</span>}
+                badge={<ClassificationBadge value={file.classification} label={file.classification_label} />}
+                description={
+                    <>
+                        {file.assignment_code && `${file.assignment_code} · `}
+                        {file.folder_path}
+                        {file.is_locked && ' · Terkunci, baca saja'}
+                        {file.provenance && <span className="block">{file.provenance}</span>}
+                    </>
+                }
+                actions={
+                    hasActions && (
+                        <>
+                            {can.delete && <DeleteFile file={file} />}
+                            {can.requestDeletion && <RequestDeletion file={file} isPending={deletionRequestPending} />}
+                        </>
+                    )
+                }
+            />
 
-            <div className="mt-4 flex flex-wrap items-start justify-between gap-4">
-                <div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="break-all text-2xl font-semibold">{file.name}</h1>
-                    <ClassificationBadge value={file.classification} label={file.classification_label} />
-                </div>
-                <p className="mt-1 text-sm text-gray-600">
-                    {file.assignment_code && `${file.assignment_code} · `}
-                    {file.folder_path}
-                    {file.is_locked && ' · Terkunci, baca saja'}
-                </p>
-                {file.provenance && <p className="mt-1 text-sm text-gray-600">{file.provenance}</p>}
-                {versions.some((version) => version.encryption_status) && (
-                    <p role="status" className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900">
-                        Label berkas sudah berubah. Isi yang tersimpan sedang{' '}
-                        {versions.some((version) => version.encryption_status === 'menunggu_enkripsi') ? 'dienkripsi' : 'didekripsi'} ulang di antrean.
-                        Akses tetap mengikuti label baru.
-                    </p>
-                )}
-                </div>
-                {can.delete && <DeleteFile file={file} />}
-                {can.requestDeletion && <RequestDeletion file={file} isPending={deletionRequestPending} />}
-            </div>
+            {versions.some((version) => version.encryption_status) && (
+                <Alert tone="peringatan" className="text-isi">
+                    Label berkas sudah berubah. Isi yang tersimpan sedang {versions.some((version) => version.encryption_status === 'menunggu_enkripsi') ? 'dienkripsi' : 'didekripsi'} ulang di
+                    antrean. Akses tetap mengikuti label baru.
+                </Alert>
+            )}
 
-            <div className="mt-6 grid gap-6 lg:grid-cols-3">
-                <div className="space-y-6 lg:col-span-2">
-                    <section className="rounded-lg border bg-white p-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h2 className="font-semibold">Pratinjau</h2>
-                            {currentVersion?.download_url && (
-                                <a href={currentVersion.download_url} className={primaryButton}>
-                                    Unduh versi terkini
-                                </a>
-                            )}
-                        </div>
-                        <div className="mt-3">
+            <div className="flex flex-wrap items-start gap-6">
+                <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
+                    <Card>
+                        <CardHeader
+                            title="Pratinjau"
+                            actions={
+                                currentVersion?.download_url && (
+                                    <a href={currentVersion.download_url} className={buttonClass({ size: 'sm' })}>
+                                        Unduh versi terkini
+                                    </a>
+                                )
+                            }
+                        />
+                        <div className="px-6 pb-6 max-md:px-4 max-md:pb-4">
                             <Preview preview={preview} file={file} currentVersion={currentVersion} />
                         </div>
-                    </section>
+                    </Card>
 
                     {accessHistory && <AccessHistory entries={accessHistory} />}
                 </div>
 
-                <div className="space-y-6">
-                    <SharePanel sharing={sharing} />
+                <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
+                    <SharePanel sharing={sharing} kartu />
 
                     {can.changeLabel && allowedLabels.length > 1 && (
-                        <section className="rounded-lg border bg-white p-4">
-                            <h2 className="font-semibold">Label</h2>
-                            <div className="mt-3">
-                                <LabelForm key={file.classification} file={file} allowedLabels={allowedLabels} />
-                            </div>
-                        </section>
+                        <Card padded>
+                            <CardHeader inset title="Label" />
+                            <LabelForm key={file.classification} file={file} allowedLabels={allowedLabels} />
+                        </Card>
                     )}
 
-                    <section className="rounded-lg border bg-white p-4">
-                        <h2 className="font-semibold">Riwayat versi</h2>
-                        <ul className="mt-1 divide-y">
+                    <Card padded>
+                        <CardHeader inset title="Riwayat versi" />
+                        <ul className="flex flex-col divide-y divide-garis-dalam">
                             {versions.map((version) => (
                                 <VersionRow key={version.id} file={file} version={version} />
                             ))}
                         </ul>
-                    </section>
+                    </Card>
                 </div>
             </div>
         </AppLayout>

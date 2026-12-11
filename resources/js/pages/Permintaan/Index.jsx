@@ -1,73 +1,81 @@
 import { Head, Link } from '@inertiajs/react';
+import Badge from '../../components/Badge';
+import { buttonClass } from '../../components/Button';
+import Card from '../../components/Card';
+import DataTable, { CardRow } from '../../components/DataTable';
+import EmptyState from '../../components/EmptyState';
+import Ikon from '../../components/Ikon';
+import PageHeader from '../../components/PageHeader';
 import { requestLabel } from '../../components/requestNumber';
 import AppLayout from '../../layouts/AppLayout';
+
+function StatusCell({ documentRequest }) {
+    return (
+        <span className="flex flex-wrap items-center gap-2">
+            {documentRequest.status_label}
+            {documentRequest.overdue_count > 0 && (
+                <Badge tone="bahaya" size="md">
+                    {documentRequest.overdue_count} terlambat
+                </Badge>
+            )}
+        </span>
+    );
+}
 
 /**
  * H-07 Permintaan Dokumen (SPI) untuk satu penugasan (US-15, US-18).
  */
 export default function Index({ assignment, documentRequests, can }) {
-    return (
-        <AppLayout>
-            <Head title={`Permintaan dokumen · ${assignment.code}`} />
-            <Link href={`/penugasan/${assignment.id}`} className="text-sm text-gray-600 underline">
-                Kembali ke {assignment.code}
-            </Link>
+    const requestUrl = (documentRequest) => `/penugasan/${assignment.id}/permintaan/${documentRequest.id}`;
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-2xl font-semibold">Permintaan dokumen</h1>
-                {can.create && (
-                    <Link
-                        href={`/penugasan/${assignment.id}/permintaan/buat`}
-                        className="rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700"
-                    >
-                        Buat permintaan
-                    </Link>
-                )}
-            </div>
+    return (
+        <AppLayout rapat>
+            <Head title={`Permintaan dokumen · ${assignment.code}`} />
+            <PageHeader
+                breadcrumb={[{ label: 'Penugasan', href: '/penugasan' }, { label: assignment.code, href: `/penugasan/${assignment.id}` }, { label: 'Permintaan dokumen' }]}
+                title="Permintaan dokumen"
+                actions={
+                    can.create && (
+                        <Link href={`/penugasan/${assignment.id}/permintaan/buat`} className={buttonClass()}>
+                            <Ikon name="tambah" />
+                            Buat permintaan
+                        </Link>
+                    )
+                }
+            />
 
             {documentRequests.length === 0 ? (
-                <p className="mt-6 rounded-lg border bg-white p-6 text-sm text-gray-500">Belum ada permintaan dokumen di penugasan ini.</p>
+                <EmptyState icon="dokumen" description="Belum ada permintaan dokumen di penugasan ini." />
             ) : (
-                <div className="mt-6 overflow-x-auto rounded-lg border bg-white">
-                    <table className="w-full text-left text-sm">
-                        <thead className="border-b bg-gray-50 text-xs uppercase text-gray-500">
-                            <tr>
-                                <th className="px-4 py-2">No.</th>
-                                <th className="px-4 py-2">Unit</th>
-                                <th className="px-4 py-2">Tenggat</th>
-                                <th className="px-4 py-2">Diterima</th>
-                                <th className="px-4 py-2">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {documentRequests.map((documentRequest) => (
-                                <tr key={documentRequest.id}>
-                                    <td className="px-4 py-2">
-                                        <Link
-                                            href={`/penugasan/${assignment.id}/permintaan/${documentRequest.id}`}
-                                            className="font-medium underline"
-                                        >
-                                            {requestLabel(documentRequest.number)}
-                                        </Link>
-                                    </td>
-                                    <td className="px-4 py-2">{documentRequest.unit}</td>
-                                    <td className="px-4 py-2">{documentRequest.due_date}</td>
-                                    <td className="px-4 py-2">
-                                        {documentRequest.accepted_count} dari {documentRequest.item_count}
-                                    </td>
-                                    <td className="px-4 py-2">
-                                        {documentRequest.status_label}
-                                        {documentRequest.overdue_count > 0 && (
-                                            <span className="ml-2 rounded border border-red-300 bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-900">
-                                                {documentRequest.overdue_count} terlambat
-                                            </span>
-                                        )}
-                                    </td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-                </div>
+                <Card>
+                    <DataTable
+                        rows={documentRequests}
+                        columns={[
+                            {
+                                header: 'No.',
+                                rowHeader: true,
+                                cell: (documentRequest) => (
+                                    <Link href={requestUrl(documentRequest)} className="tautan">
+                                        {requestLabel(documentRequest.number)}
+                                    </Link>
+                                ),
+                            },
+                            { header: 'Unit', cell: (documentRequest) => documentRequest.unit },
+                            { header: 'Tenggat', className: 'whitespace-nowrap', cell: (documentRequest) => documentRequest.due_date },
+                            { header: 'Diterima', cell: (documentRequest) => `${documentRequest.accepted_count} dari ${documentRequest.item_count}` },
+                            { header: 'Status', cell: (documentRequest) => <StatusCell documentRequest={documentRequest} /> },
+                        ]}
+                        card={(documentRequest) => (
+                            <CardRow
+                                href={requestUrl(documentRequest)}
+                                title={requestLabel(documentRequest.number)}
+                                meta={`${documentRequest.unit} · tenggat ${documentRequest.due_date} · diterima ${documentRequest.accepted_count} dari ${documentRequest.item_count}`}
+                            >
+                                <StatusCell documentRequest={documentRequest} />
+                            </CardRow>
+                        )}
+                    />
+                </Card>
             )}
         </AppLayout>
     );

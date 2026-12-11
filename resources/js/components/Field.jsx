@@ -61,3 +61,12 @@ export function Checkbox({ label, className = '', ...props }) {
         </label>
     );
 }
+
+export function Radio({ label, className = '', ...props }) {
+    return (
+        <label className={`flex min-h-8 items-center gap-2 text-isi font-normal ${className}`}>
+            <input type="radio" className="size-4 shrink-0 accent-aksen" {...props} />
+            {label}
+        </label>
+    );
+}

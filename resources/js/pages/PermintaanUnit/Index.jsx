@@ -1,48 +1,92 @@
 import { Head, Link } from '@inertiajs/react';
+import Badge from '../../components/Badge';
+import Card from '../../components/Card';
+import DataTable, { CardRow } from '../../components/DataTable';
+import EmptyState from '../../components/EmptyState';
+import PageHeader from '../../components/PageHeader';
 import { requestLabel } from '../../components/requestNumber';
 import AppLayout from '../../layouts/AppLayout';
+
+function DueDate({ documentRequest }) {
+    return (
+        <>
+            {documentRequest.due_date}
+            {documentRequest.is_past_due && (
+                <>
+                    {' '}
+                    <span className="font-medium text-bahaya">(sudah lewat)</span>
+                </>
+            )}
+        </>
+    );
+}
+
+function Progress({ documentRequest }) {
+    return (
+        <span className="flex flex-wrap items-center gap-2">
+            {documentRequest.pending_count === 0
+                ? 'Semua dokumen sudah diunggah'
+                : `${documentRequest.pending_count} dari ${documentRequest.item_count} dokumen belum diunggah`}
+            {documentRequest.overdue_count > 0 && (
+                <Badge tone="bahaya" size="md">
+                    {documentRequest.overdue_count} terlambat
+                </Badge>
+            )}
+        </span>
+    );
+}
 
 /**
  * H-08 Permintaan untuk Unit Saya (US-16): hanya permintaan untuk unit PIC.
  */
 export default function Index({ unit, documentRequests }) {
+    const requestUrl = (documentRequest) => `/permintaan-unit/${documentRequest.id}`;
+
     return (
         <AppLayout>
             <Head title="Permintaan untuk unit" />
-            <h1 className="text-2xl font-semibold">Permintaan untuk {unit}</h1>
-            <p className="mt-1 text-sm text-gray-600">Dokumen yang diminta SPI dari unit Anda. Unggah berkas langsung ke setiap slot.</p>
+            <PageHeader title={`Permintaan untuk ${unit}`} description="Dokumen yang diminta SPI dari unit Anda. Unggah berkas langsung ke setiap slot." />
 
             {documentRequests.length === 0 ? (
-                <p className="mt-6 rounded-lg border bg-white p-6 text-sm text-gray-500">Belum ada permintaan dokumen untuk unit Anda.</p>
+                <EmptyState icon="dokumen" description="Belum ada permintaan dokumen untuk unit Anda." />
             ) : (
-                <ul className="mt-6 divide-y rounded-lg border bg-white">
-                    {documentRequests.map((documentRequest) => (
-                        <li key={documentRequest.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-                            <div>
-                                <Link href={`/permintaan-unit/${documentRequest.id}`} className="font-medium underline">
-                                    {requestLabel(documentRequest.number)}
-                                </Link>
-                                <p className="mt-1 text-sm text-gray-600">
-                                    Dibuat {documentRequest.created_at} · Tenggat {documentRequest.due_date}
-                                    {documentRequest.is_past_due && <>{' '}<span className="font-medium text-red-700">(sudah lewat)</span></>}
-                                </p>
-                            </div>
-                            <div className="flex flex-wrap items-center gap-2 text-sm">
-                                <span>
-                                    {documentRequest.pending_count === 0
-                                        ? 'Semua dokumen sudah diunggah'
-                                        : `${documentRequest.pending_count} dari ${documentRequest.item_count} dokumen belum diunggah`}
+                <Card>
+                    <DataTable
+                        rows={documentRequests}
+                        columns={[
+                            {
+                                header: 'Permintaan',
+                                rowHeader: true,
+                                cell: (documentRequest) => (
+                                    <>
+                                        <Link href={requestUrl(documentRequest)} className="tautan">
+                                            {requestLabel(documentRequest.number)}
+                                        </Link>
+                                        <div className="mt-0.5 text-ket font-normal text-teks-3">Dibuat {documentRequest.created_at}</div>
+                                    </>
+                                ),
+                            },
+                            { header: 'Tenggat', cell: (documentRequest) => <DueDate documentRequest={documentRequest} /> },
+                            { header: 'Dokumen', cell: (documentRequest) => <Progress documentRequest={documentRequest} /> },
+                            { header: 'Status', className: 'text-teks-2', cell: (documentRequest) => documentRequest.status_label },
+                        ]}
+                        card={(documentRequest) => (
+                            <CardRow
+                                href={requestUrl(documentRequest)}
+                                title={requestLabel(documentRequest.number)}
+                                meta={
+                                    <>
+                                        Dibuat {documentRequest.created_at} · Tenggat <DueDate documentRequest={documentRequest} /> · {documentRequest.status_label}
+                                    </>
+                                }
+                            >
+                                <span className="text-ket text-teks-2">
+                                    <Progress documentRequest={documentRequest} />
                                 </span>
-                                {documentRequest.overdue_count > 0 && (
-                                    <span className="rounded border border-red-300 bg-red-100 px-1.5 py-0.5 text-xs font-medium text-red-900">
-                                        {documentRequest.overdue_count} terlambat
-                                    </span>
-                                )}
-                                <span className="text-gray-500">{documentRequest.status_label}</span>
-                            </div>
-                        </li>
-                    ))}
-                </ul>
+                            </CardRow>
+                        )}
+                    />
+                </Card>
             )}
         </AppLayout>
     );
