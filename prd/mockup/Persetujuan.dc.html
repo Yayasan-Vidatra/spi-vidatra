@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Persetujuan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#002A80;text-decoration:none}a:hover{color:#001F5C;text-decoration:underline}
+.nb a{color:#4B5563}.nb a:hover{color:#111827;text-decoration:none}
+@media (max-width:1023px){.desk-nav{display:none!important}.hp-nav{display:flex!important}.wrap{padding-left:24px!important;padding-right:24px!important}}
+@media (max-width:767px){.wrap{padding-left:16px!important;padding-right:16px!important}.h1{font-size:24px!important}.blok{gap:24px!important}.kartu{padding:16px!important}.penuh{flex:1 1 100%!important}.keputusan{border-left:none!important;border-top:1px solid #F0F1F3;border-radius:0 0 12px 12px!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; min-height: 100vh">
+  <dc-import name="BilahAtas" active="Persetujuan" inisial="SA" hint-size="100%,64px"></dc-import>
+  <main class="wrap blok" style="max-width: 1200px; margin: 0 auto; padding: 40px 32px 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 class="h1" style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.02em">Persetujuan</h1>
+      <p style="margin: 0; color: #4B5563; font-size: 15px; line-height: 1.5; max-width: 760px">Pengajuan diputuskan Ketua Dewan Pengawas dengan kode autentikator. Anggota lain bisa memutuskan sebagai pengganti dengan alasan. Pengajuan batal bila tidak diputuskan dalam 7 hari.</p>
+    </div>
+
+    <div role="tablist" aria-label="Status pengajuan" style="display: flex; gap: 4px; border-bottom: 1px solid #E5E7EB; font-size: 14px; font-weight: 500">
+      <button type="button" role="tab" aria-selected="true" style="font: inherit; border: none; background: none; padding: 0 4px; height: 44px; margin-right: 20px; border-bottom: 2px solid #003399; color: #111827; cursor: pointer">Menunggu (1)</button>
+      <button type="button" role="tab" aria-selected="false" style="font: inherit; border: none; background: none; padding: 0 4px; height: 44px; border-bottom: 2px solid transparent; color: #4B5563; cursor: pointer">Riwayat</button>
+    </div>
+
+    <article style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; display: flex; flex-wrap: wrap">
+      <div class="kartu" style="flex: 999 1 460px; min-width: 0; padding: 24px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px">
+          <span style="font-size: 12px; font-weight: 500; color: #002A80; background: #E8EEFA; border-radius: 999px; padding: 3px 10px">Ubah pengaturan</span>
+          <span style="font-size: 13px; color: #92400E">Batal otomatis 16 Des 2026, 10.18 WITA</span>
+        </div>
+        <h2 style="margin: 0; font-size: 19px; font-weight: 600">Teks pernyataan kerahasiaan versi 3</h2>
+        <dl style="margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px 24px; font-size: 14px">
+          <div><dt style="color: #6B7280; font-size: 13px">Diajukan oleh</dt><dd style="margin: 4px 0 0">admin.web.sosmed (Super Admin)</dd></div>
+          <div><dt style="color: #6B7280; font-size: 13px">Waktu pengajuan</dt><dd style="margin: 4px 0 0">9 Des 2026, 10.18 WITA</dd></div>
+          <div style="grid-column: 1 / -1"><dt style="color: #6B7280; font-size: 13px">Alasan</dt><dd style="margin: 4px 0 0">Menambah kewajiban melapor kebocoran dokumen.</dd></div>
+        </dl>
+        <details style="border: 1px solid #E5E7EB; border-radius: 8px; padding: 0 16px; font-size: 14px">
+          <summary style="cursor: pointer; font-weight: 500; min-height: 44px; display: flex; align-items: center">Lihat teks baru</summary>
+          <p style="margin: 0 0 16px; line-height: 1.6; color: #374151">Dengan menggunakan Folder Kerja SPI Yayasan Vidatra, saya menyatakan bahwa: 1. Saya akan menjaga kerahasiaan seluruh dokumen… 6. Saya akan segera melaporkan kepada Kepala SPI apabila mengetahui atau menduga terjadinya kebocoran dokumen.</p>
+        </details>
+      </div>
+
+      <form class="kartu keputusan" style="flex: 1 1 300px; min-width: 0; padding: 24px; background: #FAFBFC; border-left: 1px solid #F0F1F3; border-radius: 0 12px 12px 0; display: flex; flex-direction: column; gap: 16px; box-sizing: border-box">
+        <h3 style="margin: 0; font-size: 15px; font-weight: 600">Keputusan Anda</h3>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">Kode 6 digit dari autentikator
+          <input type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" style="font: inherit; font-size: 20px; letter-spacing: 0.3em; height: 48px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 14px; background: #FFFFFF">
+        </label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">Alasan <span style="font-weight: 400; color: #6B7280; font-size: 13px">Wajib bila menolak</span>
+          <textarea rows="3" style="font: inherit; font-size: 14px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 10px 14px; resize: vertical; background: #FFFFFF"></textarea>
+        </label>
+        <div style="display: flex; flex-wrap: wrap; gap: 8px">
+          <button type="submit" class="penuh" style="flex: 1 1 120px; font: inherit; font-size: 14px; font-weight: 500; height: 44px; border: none; border-radius: 8px; background: #003399; color: #FFFFFF; cursor: pointer">Setujui</button>
+          <button type="button" class="penuh" style="flex: 1 1 120px; font: inherit; font-size: 14px; font-weight: 500; height: 44px; border: 1px solid #FCA5A5; border-radius: 8px; background: #FFFFFF; color: #991B1B; cursor: pointer">Tolak</button>
+        </div>
+      </form>
+    </article>
+
+    <div style="background: #FFFFFF; border: 1px dashed #D1D5DB; border-radius: 12px; padding: 32px 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center">
+      <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#9CA3AF" stroke-width="2" aria-hidden="true"><path d="M20 6 9 17l-5-5"></path></svg>
+      <span style="font-weight: 500">Contoh keadaan kosong</span>
+      <span style="font-size: 14px; color: #6B7280">Tidak ada pengajuan lain yang menunggu keputusan.</span>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":950}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

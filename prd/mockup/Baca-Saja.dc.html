@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Penampil baca saja</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#002A80;text-decoration:none}a:hover{color:#001F5C;text-decoration:underline}
+.nb a{color:#4B5563}.nb a:hover{color:#111827;text-decoration:none}
+@media (max-width:1023px){.desk-nav{display:none!important}.hp-nav{display:flex!important}.wrap{padding-left:24px!important;padding-right:24px!important}}
+@media (max-width:767px){.wrap{padding-left:16px!important;padding-right:16px!important}.h1{font-size:22px!important}.blok{gap:20px!important}.kartu{padding:16px!important}.lembar{padding:28px 20px!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; min-height: 100vh">
+  <dc-import name="BilahAtas" menu="pic" active="Dibagikan kepada Saya" inisial="A3" hint-size="100%,64px"></dc-import>
+  <main class="wrap blok" style="max-width: 1200px; margin: 0 auto; padding: 32px 32px 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px">
+    <div style="display: flex; flex-direction: column; gap: 10px">
+      <a href="#" style="font-size: 14px; align-self: flex-start; min-height: 32px; display: flex; align-items: center">← Dibagikan kepada Saya</a>
+      <div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px">
+        <h1 class="h1" style="margin: 0; font-size: 26px; font-weight: 600; letter-spacing: -0.02em; overflow-wrap: anywhere">Ringkasan Temuan Rahasia.pdf</h1>
+        <span style="font-size: 12px; color: #991B1B; background: #FEF2F2; border-radius: 999px; padding: 3px 10px">Rahasia</span>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap-reverse; gap: 24px; align-items: flex-start">
+      <section aria-label="Halaman dokumen" style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; align-items: center">
+        <div style="width: 100%; max-width: 760px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; color: #4B5563">
+          <span>Halaman 1 dari 2</span>
+          <span style="display: flex; align-items: center; gap: 6px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg>Mode baca saja</span>
+        </div>
+        <div class="lembar" style="position: relative; overflow: hidden; width: 100%; max-width: 760px; aspect-ratio: 1 / 1.414; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 4px; box-sizing: border-box; padding: 64px 56px; display: flex; flex-direction: column; gap: 16px">
+          <div aria-hidden="true" style="position: absolute; inset: -20%; transform: rotate(-28deg); display: flex; flex-direction: column; justify-content: space-around; color: rgba(17,24,39,0.09); font-size: 15px; font-weight: 500; white-space: nowrap; pointer-events: none">
+            <span>adminyayasan3 · adminyayasan3@vidatra.sch.id · 11-12-2026 09.05 WITA · adminyayasan3 · adminyayasan3@vidatra.sch.id</span>
+            <span>adminyayasan3@vidatra.sch.id · 11-12-2026 09.05 WITA · adminyayasan3 · adminyayasan3@vidatra.sch.id · 11-12-2026</span>
+            <span>adminyayasan3 · adminyayasan3@vidatra.sch.id · 11-12-2026 09.05 WITA · adminyayasan3 · adminyayasan3@vidatra.sch.id</span>
+            <span>adminyayasan3@vidatra.sch.id · 11-12-2026 09.05 WITA · adminyayasan3 · adminyayasan3@vidatra.sch.id · 11-12-2026</span>
+            <span>adminyayasan3 · adminyayasan3@vidatra.sch.id · 11-12-2026 09.05 WITA · adminyayasan3 · adminyayasan3@vidatra.sch.id</span>
+            <span>adminyayasan3@vidatra.sch.id · 11-12-2026 09.05 WITA · adminyayasan3 · adminyayasan3@vidatra.sch.id · 11-12-2026</span>
+          </div>
+          <span style="font-size: 26px; font-weight: 600">Laporan Hasil Audit</span>
+          <span style="font-size: 15px; color: #4B5563">Halaman 1 dari 2</span>
+          <span style="height: 10px; width: 92%; background: #F0F1F3; border-radius: 4px; margin-top: 16px"></span>
+          <span style="height: 10px; width: 86%; background: #F0F1F3; border-radius: 4px"></span>
+          <span style="height: 10px; width: 90%; background: #F0F1F3; border-radius: 4px"></span>
+          <span style="height: 10px; width: 64%; background: #F0F1F3; border-radius: 4px"></span>
+        </div>
+        <div style="width: 100%; max-width: 760px; aspect-ratio: 1 / 0.5; background: #F3F4F6; border: 1px dashed #D1D5DB; border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #6B7280">Halaman 2 dimuat saat digulir</div>
+      </section>
+
+      <aside class="kartu" style="flex: 1 1 280px; min-width: 0; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 14px; font-size: 14px">
+        <h2 style="margin: 0; font-size: 17px; font-weight: 600">Tentang akses ini</h2>
+        <div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #6B7280">Dibagikan oleh</span><span>adminyayasan2</span></div>
+        <div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #6B7280">Hak</span><span>Baca</span></div>
+        <div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #6B7280">Berlaku sampai</span><span style="color: #92400E; font-weight: 500">10 Des 2026</span></div>
+        <div style="display: flex; justify-content: space-between; gap: 12px"><span style="color: #6B7280">Versi</span><span>1 · 2 halaman</span></div>
+        <p style="margin: 0; padding-top: 14px; border-top: 1px solid #F0F1F3; font-size: 13px; line-height: 1.5; color: #4B5563">Dokumen tidak bisa diunduh atau dicetak. Setiap halaman diberi watermark nama, surel, dan waktu Anda membaca, dan setiap pembacaan tercatat.</p>
+      </aside>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1500}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

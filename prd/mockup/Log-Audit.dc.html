@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Log audit</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#002A80;text-decoration:none}a:hover{color:#001F5C;text-decoration:underline}
+.nb a{color:#4B5563}.nb a:hover{color:#111827;text-decoration:none}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+@media (max-width:1023px){.desk-nav{display:none!important}.hp-nav{display:flex!important}.wrap{padding-left:24px!important;padding-right:24px!important}}
+@media (max-width:767px){.wrap{padding-left:16px!important;padding-right:16px!important}.h1{font-size:24px!important}.blok{gap:24px!important}.kartu{padding:16px!important}.penuh{flex:1 1 100%!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; min-height: 100vh">
+  <dc-import name="BilahAtas" active="Log Audit" inisial="SA" hint-size="100%,64px"></dc-import>
+  <main class="wrap blok" style="max-width: 1200px; margin: 0 auto; padding: 40px 32px 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 320px">
+        <h1 class="h1" style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.02em">Log audit</h1>
+        <p style="margin: 0; color: #4B5563; font-size: 15px">Log hanya bisa ditambah. Setiap baris menyimpan hash baris sebelumnya.</p>
+      </div>
+      <div style="display: flex; flex-wrap: wrap; gap: 8px">
+        <button type="button" class="penuh" style="font: inherit; font-size: 14px; font-weight: 500; height: 44px; padding: 0 16px; border: 1px solid #D1D5DB; border-radius: 8px; background: #FFFFFF; cursor: pointer">Ekspor CSV</button>
+        <button type="button" class="penuh" style="font: inherit; font-size: 14px; font-weight: 500; height: 44px; padding: 0 16px; border: none; border-radius: 8px; background: #003399; color: #FFFFFF; cursor: pointer">Verifikasi rantai</button>
+      </div>
+    </div>
+
+    <section aria-label="Status" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px">
+      <div class="kartu" style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 14px; color: #4B5563">Rantai hash</span>
+        <span style="font-size: 20px; font-weight: 600; color: #166534">Utuh · 157 baris</span>
+        <span style="font-size: 13px; color: #6B7280">Diverifikasi 1 Des 2026, 13.05</span>
+      </div>
+      <div class="kartu" style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 14px; color: #4B5563">Salinan harian ke luar server</span>
+        <span style="font-size: 20px; font-weight: 600; color: #92400E">Bermasalah</span>
+        <span style="font-size: 13px; color: #6B7280">Belum ada penerima hash ujung rantai</span>
+      </div>
+      <div class="kartu" style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 20px; display: flex; flex-direction: column; gap: 6px">
+        <span style="font-size: 14px; color: #4B5563">Tinjauan log admin Google</span>
+        <span style="font-size: 20px; font-weight: 600; color: #92400E">Belum dicatat</span>
+        <a href="#" style="font-size: 13px; font-weight: 500">Catat hasil tinjauan</a>
+      </div>
+    </section>
+
+    <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px">
+      <form class="kartu" style="padding: 16px 24px; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; align-items: end; border-bottom: 1px solid #F0F1F3">
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #374151">Pengguna<div style="position: relative; "><select style="appearance: none; -webkit-appearance: none; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; height: 44px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 40px 0 14px; background: #FFFFFF"><option>Semua</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2" aria-hidden="true" style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="m6 9 6 6 6-6"></path></svg></div></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #374151">Aksi<div style="position: relative; "><select style="appearance: none; -webkit-appearance: none; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; height: 44px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 40px 0 14px; background: #FFFFFF"><option>Semua</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2" aria-hidden="true" style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="m6 9 6 6 6-6"></path></svg></div></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #374151">Objek<div style="position: relative; "><select style="appearance: none; -webkit-appearance: none; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; height: 44px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 40px 0 14px; background: #FFFFFF"><option>Semua</option></select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2" aria-hidden="true" style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="m6 9 6 6 6-6"></path></svg></div></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #374151">Dari<input type="date" style="font: inherit; font-size: 14px; height: 44px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; box-sizing: border-box"></label>
+        <label style="display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 500; color: #374151">Sampai<input type="date" style="font: inherit; font-size: 14px; height: 44px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 10px; box-sizing: border-box"></label>
+        <button type="submit" style="font: inherit; font-size: 14px; font-weight: 500; height: 44px; border: 1px solid #003399; border-radius: 8px; background: #FFFFFF; color: #002A80; cursor: pointer">Terapkan</button>
+      </form>
+      <div style="overflow-x: auto">
+        <table class="t" style="width: 100%; min-width: 820px; font-size: 14px">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 15%; text-align: left; padding: 10px 24px; color: #6B7280; font-weight: 500; font-size: 13px; border-bottom: 1px solid #F0F1F3">Waktu</th>
+              <th scope="col" style="width: 15%; text-align: left; padding: 10px 24px; color: #6B7280; font-weight: 500; font-size: 13px; border-bottom: 1px solid #F0F1F3">Pengguna</th>
+              <th scope="col" style="width: 22%; text-align: left; padding: 10px 24px; color: #6B7280; font-weight: 500; font-size: 13px; border-bottom: 1px solid #F0F1F3">Aksi</th>
+              <th scope="col" style="width: 28%; text-align: left; padding: 10px 24px; color: #6B7280; font-weight: 500; font-size: 13px; border-bottom: 1px solid #F0F1F3">Objek</th>
+              <th scope="col" style="width: 20%; text-align: left; padding: 10px 24px; color: #6B7280; font-weight: 500; font-size: 13px; border-bottom: 1px solid #F0F1F3">Rincian</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3; color: #4B5563; white-space: nowrap">10 Des, 08.28</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3">admin.web.sosmed</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3">Menghapus hari libur</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3">Hari libur: 31-12-2026 (Uji surel 5b)</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3"><button type="button" style="font: inherit; font-size: 14px; color: #002A80; background: none; border: none; padding: 0; min-height: 32px; cursor: pointer">Lihat rincian</button></td>
+            </tr>
+            <tr>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3; color: #4B5563; white-space: nowrap">9 Des, 10.27</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3">salsa</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3">Menyetujui pengajuan</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3">Pengajuan: Ubah pengaturan #3</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3"><button type="button" style="font: inherit; font-size: 14px; color: #002A80; background: none; border: none; padding: 0; min-height: 32px; cursor: pointer">Lihat rincian</button></td>
+            </tr>
+            <tr>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3; color: #4B5563; white-space: nowrap; vertical-align: top">9 Des, 10.19</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3; vertical-align: top">admin.web.sosmed</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3; vertical-align: top">Mencabut sesi</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3; vertical-align: top">Pengguna: admin.web.sosmed</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3; vertical-align: top"><div style="background: #F9FAFB; border: 1px solid #F0F1F3; border-radius: 8px; padding: 10px 12px; font-size: 13px; line-height: 1.6"><div><span style="color: #6B7280">Cakupan</span> satu</div><div><span style="color: #6B7280">Alasan</span> Uji cabut sesi lama</div><div><span style="color: #6B7280">Alamat IP</span> 127.0.0.1</div></div></td>
+            </tr>
+            <tr>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3; color: #4B5563; white-space: nowrap">1 Des, 13.05</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3; color: #6B7280">Sistem</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3">Memverifikasi rantai log</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3">—</td>
+              <td style="padding: 14px 24px; border-bottom: 1px solid #F0F1F3"><span style="font-size: 12px; color: #166534; background: #ECFDF3; border-radius: 999px; padding: 2px 8px">Utuh</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="kartu" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 24px; border-top: 1px solid #F0F1F3; font-size: 14px; color: #4B5563">
+        <span>Halaman 1 dari 4</span>
+        <div style="display: flex; gap: 8px">
+          <button type="button" disabled style="font: inherit; font-size: 14px; height: 40px; padding: 0 14px; border: 1px solid #E5E7EB; border-radius: 8px; background: #FFFFFF; color: #9CA3AF">Sebelumnya</button>
+          <button type="button" style="font: inherit; font-size: 14px; height: 40px; padding: 0 14px; border: 1px solid #D1D5DB; border-radius: 8px; background: #FFFFFF; color: #111827; cursor: pointer">Berikutnya</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":960}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

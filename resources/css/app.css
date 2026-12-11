@@ -3,7 +3,107 @@
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
 
+/*
+ * Token tampilan "Bersih & Lapang" (prd/mockup, disetujui 11 Des 2026). Satu-satunya sumber warna, radius, dan ukuran:
+ * komponen dan halaman memakai utilitas dari token ini, bukan nilai heksa atau ukuran lepas.
+ */
 @theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+
+    --color-latar: #f7f8fa;
+    --color-permukaan: #ffffff;
+    --color-permukaan-redup: #fafbfc;
+    --color-rincian: #f9fafb;
+    --color-garis: #e5e7eb;
+    --color-garis-dalam: #f0f1f3;
+    --color-garis-kontrol: #d1d5db;
+    --color-garis-putus: #cbd5e1;
+
+    --color-teks: #111827;
+    --color-teks-2: #4b5563;
+    --color-teks-3: #6b7280;
+    --color-teks-redup: #9ca3af;
+
+    --color-aksen: #003399;
+    --color-aksen-tua: #002a80;
+    --color-aksen-gelap: #001f5c;
+    --color-aksen-tint: #e8eefa;
+
+    --color-sukses: #166534;
+    --color-sukses-latar: #ecfdf3;
+    --color-peringatan: #92400e;
+    --color-peringatan-latar: #fff7ed;
+    --color-bahaya: #991b1b;
+    --color-bahaya-latar: #fef2f2;
+    --color-bahaya-garis: #fca5a5;
+    --color-netral: #374151;
+    --color-netral-latar: #f3f4f6;
+    --color-titik: #dc2626;
+
+    --radius-kartu: 12px;
+    --radius-kontrol: 8px;
+    --radius-tab: 6px;
+    --radius-lembar: 4px;
+
+    --text-h1: 30px;
+    --text-h1-hp: 24px;
+    --text-h2: 22px;
+    --text-judul: 17px;
+    --text-isi-besar: 15px;
+    --text-isi: 14px;
+    --text-ket: 13px;
+    --text-chip: 12px;
+    --text-angka: 40px;
+    --text-angka-hp: 32px;
+    --text-status: 20px;
+    --text-kode: 22px;
+
+    --tracking-judul: -0.02em;
+
+    --container-halaman: 1200px;
+    --container-kartu-sempit: 440px;
+
+    --spacing-kontrol: 44px;
+}
+
+@layer base {
+    body {
+        background-color: var(--color-latar);
+        color: var(--color-teks);
+        font-family: var(--font-sans);
+        line-height: normal;
+    }
+}
+
+/* Tautan di dalam isi halaman. Navigasi dan tombol memakai gayanya sendiri. */
+@utility tautan {
+    color: var(--color-aksen-tua);
+
+    &:hover {
+        color: var(--color-aksen-gelap);
+        text-decoration: underline;
+    }
+}
+
+/* Lebar dan padding samping halaman: 32px di PC, 24px di bawah 1024px, 16px di bawah 768px. */
+@utility wadah {
+    margin-inline: auto;
+    width: 100%;
+    max-width: var(--container-halaman);
+    padding-inline: 16px;
+
+    @media (width >= 48rem) {
+        padding-inline: 24px;
+    }
+
+    @media (width >= 64rem) {
+        padding-inline: 32px;
+    }
+}
+
+@layer base {
+    :focus-visible {
+        outline: 2px solid var(--color-aksen);
+        outline-offset: 2px;
+    }
 }

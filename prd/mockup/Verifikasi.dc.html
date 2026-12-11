@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Verifikasi dua langkah</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#002A80;text-decoration:none}a:hover{color:#001F5C;text-decoration:underline}
+@media (max-width:767px){.wrap{padding-left:16px!important;padding-right:16px!important}.kartu{padding:24px 20px!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; min-height: 100vh; display: flex; flex-direction: column">
+  <header style="background: #FFFFFF; border-bottom: 1px solid #E5E7EB">
+    <div class="wrap" style="max-width: 1200px; margin: 0 auto; padding: 0 32px; min-height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px">
+      <div style="display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px">
+        <img src="/_blob/09563736fe849784469095287115ea31" alt="Logo Yayasan Vidatra" width="36" height="36" style="width: 36px; height: 36px; object-fit: contain">
+        Folder Kerja SPI
+      </div>
+      <button type="button" style="font: inherit; font-size: 14px; font-weight: 500; height: 40px; padding: 0 14px; border: 1px solid #D1D5DB; border-radius: 8px; background: #FFFFFF; cursor: pointer">Keluar</button>
+    </div>
+  </header>
+
+  <main class="wrap" style="flex: 1; padding: 64px 32px; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; gap: 20px">
+    <form class="kartu" style="width: 100%; max-width: 440px; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px; padding: 32px; box-sizing: border-box; display: flex; flex-direction: column; gap: 20px">
+      <span style="width: 48px; height: 48px; border-radius: 12px; background: #E8EEFA; display: flex; align-items: center; justify-content: center">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#003399" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+      </span>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 22px; font-weight: 600">Verifikasi dua langkah</h1>
+        <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #4B5563">Masukkan kode 6 digit dari aplikasi autentikator untuk salsa@vidatra.sch.id.</p>
+      </div>
+      <label style="display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500">Kode autentikator
+        <input type="text" inputmode="numeric" autocomplete="one-time-code" placeholder="000000" style="font: inherit; font-size: 22px; letter-spacing: 0.35em; text-align: center; height: 52px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 14px">
+      </label>
+      <div role="alert" style="font-size: 13px; color: #991B1B; background: #FEF2F2; border-radius: 8px; padding: 10px 12px">Contoh pesan galat: kode tidak cocok, coba lagi.</div>
+      <button type="submit" style="font: inherit; font-size: 15px; font-weight: 500; height: 48px; border: none; border-radius: 8px; background: #003399; color: #FFFFFF; cursor: pointer">Verifikasi</button>
+      <p style="margin: 0; font-size: 13px; line-height: 1.5; color: #6B7280">Kehilangan akses ke autentikator? Ajukan reset 2FA lewat Admin IT; reset disetujui Dewan Pengawas.</p>
+    </form>
+    <p style="margin: 0; max-width: 440px; font-size: 13px; line-height: 1.5; color: #6B7280; text-align: center">Pola yang sama dipakai untuk: pasang 2FA (kode QR di atas kolom kode), pernyataan kerahasiaan (teks bergulir + kotak centang), akses belum diberi, dan halaman galat 403/404/419/429/500.</p>
+  </main>
+
+  <footer style="border-top: 1px solid #E5E7EB; background: #FFFFFF">
+    <div class="wrap" style="max-width: 1200px; margin: 0 auto; padding: 20px 32px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; color: #6B7280">
+      <span>© 2026 Yayasan Vidatra</span>
+      <span>Sistem internal. Akses terbatas dan setiap aktivitas tercatat.</span>
+    </div>
+  </footer>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":840}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

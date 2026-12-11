@@ -6,6 +6,8 @@
     <meta name="robots" content="noindex, nofollow">
     {{-- Dibaca klien Vite dev dan Inertia untuk tag <style> yang mereka sisipkan (CSP tanpa 'unsafe-inline'). --}}
     <meta property="csp-nonce" nonce="{{ Vite::cspNonce() }}">
+    <link rel="icon" type="image/png" href="/images/logo-vidatra.png">
+    @fonts
     @viteReactRefresh
     @vite(['resources/css/app.css', 'resources/js/app.jsx'])
     @inertiaHead
