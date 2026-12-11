@@ -7,6 +7,7 @@ use App\Enums\AuditAction;
 use App\Enums\DocumentRequestStatus;
 use App\Enums\RequestItemStatus;
 use App\Enums\RoleSlug;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\ApprovalRequest;
 use App\Models\Assignment;
 use App\Models\DocumentRequest;
@@ -322,6 +323,16 @@ class DashboardControllerTest extends TestCase
     public function test_super_admin_is_sent_to_the_panel(): void
     {
         $this->actingAsVerified($this->userWithRole(RoleSlug::SuperAdmin))->get(route('dasbor'))->assertRedirect('/panel');
+    }
+
+    public function test_super_admin_reaching_the_dashboard_through_inertia_gets_a_full_page_visit_to_the_panel(): void
+    {
+        $inertiaHeaders = ['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())];
+
+        $this->actingAsVerified($this->userWithRole(RoleSlug::SuperAdmin))
+            ->get(route('dasbor'), $inertiaHeaders)
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', url('/panel'));
     }
 
     public function test_escalation_notification_links_dewan_pengawas_to_h07(): void

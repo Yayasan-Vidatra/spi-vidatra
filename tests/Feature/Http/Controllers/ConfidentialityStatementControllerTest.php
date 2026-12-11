@@ -170,4 +170,40 @@ class ConfidentialityStatementControllerTest extends TestCase
 
         $response->assertRedirect(route('kerahasiaan.show'));
     }
+
+    public function test_super_admin_accepting_through_inertia_gets_a_full_page_visit_to_the_panel(): void
+    {
+        $statement = ConfidentialityStatement::factory()->create();
+        $user = User::factory()->withRole(RoleSlug::SuperAdmin)->withTwoFactor()->create();
+
+        $response = $this->actingAs($user)
+            ->withSession([EnsureTwoFactorIsVerified::SessionKey => true])
+            ->post(route('kerahasiaan.store'), ['statement_id' => $statement->id, 'agreed' => '1'], ['X-Inertia' => 'true']);
+
+        $response->assertStatus(409);
+        $response->assertHeader('X-Inertia-Location', url('/panel'));
+    }
+
+    public function test_super_admin_accepting_without_inertia_is_redirected_to_the_panel(): void
+    {
+        $statement = ConfidentialityStatement::factory()->create();
+        $user = User::factory()->withRole(RoleSlug::SuperAdmin)->withTwoFactor()->create();
+
+        $response = $this->actingAs($user)
+            ->withSession([EnsureTwoFactorIsVerified::SessionKey => true])
+            ->post(route('kerahasiaan.store'), ['statement_id' => $statement->id, 'agreed' => '1']);
+
+        $response->assertRedirect('/panel');
+    }
+
+    public function test_other_roles_accepting_through_inertia_get_an_inertia_redirect_to_the_dashboard(): void
+    {
+        $statement = ConfidentialityStatement::factory()->create();
+        $user = User::factory()->withRole(RoleSlug::PicUnit)->create();
+
+        $response = $this->actingAs($user)
+            ->post(route('kerahasiaan.store'), ['statement_id' => $statement->id, 'agreed' => '1'], ['X-Inertia' => 'true']);
+
+        $response->assertRedirect(route('dasbor'));
+    }
 }

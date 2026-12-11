@@ -139,4 +139,48 @@ class TwoFactorChallengeControllerTest extends TestCase
 
         $response->assertTooManyRequests();
     }
+
+    public function test_super_admin_verifying_through_inertia_gets_a_full_page_visit_to_the_panel(): void
+    {
+        $user = User::factory()->withRole(RoleSlug::SuperAdmin)->withTwoFactor()->acceptedConfidentiality()->create();
+        $code = (new Google2FA)->getCurrentOtp($user->two_factor_secret);
+
+        $response = $this->actingAs($user)->post(route('dua-faktor.verifikasi.store'), ['code' => $code], ['X-Inertia' => 'true']);
+
+        $response->assertStatus(409);
+        $response->assertHeader('X-Inertia-Location', url('/panel'));
+    }
+
+    public function test_super_admin_verifying_without_inertia_is_redirected_to_the_panel(): void
+    {
+        $user = User::factory()->withRole(RoleSlug::SuperAdmin)->withTwoFactor()->acceptedConfidentiality()->create();
+        $code = (new Google2FA)->getCurrentOtp($user->two_factor_secret);
+
+        $response = $this->actingAs($user)->post(route('dua-faktor.verifikasi.store'), ['code' => $code]);
+
+        $response->assertRedirect('/panel');
+    }
+
+    public function test_other_roles_verifying_through_inertia_get_an_inertia_redirect_to_the_dashboard(): void
+    {
+        $user = User::factory()->withRole(RoleSlug::KepalaSpi)->withTwoFactor()->acceptedConfidentiality()->create();
+        $code = (new Google2FA)->getCurrentOtp($user->two_factor_secret);
+
+        $response = $this->actingAs($user)->post(route('dua-faktor.verifikasi.store'), ['code' => $code], ['X-Inertia' => 'true']);
+
+        $response->assertRedirect(route('dasbor'));
+    }
+
+    public function test_intended_download_after_inertia_verification_is_a_full_page_visit(): void
+    {
+        $user = User::factory()->withRole(RoleSlug::KepalaSpi)->withTwoFactor()->acceptedConfidentiality()->create();
+        $code = (new Google2FA)->getCurrentOtp($user->two_factor_secret);
+
+        $response = $this->actingAs($user)
+            ->withSession(['url.intended' => route('log-audit.ekspor')])
+            ->post(route('dua-faktor.verifikasi.store'), ['code' => $code], ['X-Inertia' => 'true']);
+
+        $response->assertStatus(409);
+        $response->assertHeader('X-Inertia-Location', route('log-audit.ekspor'));
+    }
 }

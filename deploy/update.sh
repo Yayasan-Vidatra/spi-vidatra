@@ -47,8 +47,11 @@ composer install --no-dev --no-interaction --prefer-dist --optimize-autoloader -
 npm ci --no-audit --no-fund --silent
 npm run build --silent
 
-step 'Migrasi dan cache'
+step 'Migrasi, data referensi, dan cache'
 php artisan migrate --force
+# Peran, unit, templat subfolder, folder umum, hari libur, dan pernyataan kerahasiaan. Seeder hanya mengisi yang
+# belum ada, jadi perubahan dari H-13 tidak ditimpa (README bagian Deploy).
+php artisan db:seed --force
 php artisan optimize
 php artisan filament:optimize
 
