@@ -24,7 +24,8 @@ use Throwable;
 /**
  * Menyimpan satu berkas unggahan (US-09). Berkas dengan nama sama di folder yang sama menjadi versi
  * berikutnya (US-10). Isi disimpan dengan nama UUID di disk privat; nama asli hanya di basis data.
- * Isi Rahasia disimpan terenkripsi (US-12).
+ * Isi Rahasia disimpan terenkripsi (US-12). impor:shared-drive memakai jalur yang sama dengan rincian impor, yang dicatat
+ * sebagai berkas.diimpor (Rancangan r2 9.3, Langkah 6b).
  */
 class StoreFileUpload
 {
@@ -44,7 +45,10 @@ class StoreFileUpload
         private ConfidentialFileEncryption $encryption,
     ) {}
 
-    public function handle(User $uploader, Folder $folder, UploadedFile $upload): FileVersion
+    /**
+     * @param  array<string, mixed>  $importDetails  asal berkas impor Shared Drive; kosong untuk unggahan biasa
+     */
+    public function handle(User $uploader, Folder $folder, UploadedFile $upload, array $importDetails = []): FileVersion
     {
         $name = File::normalizeName($upload->getClientOriginalName());
         $mimeType = $this->detector->detect($upload->getRealPath(), pathinfo($name, PATHINFO_EXTENSION))
@@ -72,7 +76,7 @@ class StoreFileUpload
         $disk = $this->fileContent->disk();
 
         try {
-            return $this->storeWithRetry($uploader, $folder, $name, $content);
+            return $this->storeWithRetry($uploader, $folder, $name, $content, $importDetails);
         } catch (Throwable $exception) {
             $disk->delete($storagePath);
 
@@ -99,12 +103,13 @@ class StoreFileUpload
 
     /**
      * @param  array{stored_name: string, storage_path: string, size: int, mime_type: string, sha256: string, is_encrypted: bool}  $content
+     * @param  array<string, mixed>  $importDetails
      */
-    private function storeWithRetry(User $uploader, Folder $folder, string $name, array $content): FileVersion
+    private function storeWithRetry(User $uploader, Folder $folder, string $name, array $content, array $importDetails): FileVersion
     {
         for ($attempt = 1; ; $attempt++) {
             try {
-                return DB::transaction(fn (): FileVersion => $this->store($uploader, $folder, $name, $content));
+                return DB::transaction(fn (): FileVersion => $this->store($uploader, $folder, $name, $content, $importDetails));
             } catch (UniqueConstraintViolationException $exception) {
                 // Unggahan lain dengan nama yang sama membuat berkasnya lebih dulu; ulangi sebagai versi baru.
                 if ($attempt >= self::MaxAttempts) {
@@ -116,8 +121,9 @@ class StoreFileUpload
 
     /**
      * @param  array{stored_name: string, storage_path: string, size: int, mime_type: string, sha256: string, is_encrypted: bool}  $content
+     * @param  array<string, mixed>  $importDetails
      */
-    private function store(User $uploader, Folder $folder, string $name, array $content): FileVersion
+    private function store(User $uploader, Folder $folder, string $name, array $content, array $importDetails): FileVersion
     {
         $file = File::query()
             ->where('folder_id', $folder->id)
@@ -153,7 +159,13 @@ class StoreFileUpload
             $this->encryption->syncFile($file);
         }
 
-        $this->auditLogger->record($isNewFile ? AuditAction::FileUploaded : AuditAction::FileVersionAdded, $file, [
+        $action = match (true) {
+            $importDetails !== [] => AuditAction::FileImported,
+            $isNewFile => AuditAction::FileUploaded,
+            default => AuditAction::FileVersionAdded,
+        };
+
+        $this->auditLogger->record($action, $file, [
             'name' => $name,
             'folder_id' => $folder->id,
             'version' => $version->version_number,
@@ -162,6 +174,7 @@ class StoreFileUpload
             'mime_type' => $version->mime_type,
             'sha256' => $version->sha256,
             'encrypted' => $version->is_encrypted,
+            ...$importDetails,
         ], $uploader);
 
         return $version;

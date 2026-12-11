@@ -147,6 +147,13 @@ Setelah Langkah 3: **Demo 2** ke pimpinan (lokal atau staging).
   4. `sistem:cek-produksi` memeriksa scheduler dan queue worker lewat detak setiap menit (ambang 3 menit).
   5. Dependensi diperbarui dalam batasan versi (minor/patch); `composer audit` dan `npm audit` bersih per 10 Des 2026.
   6. CI memasang Ghostscript; ClamAV tetap palsu. Tes komponen React memakai vitest, @testing-library/react, dan jsdom.
+- **Keputusan 6b (11 Des 2026):**
+  1. Cadangan ke Shared Drive yayasan lewat rclone dengan restic (paket sistem apt, dipasang deploy/install.sh), retensi P4 `--keep-daily 30 --keep-monthly 12 --keep-yearly 10`. Shared Drive cadangan terpisah dari Shared Drive salinan log; Pengelola Ketua Dewan Pengawas; Admin IT bukan anggota; service account yang sama dengan salinan log sebagai Pengelola konten (restic harus menghapus berkas kunci dan paket lama; Pengelola konten hanya memindahkan ke Sampah, dipulihkan Pengelola dalam 30 hari). Sandi repositori disegel Dewan Pengawas; batasan salinannya di server dan kemampuan super admin Workspace menambahkan diri ditulis di README (log deviasi).
+  2. `cadangan:jalankan` 01.30 WITA (mysqldump --single-transaction dan folder disk berkas dalam satu snapshot; /etc/spi-vidatra dan kunci enkripsi tidak ikut). `cadangan:uji-pulihkan` otomatis 1 Januari, April, Juli, Oktober 03.00 WITA dan manual: snapshot terakhir ke basis data uji dan folder sementara, verifikasi rantai log dan ujungnya terhadap basis data aplikasi, hash 20 contoh versi berkas, lalu dihapus. Hasil di log audit (log sistem Super Admin), dasbor Dewan Pengawas, dan panel Super Admin; kegagalan memicu US-23; hasil uji pulihkan dikirim ke Dewan Pengawas dan Super Admin. `sistem:cek-produksi` memeriksa cadangan terakhir berhasil dalam 26 jam.
+  3. deploy/install.sh (sekali, sudo) dan deploy/update.sh (pengguna spi, tanpa sudo dan tanpa reload PHP-FPM). Pool SPI memakai `opcache.validate_timestamps=1` dan `opcache.revalidate_freq=2`, hanya di pool SPI; trade-off di README. Kode di /var/www/spi-vidatra milik spi, clone lewat deploy key baca saja; Redis hanya diperiksa (requirepass, nomor basis data terpisah dari SIGAP).
+  4. Impor Shared Drive sementara dari folder ekspor Kepala SPI: `impor:shared-drive {folder} --pengunggah=<Kepala SPI aktif> [--manifest=] [--dry-run]`, manifest `jalur;sha256;md5` dengan MD5 Drive diutamakan, impor tidak membuat penugasan (kode harus cocok), 02 ke 04 Bukti Unit/<subfolder permintaan>/, Arsip masuk laporan, nama sama isi beda dilaporkan bentrok, laporan CSV ditandatangani Kepala SPI dan Dewan Pengawas (log deviasi).
+  5. Akun awal peluncuran lewat `akun:impor-awal` dari daftar yang disetujui Kepala SPI (log deviasi). Sekali per instalasi tanpa tabel atau penanda baru: ditolak bila log audit sudah memuat ringkasan `akun.impor_awal` atau sudah ada pengguna aktif dengan peran selain Super Admin, Ketua Dewan Pengawas, dan Kepala SPI (+Auditor SPI). Kepala SPI lebih dulu lewat H-09; `akun:tetapkan-peran` tidak diperluas. Hanya Auditor SPI, PIC Unit, dan Pengurus Yayasan; satu peringatan ringkasan, log audit per akun.
+  6. Belum diputuskan, tidak dikerjakan: usulan pemberian peran langsung oleh Kepala SPI untuk Auditor SPI dan PIC Unit setelah peluncuran.
 
 ## Langkah 7: Deploy ke VPS
 
@@ -154,7 +161,7 @@ Setelah Langkah 3: **Demo 2** ke pimpinan (lokal atau staging).
 2. **DNS:** A record `spi.vidatra.sch.id` ke IP VPS. Surel Google Workspace tidak terpengaruh.
 3. **Google Cloud:** di OAuth client, tambahkan redirect URI `https://spi.vidatra.sch.id/auth/google/callback` (atau buat client baru "SPI Vidatra (produksi)").
 4. **Pasang** dengan skrip Langkah 6, `APP_ENV=staging` untuk UAT. Isi `.env` server (bukan dari repo), kunci enkripsi berkas, `BERKAS_SCANNER=clamav`.
-5. **Bootstrap peran:** `akun:tetapkan-peran <email> super-admin` dan `akun:tetapkan-peran <email> dewan-pengawas:ketua` untuk Super Admin dan Ketua Dewan Pengawas yang sebenarnya; Kepala SPI lewat US-22; akun uji lewat DemoAccountSeeder (staging saja).
+5. **Bootstrap peran:** `akun:tetapkan-peran <email> super-admin` dan `akun:tetapkan-peran <email> dewan-pengawas:ketua` untuk Super Admin dan Ketua Dewan Pengawas yang sebenarnya; Kepala SPI lewat US-22; akun uji lewat DemoAccountSeeder (staging saja). Saat peluncuran, akun awal lewat `akun:impor-awal` dari daftar yang disetujui Kepala SPI; urutannya di README bagian Urutan peluncuran.
 6. **UAT 2 minggu** bersama SPI dan satu unit memakai daftar periksa demo di PRD Bagian 8; hasilnya berita acara UAT.
 7. **Peluncuran:** `APP_ENV=production`, `APP_DEBUG=false`; hapus atau tangguhkan akun uji dan data uji; aktifkan cadangan dan uji pulihkan sekali; pelatihan pengguna; SOP disahkan.
 
@@ -168,5 +175,5 @@ Supaya pengerjaan tidak tertahan, keputusan berikut sebaiknya dijawab sebelum La
 - [x] Cara watermark laporan untuk Pengurus (Langkah 3): Ghostscript (program sistem) + GD, diputuskan 1 Des 2026.
 - [ ] Cara ekspor log ke Google Drive (Langkah 4).
 - [ ] Akun pengirim surel dan cara kirimnya (Langkah 5).
-- [ ] Tujuan dan cara cadangan (Langkah 6).
+- [x] Tujuan dan cara cadangan (Langkah 6): Shared Drive yayasan lewat rclone dengan restic, diputuskan 11 Des 2026.
 - [ ] Pertanyaan terbuka PRD Bagian 9: masa simpan dokumen arsip; pemegang kata sandi root VPS; teks final pernyataan kerahasiaan; templat subfolder final.

@@ -814,11 +814,46 @@ Production
 
 ## Deploy
 
-Syarat server untuk modul berkas (US-09 sampai US-11). Server uji coba dipakai bersama SIGAP Vidatra (NF-08).
+Server Ubuntu 24.04 `srv1.vidatra.sch.id` dipakai bersama SIGAP Vidatra (NF-08, Rancangan r2 6.6). Pemasangan memakai dua skrip di `deploy/`: `install.sh` sekali dengan sudo, lalu `update.sh` sebagai pengguna `spi` di setiap deploy. Urutan lengkap sampai peluncuran ada di [Urutan peluncuran](#urutan-peluncuran). Subbagian sesudahnya menjelaskan tiap komponen.
+
+### Pemasangan pertama (`deploy/install.sh`)
+
+Dijalankan Admin IT dengan akun sudo atas nama sendiri (r2 6.8 butir 6), dari salinan repositori mana pun:
+
+```bash
+sudo LETSENCRYPT_EMAIL=admin-it@vidatra.sch.id bash deploy/install.sh
+```
+
+Skrip aman dijalankan ulang; yang sudah ada dilewati. Yang dikerjakan:
+
+- **Paket** yang belum ada dipasang lewat apt: Nginx, PHP 8.3 (FPM, CLI, dan ekstensi mysql, gd, mbstring, xml, zip, bcmath, intl, curl, redis), MySQL (hanya bila belum ada), Redis, ClamAV, Ghostscript, restic, rclone, Supervisor, Certbot, Composer. Paket yang sudah terpasang untuk SIGAP tidak diubah. Node.js 20+ harus sudah ada (paket `nodejs` Ubuntu 24.04 masih versi 18); skrip berhenti dengan petunjuk bila belum.
+- **MySQL 8 wajib, bukan MariaDB:** `cadangan:jalankan` memakai `mysqldump --set-gtid-purged=OFF`, yang hanya ada di klien MySQL. Skrip berhenti dengan pesan jelas bila mendeteksi MariaDB atau versi MySQL selain 8.
+- **Pemeriksaan bagian bersama, tanpa mengubahnya:** baris ClamAV di bawah (`StreamMaxLength`, `MaxFileSize`, `MaxScanSize` 105M, `AlertEncryptedArchive yes`, soket bisa dipakai `spi`), Redis memakai `requirepass` dan nomor basis data SPI (`REDIS_DB=4`, `REDIS_CACHE_DB=5`; ganti dengan `REDIS_DB_NUMBER`/`REDIS_CACHE_DB_NUMBER`) tidak dipakai SIGAP (dibaca dari `SIGAP_ENV`, bawaan `/var/www/sigap/.env`), dan MySQL hanya mendengar di 127.0.0.1. Yang belum sesuai dicetak di akhir untuk diatur bersama pengelola SIGAP.
+- **Pengguna sistem `spi`** tanpa sudo. Folder `/var/www/spi-vidatra` milik `spi` dengan grup `www-data` (mode 2750) agar Nginx bisa membaca `public/` dan pengguna lain, termasuk SIGAP, tidak bisa masuk; `storage/` hanya untuk `spi` (0700). `/etc/spi-vidatra` (0700, milik `spi`) untuk kunci enkripsi, berkas service account, konfigurasi rclone, dan sandi restic.
+- **Kode** di-clone sebagai `spi` lewat deploy key GitHub. Pada jalan pertama skrip membuat kunci SSH `spi`, mencetak kunci publiknya, dan berhenti; tambahkan sebagai Deploy key **tanpa izin tulis** di Settings > Deploy keys repositori, lalu jalankan ulang.
+- **MySQL:** basis data `spi_vidatra` dan pengguna `spi@localhost` dengan sandi acak (ditulis ke `.env`), hak penuh hanya di `spi_vidatra` dan basis data uji pulihkan `spi_vidatra_uji_pulih`.
+- **`.env` awal** (0600) dari `.env.example` dengan `APP_ENV=staging` untuk UAT, `APP_DEBUG=false`, HTTPS, Redis untuk antrean dan cache, ClamAV, dan jalur di `/etc/spi-vidatra`. `composer install --no-dev` dan `APP_KEY` dibuat.
+- **Pool PHP-FPM `spi-vidatra`** (`/etc/php/8.3/fpm/pool.d/spi-vidatra.conf`) dengan pengguna `spi`, `open_basedir` ke folder aplikasi dan `/etc/spi-vidatra`, folder sementara di `storage/tmp` (bukan `/tmp` bersama), `disable_functions` (exec, passthru, shell_exec, system, popen, pcntl_exec; `proc_open` tetap untuk Ghostscript), upload 50M/post 55M, dan OPcache yang memeriksa ulang berkas setiap 2 detik (lihat bagian berikut). Menambah pool membutuhkan satu `reload` PHP-FPM saat pemasangan; reload itu halus dan tidak mengubah pool SIGAP.
+- **Vhost Nginx** `spi.vidatra.sch.id` dengan `client_max_body_size 55M`, `X-Robots-Tag: noindex`, dan Let's Encrypt lewat Certbot (A record harus sudah mengarah ke server). Header keamanan lain (CSP, HSTS, X-Frame-Options) dikirim aplikasi; `public/robots.txt` menolak semua mesin pencari.
+- **Worker Supervisor** `spi-vidatra-worker` dan **cron** `/etc/cron.d/spi-vidatra` untuk scheduler, keduanya sebagai `spi`.
+
+### Pembaruan (`deploy/update.sh`) dan OPcache
+
+```bash
+sudo -u spi bash /var/www/spi-vidatra/deploy/update.sh
+```
+
+Skrip berjalan sebagai `spi` tanpa sudo dan tanpa reload PHP-FPM: mode pemeliharaan, `git merge --ff-only origin/main` (menolak bila ada perubahan lokal di server), `composer install --no-dev`, `npm ci` dan build aset, `migrate --force`, `optimize` dan `filament:optimize`, `queue:restart`, keluar dari mode pemeliharaan, lalu `sistem:cek-produksi`. Bila satu langkah gagal, aplikasi tetap dalam mode pemeliharaan sampai diperbaiki dan `php artisan up` dijalankan. Bila kode sudah terbaru, skrip berhenti tanpa mengubah apa pun (`FORCE=1` untuk tetap menjalankan).
+
+**Trade-off OPcache.** Pool SPI memakai `opcache.validate_timestamps=1` dan `opcache.revalidate_freq=2`, hanya di pool ini; pool SIGAP tidak disentuh. Dengan begitu deploy tidak membutuhkan sudo untuk me-reload PHP-FPM, sesuai r2 6.8 butir 6 (aplikasi di-deploy lewat akun tanpa hak sudo).
+
+- Kelebihan: pengguna `spi` cukup untuk deploy; tidak ada reload yang ikut menyentuh proses SIGAP; perubahan kode terbaca otomatis paling lambat 2 detik.
+- Kekurangan: PHP memeriksa waktu ubah berkas paling sering tiap 2 detik per berkas (beban kecil untuk 30 pengguna bersamaan); selama sampai 2 detik setelah `php artisan up`, satu proses PHP-FPM bisa masih memakai sebagian bytecode lama bersama berkas baru, yang terburuk menghasilkan galat 500 sekali pada permintaan di jendela itu. Mode pemeliharaan selama `git merge` sampai `optimize` mempersempit jendela ini. Bytecode lama tidak dibuang sampai memori OPcache penuh, lalu OPcache memulai ulang sendiri.
+- Bila suatu saat butuh pergantian yang benar-benar atomik, pilihannya `opcache.validate_timestamps=0` dengan reload PHP-FPM lewat sudo terbatas (sudoers untuk satu perintah), yang berarti `spi` mendapat hak sudo.
 
 ### Ekstensi PHP
 
-`fileinfo` dan `zip` wajib ada (dicek `composer install`). Di Ubuntu: `sudo apt install php8.3-zip`; `fileinfo` sudah bawaan PHP.
+`fileinfo` dan `zip` wajib ada (dicek `composer install`). `deploy/install.sh` memasang `php8.3-zip` dan ekstensi lain yang dibutuhkan bila belum ada; `fileinfo` sudah bawaan PHP.
 
 ### Penyimpanan berkas
 
@@ -890,7 +925,7 @@ AlertEncryptedArchive yes
 
 Lalu `sudo systemctl restart clamav-daemon`. Jika batas ini lebih kecil dari berkas yang diunggah, clamd membalas `INSTREAM size limit exceeded` dan berkas tetap berstatus **Menunggu pindai** (tidak pernah dianggap bersih), sehingga tidak bisa dibuka atau diunduh.
 
-ZIP bersandi (Rancangan r2 Bagian 6.4, P6): aplikasi menolak ZIP yang entrinya bersandi saat validasi unggah, juga ZIP yang berisi lebih dari 10.000 entri atau lebih dari 100 MB setelah diekstrak (`berkas.zip_max_entries`, `berkas.zip_max_uncompressed_mb`; keduanya tidak boleh melebihi `MaxFiles` dan `MaxScanSize` di atas agar seluruh isi ZIP terpindai). ZIP bersandi yang tersembunyi di dalam ZIP lain hanya terlihat oleh clamd, jadi `AlertEncryptedArchive yes` wajib: clamd melaporkannya sebagai `Heuristics.Encrypted.Zip` dan berkas dikarantina. Skrip deploy Langkah 6 harus memeriksa baris ini. Karena clamd dipakai bersama, opsi ini juga berlaku untuk unggahan SIGAP.
+ZIP bersandi (Rancangan r2 Bagian 6.4, P6): aplikasi menolak ZIP yang entrinya bersandi saat validasi unggah, juga ZIP yang berisi lebih dari 10.000 entri atau lebih dari 100 MB setelah diekstrak (`berkas.zip_max_entries`, `berkas.zip_max_uncompressed_mb`; keduanya tidak boleh melebihi `MaxFiles` dan `MaxScanSize` di atas agar seluruh isi ZIP terpindai). ZIP bersandi yang tersembunyi di dalam ZIP lain hanya terlihat oleh clamd, jadi `AlertEncryptedArchive yes` wajib: clamd melaporkannya sebagai `Heuristics.Encrypted.Zip` dan berkas dikarantina. Karena clamd dipakai bersama, opsi ini juga berlaku untuk unggahan SIGAP. `deploy/install.sh` memeriksa keempat baris ini dan mencetak yang belum ada; skrip tidak mengubah `clamd.conf` karena dipakai SIGAP.
 
 ### Salinan log harian ke Shared Drive dan hash ujung rantai (US-25, F-20)
 
@@ -899,28 +934,85 @@ Setiap hari pukul 00.15 WITA, `log:salin-harian` memverifikasi rantai log audit,
 **Penyiapan service account (sekali, oleh Admin IT bersama Dewan Pengawas):**
 
 1. Di Google Cloud Console, project Vidatra Internal Apps: aktifkan **Google Drive API**.
-2. Buat service account, misalnya `salin-log-spi`, tanpa peran di project. Di tab **Keys**, buat kunci JSON dan unduh sekali.
+2. Buat service account, misalnya `spi-vidatra-drive`, tanpa peran di project. Di tab **Keys**, buat kunci JSON dan unduh sekali. Service account yang sama dipakai untuk cadangan (bagian Cadangan di bawah), di Shared Drive lain dengan peran lain.
 3. Di Google Drive, buat **Shared Drive** khusus, misalnya "Log Audit SPI", dengan Dewan Pengawas sebagai **Pengelola** (Manager). Buat folder di dalamnya dan catat ID folder dari URL (`https://drive.google.com/drive/folders/<ID>`).
 4. Tambahkan surel service account ke Shared Drive dengan peran **Kontributor** (Contributor), bukan Pengelola atau Pengelola konten. Kontributor bisa menambah berkas tetapi tidak bisa menghapusnya, sehingga server tidak bisa menghapus salinan yang sudah terkirim.
-5. Salin berkas kunci ke server di luar folder proyek, milik pengguna aplikasi, hanya bisa dibaca pemiliknya:
+5. Salin berkas kunci ke server di luar folder proyek, milik pengguna aplikasi, hanya bisa dibaca pemiliknya (`/etc/spi-vidatra` dibuat `deploy/install.sh`):
 
    ```bash
-   sudo install -d -o spi -g spi -m 0500 /etc/spi-vidatra
-   sudo install -o spi -g spi -m 0400 salin-log-spi.json /etc/spi-vidatra/drive-log.json
-   shred -u salin-log-spi.json
+   sudo install -o spi -g spi -m 0400 spi-vidatra-drive.json /etc/spi-vidatra/drive-service-account.json
+   shred -u spi-vidatra-drive.json
    ```
 
    Jangan pernah meng-commit berkas kunci atau menyimpannya di folder proyek.
 6. Isi `.env` server:
 
    ```dotenv
-   LOG_DRIVE_CREDENTIALS_PATH=/etc/spi-vidatra/drive-log.json
+   LOG_DRIVE_CREDENTIALS_PATH=/etc/spi-vidatra/drive-service-account.json
    LOG_DRIVE_FOLDER_ID=<ID folder>
    ```
 
    Selama salah satu kosong, unggah dilewati dan H-11 menampilkan "belum dikonfigurasi".
 
 **Penerima hash ujung rantai:** disimpan di basis data. `LOG_HASH_RECIPIENTS` (alamat di luar domain, pisahkan koma) hanya isi awal saat daftar masih kosong. Perubahan berikutnya diajukan Super Admin di panel (`/panel/penerima-hash-log`) dan berlaku setelah disetujui Ketua Dewan Pengawas di H-09; alamat lama dan baru diberi tahu saat diajukan dan saat berlaku. Daftar penerima tercantum di setiap surel harian dan di log audit. Surel membutuhkan pengirim surel (bagian Surel notifikasi di bawah) dan queue worker untuk pemberitahuan perubahan.
+
+### Cadangan dan uji pulihkan (NF-04, Rancangan r2 6.3)
+
+`cadangan:jalankan` berjalan setiap hari pukul 01.30 WITA: `mysqldump --single-transaction` dan folder disk berkas (`storage/app/berkas`, termasuk karantina) disimpan sebagai satu snapshot restic di Shared Drive cadangan lewat rclone, lalu retensi P4 diterapkan (`--keep-daily 30 --keep-monthly 12 --keep-yearly 10`; `forget` setiap hari, `prune` setiap Minggu). restic mengenkripsi seluruh isi repositori dengan sandinya sendiri. **Tidak ikut dicadangkan:** `/etc/spi-vidatra`, termasuk kunci enkripsi berkas Rahasia, berkas service account, konfigurasi rclone, dan sandi restic, serta `.env`. Kunci enkripsi berkas dipegang Dewan Pengawas terpisah (bagian Kunci enkripsi di atas).
+
+`cadangan:uji-pulihkan` berjalan otomatis pada 1 Januari, April, Juli, dan Oktober pukul 03.00 WITA, dan bisa dijalankan manual kapan saja: snapshot terakhir dipulihkan ke basis data `spi_vidatra_uji_pulih` dan folder sementara di `storage/app/cadangan`, rantai log audit salinan diverifikasi dan ujungnya dicocokkan dengan baris yang sama di basis data aplikasi, SHA-256 20 contoh versi berkas acak dicocokkan (isi Rahasia didekripsi dengan kunci di server), lalu basis data uji dan folder sementara dihapus.
+
+Hasil kedua perintah tercatat di log audit (kelompok Cadangan, juga terlihat Super Admin sebagai log sistem) dan tampil di dasbor Dewan Pengawas dan dasbor panel Super Admin. Kegagalan memicu peringatan ke Dewan Pengawas dan tim SPI (US-23). Hasil uji pulihkan, berhasil atau gagal, dikirim ke Dewan Pengawas dan Super Admin untuk ditinjau. `sistem:cek-produksi` gagal bila cadangan terakhir yang berhasil lebih tua dari 26 jam. Selama `BACKUP_RESTIC_REPOSITORY` atau `BACKUP_RESTIC_PASSWORD_FILE` kosong, cadangan nonaktif; di staging dan produksi itu dicatat dan diperingatkan sebagai kegagalan setiap malam.
+
+**Penyiapan (sekali, Admin IT bersama Ketua Dewan Pengawas):**
+
+1. Buat **Shared Drive cadangan** terpisah dari Shared Drive salinan log harian, misalnya "Cadangan Folder Kerja SPI". **Pengelola** (Manager): Ketua Dewan Pengawas. Admin IT **bukan anggota**.
+2. Tambahkan service account yang sama dengan salinan log sebagai **Pengelola konten** (Content manager). restic harus bisa menghapus berkas kunci (lock) miliknya di setiap jalan dan paket lama saat `prune`; Kontributor tidak bisa menghapus apa pun. Pengelola konten hanya bisa memindahkan ke Sampah, tidak menghapus permanen atau mengosongkan Sampah; itu hanya bisa dilakukan Pengelola.
+   - Akibatnya, isi yang dihapus server yang diretas (atau Admin IT lewat server) masih bisa dipulihkan Pengelola dari Sampah Shared Drive selama 30 hari.
+   - Sampah ikut memakan kuota penyimpanan sampai 30 hari setelah `prune` memindahkannya. Sediakan kuota minimal 2× ukuran data ditambah cadangan bulanan dan tahunan (r2 7.4).
+3. Catat ID Shared Drive dari URL (`https://drive.google.com/drive/folders/<ID>`), lalu buat konfigurasi rclone:
+
+   ```bash
+   sudo -u spi tee /etc/spi-vidatra/rclone.conf > /dev/null << 'EOF'
+   [spi-cadangan]
+   type = drive
+   scope = drive
+   service_account_file = /etc/spi-vidatra/drive-service-account.json
+   team_drive = <ID Shared Drive cadangan>
+   EOF
+   sudo chmod 0400 /etc/spi-vidatra/rclone.conf
+   ```
+
+4. Buat sandi repositori restic dan inisialisasi repositorinya:
+
+   ```bash
+   sudo -u spi sh -c 'umask 077; openssl rand -base64 48 > /etc/spi-vidatra/restic.pass'
+   sudo chmod 0400 /etc/spi-vidatra/restic.pass
+   sudo -u spi env RESTIC_REPOSITORY=rclone:spi-cadangan:restic RESTIC_PASSWORD_FILE=/etc/spi-vidatra/restic.pass \
+       RCLONE_CONFIG=/etc/spi-vidatra/rclone.conf restic init
+   ```
+
+   Serahkan isi `restic.pass` kepada Dewan Pengawas untuk **disegel** (amplop bertanda tangan atau brankas password manager milik Dewan Pengawas, seperti kata sandi root di r2 6.8), bukan disimpan Admin IT. Tanpa sandi ini cadangan tidak bisa dipulihkan.
+5. Isi `.env` (dua yang lain sudah diisi `install.sh`), lalu uji:
+
+   ```dotenv
+   BACKUP_RESTIC_REPOSITORY=rclone:spi-cadangan:restic
+   BACKUP_RESTIC_PASSWORD_FILE=/etc/spi-vidatra/restic.pass
+   BACKUP_RCLONE_CONFIG=/etc/spi-vidatra/rclone.conf
+   ```
+
+   ```bash
+   sudo -u spi php artisan config:cache
+   sudo -u spi php artisan cadangan:jalankan
+   sudo -u spi php artisan cadangan:uji-pulihkan
+   ```
+
+**Batasan yang perlu diketahui pimpinan:**
+
+- **Sandi restic ada di server.** Cadangan harian berjalan tanpa orang, jadi server harus menyimpan salinan `restic.pass`. Admin IT dengan sudo bisa membacanya. Segel Dewan Pengawas menjaga pemulihan bila server hilang, bukan merahasiakan sandi dari Admin IT. Yang mencegah penyalahgunaan adalah poin berikut: Admin IT tidak punya akses ke Shared Drive cadangan.
+- **Super admin Google Workspace tetap bisa menambahkan dirinya** ke Shared Drive mana pun, termasuk Shared Drive cadangan. Mitigasinya: (1) isi repositori terenkripsi restic, jadi tanpa sandi yang disegel isinya tidak terbaca; (2) sandi disegel Dewan Pengawas, bukan Admin IT; (3) penambahan anggota Shared Drive tercatat di log admin Google yang ditinjau Dewan Pengawas tiap 3 bulan (pengingat `log:ingatkan-tinjauan-google`, catatan hasil di H-11). Lewat server, Admin IT tetap bisa membaca sandi (poin di atas), jadi kombinasi akses server dan penambahan diri ke Shared Drive hanya terdeteksi lewat tinjauan itu, tidak dicegah.
+
+**Pemulihan sungguhan (RTO < 4 jam, RPO 24 jam):** di server baru jalankan `install.sh`, pasang kembali kunci enkripsi berkas dari salinan Dewan Pengawas, berkas service account, `rclone.conf`, dan `restic.pass` dari segel. Lalu, sebagai `spi` dengan variabel `RESTIC_*` dan `RCLONE_CONFIG` seperti langkah 4, `restic restore latest --target /home/spi/pulih`; salin isi `/home/spi/pulih/var/www/spi-vidatra/storage/app/berkas/` ke `storage/app/berkas/` yang masih kosong, impor `/home/spi/pulih/var/www/spi-vidatra/storage/app/cadangan/dump/basis-data.sql` ke `spi_vidatra` dengan `mysql` memakai kredensial `.env`, hapus `/home/spi/pulih`, lalu jalankan `update.sh` dan `sistem:cek-produksi`. Pembukaan segel dicatat dan sandi diganti sesudahnya (r2 6.8).
 
 ### Reset darurat akun (r2 6.8 butir 7)
 
@@ -940,14 +1032,14 @@ php artisan akun:reset-darurat <surel-akun> --nonaktif   # nonaktifkan, cabut se
 
 Laporan yang dibagikan ke Pengurus Yayasan, PIC Unit, dan Peninjau Tamu dibaca per halaman sebagai gambar ber-watermark. Halaman PDF dirender oleh program Ghostscript (bukan paket composer), lalu diberi watermark dengan ekstensi GD.
 
-- Ubuntu: `sudo apt install ghostscript php8.3-gd`, lalu `GHOSTSCRIPT_PATH=gs` di `.env` (atau path lengkap, misalnya `/usr/bin/gs`). Skrip deploy Langkah 6 wajib memeriksa `gs --version` dan memasangnya bila belum ada. Ghostscript dipanggil langsung oleh aplikasi, jadi pengaturan PDF ImageMagick milik SIGAP tidak perlu diubah.
+- Ubuntu: `deploy/install.sh` memasang `ghostscript` dan `php8.3-gd` bila belum ada dan mengisi `GHOSTSCRIPT_PATH=/usr/bin/gs`; `sistem:cek-produksi` memeriksa `gs --version`. Ghostscript dipanggil langsung oleh aplikasi, jadi pengaturan PDF ImageMagick milik SIGAP tidak perlu diubah.
 - Windows/Laragon: pasang Ghostscript, lalu isi path `gswin64c.exe` dalam **tanda kutip tunggal**, misalnya `GHOSTSCRIPT_PATH='C:\Program Files\gs\gs10.08.0\bin\gswin64c.exe'`. Tanda kutip ganda membuat backslash dibaca sebagai escape dan `.env` gagal dibaca.
 - Ghostscript dijalankan dengan `-dSAFER`, hanya untuk halaman yang diminta, 110 dpi, dan dihentikan setelah 20 detik (`config/berkas.php`, `read_only`). Isi berkas Rahasia didekripsi sementara ke `storage/app/baca-saja/` dan langsung dihapus setelah render; folder ini harus milik pengguna PHP-FPM aplikasi ini saja.
 - Bila Ghostscript tidak ada, halaman baca saja menampilkan pesan dan log aplikasi mencatat `Ghostscript tidak ditemukan di "..."`.
 
 ### Queue worker
 
-Pemindaian antivirus berjalan lewat antrean. Tanpa worker, semua berkas tetap **Menunggu pindai**. Jalankan worker dengan Supervisor:
+Pemindaian antivirus berjalan lewat antrean. Tanpa worker, semua berkas tetap **Menunggu pindai**. `deploy/install.sh` memasang program Supervisor `spi-vidatra-worker` (log di `/var/log/supervisor/spi-vidatra-worker.log`) yang menjalankan:
 
 ```bash
 php artisan queue:work --tries=5 --timeout=60
@@ -957,7 +1049,7 @@ Batas waktu worker (`--timeout`) harus lebih kecil dari `retry_after` koneksi an
 
 Enkripsi ulang berkas saat label berubah (US-12) juga berjalan lewat worker yang sama.
 
-**Jalankan ulang worker di setiap deploy.** Worker memuat kode sekali saat mulai, jadi setelah `git pull` worker lama tetap menjalankan kode lama dan bisa melewatkan job baru, misalnya enkripsi ulang berkas yang labelnya diubah ke Rahasia. Skrip deploy (Langkah 6) wajib menjalankan, setelah `migrate --force`:
+**Jalankan ulang worker di setiap deploy.** Worker memuat kode sekali saat mulai, jadi setelah `git pull` worker lama tetap menjalankan kode lama dan bisa melewatkan job baru, misalnya enkripsi ulang berkas yang labelnya diubah ke Rahasia. `deploy/update.sh` menjalankan, setelah `migrate --force`:
 
 ```bash
 php artisan queue:restart
@@ -1018,14 +1110,73 @@ Tugas terjadwal:
 - `permintaan:periksa-salinan` setiap 15 menit: salinan slot Diterima ke "04 Bukti Unit" yang tertahan dijadwalkan ulang (US-17).
 - `permintaan:kirim-pengingat` setiap hari pukul 07.00 WITA: pengingat tenggat H-3 (3 hari kerja) dan hari-H ke PIC unit, di aplikasi dan lewat surel (US-18, US-30).
 - `permintaan:eskalasi` dan `tindak-lanjut:eskalasi` pada hari kerja pukul 07.00 WITA: slot dan tindak lanjut yang melewati tenggat Piagam diteruskan ke Dewan Pengawas (F-21).
+- `cadangan:jalankan` setiap hari pukul 01.30 WITA dan `cadangan:uji-pulihkan` pada 1 Januari, April, Juli, dan Oktober pukul 03.00 WITA, keduanya di latar (bagian Cadangan).
 
-Tambahkan cron untuk pengguna `spi`:
+`deploy/install.sh` memasang cron untuk pengguna `spi` di `/etc/cron.d/spi-vidatra`:
 
 ```cron
-* * * * * cd /path/ke/spi-vidatra && php artisan schedule:run >> /dev/null 2>&1
+* * * * * spi cd /var/www/spi-vidatra && umask 027 && /usr/bin/php artisan schedule:run >> /dev/null 2>&1
 ```
 
 Di lokal: `php artisan schedule:work`.
+
+### Impor Shared Drive sementara (Rancangan r2 9.3)
+
+Saat peluncuran, isi Shared Drive sementara SPI dipindah ke aplikasi dengan `impor:shared-drive`. Sumbernya bukan Drive langsung, melainkan **folder ekspor yang diunduh Kepala SPI** (unduh folder dari Drive atau Google Takeout), bukan service account.
+
+1. Kepala SPI mengunduh isi Shared Drive dan menyerahkannya ke Admin IT, bila ada beserta **manifest CSV** `jalur;sha256;md5` (BOM boleh). `jalur` relatif terhadap folder ekspor dengan pemisah `/`; `md5` adalah `md5Checksum` dari Drive (lewat Drive API atau alat daftar berkas), `sha256` bila Kepala SPI menghitungnya sendiri. Satu baris minimal berisi salah satu. Google Docs dan Sheets asli tidak punya MD5 di Drive.
+2. Penugasan dibuat lebih dulu di aplikasi oleh Kepala SPI dengan **kode yang sama persis dengan nama folder** penugasan di Drive (format `<tahun>-<nomor>-<unit>-<topik>`). Impor tidak membuat penugasan.
+3. Salin folder ekspor ke server (misalnya `/home/spi/ekspor`), lalu uji coba tanpa mengubah apa pun:
+
+   ```bash
+   sudo -u spi php artisan impor:shared-drive /home/spi/ekspor --pengunggah=<surel Kepala SPI> --manifest=/home/spi/manifest.csv --dry-run
+   ```
+
+   Argumen folder adalah folder yang langsung berisi folder tahun, `Regulasi dan Pedoman`, `Templat`, dan `Arsip`.
+4. Tinjau laporan di `storage/app/impor-shared-drive/` (CSV, BOM, pemisah `;`, hanya terbaca `spi`), perbaiki yang perlu (misalnya ganti nama folder ekspor agar sesuai kode penugasan), lalu jalankan tanpa `--dry-run`. Menjalankan ulang aman: berkas dengan nama dan SHA-256 yang sama dilewati (`sudah-ada`).
+
+Pemetaan dan aturan:
+
+- `<tahun>/<kode penugasan>/0N …/…` masuk ke subfolder baku penugasan itu; subfolder di bawahnya dibuat dengan label induknya dan tercatat di log. Isi `02 Permintaan Dokumen/<subfolder permintaan>/` masuk ke `04 Bukti Unit/<subfolder permintaan>/`, karena folder 02 di aplikasi berisi slot permintaan. `Regulasi dan Pedoman` dan `Templat` masuk ke folder umum.
+- Masuk laporan tanpa diimpor: `Arsip/` (`arsip`), penugasan yang kodenya tidak ada (`penugasan-tidak-dikenal`) atau sudah ditutup (`penugasan-ditutup`), subfolder baku yang tidak ada (`subfolder-tidak-dikenal`), dan jalur lain (`jalur-tidak-dikenal`).
+- Setiap berkas lewat jalur unggah biasa: jenis dari isi dan batas ukuran (`ditolak` beserta alasannya, misalnya pintasan `.gdoc`), pemindaian ClamAV lewat queue worker, dan enkripsi bila di folder Rahasia. Pengunggahnya Kepala SPI (`--pengunggah`, wajib Kepala SPI aktif). Setiap berkas tercatat satu baris log `berkas.diimpor` dengan jalur asal dan hash sebelum.
+- **Hash sebelum:** MD5 dari Drive diutamakan dan harus sama dengan MD5 berkas ekspor (`drive-md5`); tanpa MD5, SHA-256 manifest dicocokkan (`manifest-sha256`); tanpa keduanya dihitung dari berkas ekspor (`dihitung-dari-ekspor`). Berkas tanpa MD5 Drive ditandai "tanpa hash asal". Ketidakcocokan (`hash-asal-tidak-cocok`) tidak diimpor. **Hash sesudah** dihitung ulang dari isi yang tersimpan (didekripsi untuk isi Rahasia) dan harus sama dengan SHA-256 berkas ekspor.
+- Nama sama di folder tujuan dengan isi berbeda dilaporkan `bentrok` dan tidak diimpor. Manifest yang mencantumkan berkas yang tidak ada di ekspor dilaporkan `tidak-ada-di-ekspor`.
+- Kolom `status_pindai` menunjukkan status saat laporan dibuat; jalankan ulang setelah antrean selesai untuk laporan dengan status pindai akhir.
+
+Laporan uji coba (sebelum) dan laporan akhir (sesudah) dicetak dan **ditandatangani Kepala SPI dan Dewan Pengawas** sebelum Shared Drive dijadikan baca saja selama 3 bulan, lalu diarsipkan (r2 9.3 butir 5). Kode keluar perintah 1 selama masih ada baris yang perlu ditinjau.
+
+### Bootstrap peran dan akun awal
+
+- `akun:tetapkan-peran <surel> super-admin` dan `akun:tetapkan-peran <surel> dewan-pengawas:ketua`: Super Admin dan Ketua Dewan Pengawas pertama, sekali per peran, di luar alur persetujuan (log deviasi PRD).
+- Kepala SPI lewat pengajuan perubahan peran di panel oleh Super Admin dan persetujuan Ketua Dewan Pengawas di H-09. Akunnya harus sudah tercatat, jadi Kepala SPI login sekali lebih dulu (akan melihat "belum diberi akses").
+- `akun:impor-awal <csv> --disetujui-oleh=<surel Kepala SPI> --dokumen="<nomor/nama dokumen persetujuan>" [--dry-run]`: akun awal Auditor SPI, PIC Unit, dan Pengurus Yayasan dari daftar yang **disetujui Kepala SPI** (deviasi dari r2, tercatat di log deviasi PRD untuk persetujuan pimpinan). CSV `nama;surel;peran;unit` (BOM boleh), unit berupa kode unit dan hanya untuk `pic-unit`, misalnya:
+
+  ```csv
+  nama;surel;peran;unit
+  Rina Auditor;rina@vidatra.sch.id;auditor-spi;
+  Budi Santoso;budi@vidatra.sch.id;pic-unit;SMP
+  Sari Pengurus;sari@vidatra.sch.id;pengurus-yayasan;
+  ```
+
+  - Kepala SPI, Dewan Pengawas (termasuk Ketua), Super Admin, dan Peninjau Tamu ditolak di CSV, sehingga Kepala SPI tidak menyetujui perannya sendiri. Peninjau Tamu cukup lewat berbagi berkedaluwarsa.
+  - Satu baris yang salah (domain, peran, unit, surel ganda, akun yang sudah berperan atau tidak aktif) menggagalkan seluruh impor. `--dry-run` menampilkan tabel tanpa mengubah apa pun.
+  - Akun dibuat berdasarkan surel; login Google pertama menautkan akun Google ke akun itu. Akun yang pernah login tanpa peran diberi peran.
+  - **Sekali per instalasi, sebelum peluncuran:** ditolak bila log audit sudah memuat ringkasan `akun.impor_awal`, atau sudah ada pengguna aktif dengan peran selain Super Admin, Ketua Dewan Pengawas, dan Kepala SPI (dengan atau tanpa Auditor SPI). Log audit hanya bisa ditambah dan berantai hash, jadi penanda ini tidak bisa dihapus tanpa terdeteksi.
+  - Setiap akun tercatat di log audit (pelaku Sistem, sumber `akun:impor-awal`, penyetuju, dokumen) beserta satu baris ringkasan, dan satu peringatan berisi daftar akun dikirim ke Dewan Pengawas dan tim SPI (US-23).
+  - Setelah impor, semua perubahan peran kembali lewat Super Admin dan persetujuan Dewan Pengawas di H-09.
+
+### Urutan peluncuran
+
+1. **Server:** `deploy/install.sh`, lengkapi `.env` (Google OAuth, surel, Redis, Drive, penerima hash), kunci enkripsi berkas (salinan ke Dewan Pengawas), service account dan Shared Drive salinan log, Shared Drive cadangan, rclone, dan `restic init` (sandi disegel Dewan Pengawas). Lalu `deploy/update.sh` dan `sistem:cek-produksi`.
+2. **UAT di staging** (`APP_ENV=staging`, 2 minggu) dengan akun uji dari DemoAccountSeeder. Jangan jalankan `akun:impor-awal` di staging bila instalasinya akan dipakai untuk produksi. Sebelum peluncuran, data dan akun uji dihapus atau dinonaktifkan (Rencana Langkah 7) dan `APP_ENV=production`. Saran: kosongkan basis data dan folder berkas UAT (`php artisan migrate:fresh --force` dan isi `storage/app/berkas` dihapus), sehingga log audit produksi dimulai dari baris genesis. Bila akun uji hanya dinonaktifkan, `akun:impor-awal` tetap bisa dijalankan karena hanya pengguna aktif yang dihitung.
+3. **Bootstrap:** `akun:tetapkan-peran <surel> super-admin`, lalu `akun:tetapkan-peran <surel> dewan-pengawas:ketua`. Keduanya login dan memasang 2FA.
+4. **Kepala SPI:** Kepala SPI login sekali; Super Admin mengajukan peran `kepala-spi` (atau `kepala-spi+auditor-spi` untuk Auditor Internal) di panel; Ketua Dewan Pengawas menyetujui di H-09 dengan kode 2FA. Kepala SPI login dan memasang 2FA.
+5. **Akun awal:** Kepala SPI menyetujui daftar akun awal (surel, peran, unit) dalam dokumen bernomor. Admin IT menjalankan `akun:impor-awal ... --dry-run`, memperlihatkan tabelnya kepada Kepala SPI, lalu menjalankan tanpa `--dry-run`. Dewan Pengawas dan tim SPI menerima peringatan berisi daftar akun.
+6. **Anggota Dewan Pengawas lain** lewat pengajuan Super Admin dan persetujuan Ketua di H-09 (setelah impor akun awal, karena anggota Dewan Pengawas aktif menandai instalasi sudah diluncurkan).
+7. **Impor Shared Drive sementara:** Kepala SPI membuat penugasan dengan kode yang sama, menyerahkan folder ekspor dan manifest; `impor:shared-drive --dry-run`, lalu impor; laporan ditandatangani Kepala SPI dan Dewan Pengawas; Shared Drive dijadikan baca saja 3 bulan.
+8. **Cadangan:** pastikan `cadangan:jalankan` semalam berhasil, jalankan `cadangan:uji-pulihkan` sekali dan tinjau hasilnya di dasbor, lalu `sistem:cek-produksi` lolos semua.
+9. Pelatihan pengguna dan SOP disahkan (Rencana Langkah 7).
 
 ## Git Workflow
 

@@ -259,6 +259,7 @@ class DashboardControllerTest extends TestCase
         Share::factory()->pending()->create();
         $confidential = $this->file($smp, 'Memo investigasi.pdf', isConfidential: true);
         app(AuditLogger::class)->record(AuditAction::LogVerified, null, ['is_valid' => true, 'checked_rows' => 12, 'broken_at_id' => null]);
+        app(AuditLogger::class)->record(AuditAction::BackupFailed, null, ['problems' => ['restic backup gagal (kode 1): koneksi terputus']]);
 
         $this->actingAsVerified($overseer)->get(route('dasbor'))->assertInertia(fn (AssertableInertia $page) => $page
             ->where('pendingApprovals.requests', 2)
@@ -270,6 +271,9 @@ class DashboardControllerTest extends TestCase
             ->where('logStatus.lastVerification.is_valid', true)
             ->where('logStatus.lastVerification.checked_rows', 12)
             ->has('logStatus.dailyCopy.recipients')
+            ->where('logStatus.backup.last.failed', true)
+            ->where('logStatus.backup.last.problems', ['restic backup gagal (kode 1): koneksi terputus'])
+            ->where('logStatus.backup.restoreTest', null)
             ->where('logStatus.url', route('log-audit.index'))
             ->where('latestFiles.0.id', $confidential->id)
             ->has('escalations')

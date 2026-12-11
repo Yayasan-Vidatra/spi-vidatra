@@ -13,14 +13,15 @@ use App\Models\AuditLog;
 class AuditChainVerifier
 {
     /**
+     * @param  string|null  $connection  another connection, such as the restored copy checked by cadangan:uji-pulihkan
      * @return array{is_valid: bool, checked_rows: int, head_id: int|null, head_hash: string|null, broken_at_id: int|null, problem: string|null}
      */
-    public function verify(): array
+    public function verify(?string $connection = null): array
     {
         $checkedRows = 0;
         $previous = null;
 
-        foreach (AuditLog::query()->lazyById(1000) as $row) {
+        foreach (AuditLog::on($connection)->lazyById(1000) as $row) {
             $problem = match (true) {
                 $row->previous_hash !== $previous?->hash => $previous === null
                     ? 'Baris pertama seharusnya tanpa previous_hash.'

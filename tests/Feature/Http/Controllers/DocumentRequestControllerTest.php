@@ -69,6 +69,8 @@ class DocumentRequestControllerTest extends TestCase
         Notification::fake();
         [$auditor, $assignment, $requestsFolder] = $this->auditorWithAssignment();
 
+        // Tenggat tetap 10 Des 2026 harus masih di masa depan, apa pun tanggal tes dijalankan.
+        $this->travelTo(now(config('app.business_timezone'))->setDate(2026, 12, 1)->setTime(9, 0));
         $response = $this->actingAsVerified($auditor)->post(route('penugasan.permintaan.store', $assignment), $this->payload([
             'due_date' => '2026-12-10',
         ]));
@@ -140,6 +142,8 @@ class DocumentRequestControllerTest extends TestCase
         $inactivePic = User::factory()->picOf($this->unit('SMP'))->inactive()->create();
         $otherUnitPic = User::factory()->picOf($this->unit('SD'))->create();
 
+        // Tenggat tetap 10 Des 2026 harus masih di masa depan, apa pun tanggal tes dijalankan.
+        $this->travelTo(now(config('app.business_timezone'))->setDate(2026, 12, 1)->setTime(9, 0));
         $this->actingAsVerified($auditor)->post(route('penugasan.permintaan.store', $assignment), $this->payload([
             'due_date' => '2026-12-10',
         ]));

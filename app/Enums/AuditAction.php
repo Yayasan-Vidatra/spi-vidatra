@@ -15,11 +15,16 @@ enum AuditAction: string
     case LogHashRecipientsChanged = 'log.penerima_hash_diubah';
     case GoogleAdminLogReviewReminded = 'log.pengingat_tinjauan_google';
     case GoogleAdminLogReviewed = 'log.tinjauan_google_dicatat';
+    case BackupCompleted = 'cadangan.berhasil';
+    case BackupFailed = 'cadangan.gagal';
+    case RestoreTestPassed = 'cadangan.uji_pulih_berhasil';
+    case RestoreTestFailed = 'cadangan.uji_pulih_gagal';
     case DemoRoleAssigned = 'akun.peran_demo_ditetapkan';
     case DemoUnitAssigned = 'akun.unit_demo_ditetapkan';
     case UserLoggedIn = 'akun.masuk';
     case ConfidentialityStatementAccepted = 'akun.kerahasiaan_disetujui';
     case AccountRolesChanged = 'akun.peran_diubah';
+    case InitialAccountsImported = 'akun.impor_awal';
     case TwoFactorReset = 'akun.2fa_direset';
     case AccountDeactivated = 'akun.dinonaktifkan';
     case SessionRevoked = 'akun.sesi_dicabut';
@@ -54,6 +59,7 @@ enum AuditAction: string
     case FolderLabelChanged = 'folder.label_diubah';
     case FileUploaded = 'berkas.diunggah';
     case FileVersionAdded = 'berkas.versi_baru';
+    case FileImported = 'berkas.diimpor';
     case FileVersionRestored = 'berkas.versi_dipulihkan';
     case FileLabelChanged = 'berkas.label_diubah';
     case FileViewed = 'berkas.dibuka';
@@ -98,11 +104,16 @@ enum AuditAction: string
             self::LogHashRecipientsChanged => 'Mengubah penerima hash log',
             self::GoogleAdminLogReviewReminded => 'Mengingatkan tinjauan log admin Google',
             self::GoogleAdminLogReviewed => 'Mencatat tinjauan log admin Google',
+            self::BackupCompleted => 'Mencadangkan basis data dan berkas',
+            self::BackupFailed => 'Cadangan gagal',
+            self::RestoreTestPassed => 'Uji pulihkan cadangan berhasil',
+            self::RestoreTestFailed => 'Uji pulihkan cadangan gagal',
             self::DemoRoleAssigned => 'Menetapkan peran demo',
             self::DemoUnitAssigned => 'Menetapkan unit demo',
             self::UserLoggedIn => 'Masuk',
             self::ConfidentialityStatementAccepted => 'Menyetujui pernyataan kerahasiaan',
             self::AccountRolesChanged => 'Mengubah peran akun',
+            self::InitialAccountsImported => 'Mengimpor akun awal peluncuran',
             self::TwoFactorReset => 'Mereset 2FA',
             self::AccountDeactivated => 'Menonaktifkan akun',
             self::SessionRevoked => 'Mencabut sesi',
@@ -152,6 +163,7 @@ enum AuditAction: string
             self::ShareExpired => 'Berbagi kedaluwarsa',
             self::FileUploaded => 'Mengunggah',
             self::FileVersionAdded => 'Mengunggah versi baru',
+            self::FileImported => 'Mengimpor dari Shared Drive sementara',
             self::FileVersionRestored => 'Memulihkan versi',
             self::FileLabelChanged => 'Mengubah label',
             self::FileViewed => 'Membuka pratinjau',
@@ -175,6 +187,7 @@ enum AuditAction: string
     {
         return match (strstr($this->value, '.', true)) {
             'log' => 'Log audit',
+            'cadangan' => 'Cadangan',
             'akun' => 'Akun',
             'persetujuan' => 'Persetujuan',
             'pengaturan' => 'Pengaturan',

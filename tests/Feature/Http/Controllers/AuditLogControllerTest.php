@@ -72,6 +72,7 @@ class AuditLogControllerTest extends TestCase
             'generalFolder' => $logger->record(AuditAction::FolderCreated, $generalSubfolder),
             'generalFile' => $logger->record(AuditAction::FileUploaded, $generalFile, ['name' => $generalFile->original_name]),
             'purgedGeneralFile' => $purgedLog,
+            'backup' => $logger->record(AuditAction::BackupCompleted, null, ['snapshot_id' => 'a1b2c3d4']),
         ];
     }
 
@@ -109,7 +110,7 @@ class AuditLogControllerTest extends TestCase
             $this->visibleIds($this->userWithRole(RoleSlug::KepalaSpi)),
         );
         $this->assertEqualsCanonicalizing([$logs['file']->id], $this->visibleIds($this->auditor));
-        $this->assertEqualsCanonicalizing([$genesisId, $logs['login']->id, $logs['request']->id], $this->visibleIds($this->userWithRole(RoleSlug::SuperAdmin)));
+        $this->assertEqualsCanonicalizing([$genesisId, $logs['login']->id, $logs['request']->id, $logs['backup']->id], $this->visibleIds($this->userWithRole(RoleSlug::SuperAdmin)));
         $this->actingAsVerified($this->userWithRole(RoleSlug::PengurusYayasan))->get(route('log-audit.index'))->assertForbidden();
     }
 

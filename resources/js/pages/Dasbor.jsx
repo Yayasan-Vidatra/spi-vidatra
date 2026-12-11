@@ -224,13 +224,14 @@ function AssignmentsByUnit({ units }) {
 }
 
 /**
- * Hasil verifikasi rantai log terakhir dan salinan harian (US-24, US-25); rinciannya di H-11.
+ * Hasil verifikasi rantai log terakhir, salinan harian (US-24, US-25), cadangan, dan uji pulihkan (Langkah 6b); rinciannya
+ * di H-11.
  */
 function LogStatus({ logStatus }) {
-    const { lastVerification, dailyCopy, url } = logStatus;
+    const { lastVerification, dailyCopy, backup, url } = logStatus;
 
     return (
-        <Section title="Log audit">
+        <Section title="Log audit dan cadangan">
             <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-sm">
                 <dt className="text-gray-600">Verifikasi rantai</dt>
                 <dd>
@@ -257,6 +258,32 @@ function LogStatus({ logStatus }) {
                     ) : (
                         <>
                             Berhasil untuk {dailyCopy.last.date} · {formatDateTime(dailyCopy.last.occurred_at)}
+                        </>
+                    )}
+                </dd>
+                <dt className="text-gray-600">Cadangan harian</dt>
+                <dd>
+                    {backup.last === null ? (
+                        <span className="text-red-700">{backup.configured ? 'Belum ada cadangan' : 'Belum dikonfigurasi'}</span>
+                    ) : backup.last.failed ? (
+                        <span className="text-red-700">
+                            Gagal · {formatDateTime(backup.last.occurred_at)}: {backup.last.problems.join(' ')}
+                        </span>
+                    ) : (
+                        <>Berhasil · {formatDateTime(backup.last.occurred_at)}</>
+                    )}
+                </dd>
+                <dt className="text-gray-600">Uji pulihkan</dt>
+                <dd>
+                    {backup.restoreTest === null ? (
+                        <span className="text-red-700">Belum pernah diuji</span>
+                    ) : backup.restoreTest.failed ? (
+                        <span className="text-red-700">
+                            Gagal · {formatDateTime(backup.restoreTest.occurred_at)}: {backup.restoreTest.problems.join(' ')}
+                        </span>
+                    ) : (
+                        <>
+                            Berhasil, {backup.restoreTest.sampled_files} contoh berkas cocok · {formatDateTime(backup.restoreTest.occurred_at)}
                         </>
                     )}
                 </dd>

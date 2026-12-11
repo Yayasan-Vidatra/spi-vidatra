@@ -108,6 +108,18 @@ class PanelDashboardTest extends TestCase
         Livewire::test(AuditLogStatusOverview::class)->assertSee('Putus di baris 7')->assertSee('Belum ada salinan');
     }
 
+    public function test_log_status_shows_the_last_backup_and_restore_test(): void
+    {
+        Livewire::test(AuditLogStatusOverview::class)->assertSee('Belum dikonfigurasi')->assertSee('Belum pernah diuji');
+
+        app(AuditLogger::class)->record(AuditAction::BackupCompleted, null, ['snapshot_id' => 'abc123']);
+        app(AuditLogger::class)->record(AuditAction::RestoreTestFailed, null, ['sampled_files' => 0, 'problems' => ['Snapshot tidak berisi dump basis data.']]);
+
+        Livewire::test(AuditLogStatusOverview::class)
+            ->assertSee('Berhasil ·')
+            ->assertSee('Snapshot tidak berisi dump basis data.');
+    }
+
     public function test_other_roles_cannot_open_the_panel_dashboard(): void
     {
         $this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas))->get('/panel')->assertForbidden();
