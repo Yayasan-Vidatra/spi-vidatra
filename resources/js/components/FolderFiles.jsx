@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import ClassificationBadge from './ClassificationBadge';
 import EncryptionStatusBadge from './EncryptionStatusBadge';
-import FileDropzone from './FileDropzone';
+import Dropzone from './Dropzone';
 import { formatBytes, formatDateTime } from './fileFormat';
 import ScanStatusBadge from './ScanStatusBadge';
 import SharePanel from './SharePanel';
@@ -23,7 +23,7 @@ export default function FolderFiles({ folder, uploadRules }) {
 
             <SharePanel key={folder.id} sharing={folder.sharing} />
 
-            {folder.can.upload && <FileDropzone uploadUrl={`/folder/${folder.id}/berkas`} rules={uploadRules} />}
+            {folder.can.upload && <Dropzone uploadUrl={`/folder/${folder.id}/berkas`} rules={uploadRules} />}
 
             {folder.files.length === 0 ? (
                 <p className="text-sm text-gray-500">Belum ada berkas di folder ini.</p>

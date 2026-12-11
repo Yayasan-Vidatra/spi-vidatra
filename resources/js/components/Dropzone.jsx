@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
+import Ikon from './Ikon';
 
 const statusText = {
     antre: 'Menunggu giliran',
@@ -42,7 +43,7 @@ function uploadOne(url, file, onProgress) {
     });
 }
 
-export default function FileDropzone({ uploadUrl, rules }) {
+export default function Dropzone({ uploadUrl, rules }) {
     const [items, setItems] = useState([]);
     const [isDragging, setIsDragging] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
@@ -94,7 +95,7 @@ export default function FileDropzone({ uploadUrl, rules }) {
     };
 
     return (
-        <div>
+        <div className="flex flex-col gap-3">
             <div
                 onDragOver={(event) => {
                     event.preventDefault();
@@ -106,46 +107,51 @@ export default function FileDropzone({ uploadUrl, rules }) {
                     setIsDragging(false);
                     addFiles(event.dataTransfer.files);
                 }}
-                className={`rounded-lg border-2 border-dashed px-4 py-6 text-center text-sm ${
-                    isDragging ? 'border-gray-900 bg-gray-100' : 'border-gray-300 bg-gray-50'
+                className={`flex flex-col items-center gap-2 rounded-kartu border-[1.5px] border-dashed px-4 py-6 text-center ${
+                    isDragging ? 'border-aksen bg-aksen-tint' : 'border-garis-putus bg-permukaan-redup'
                 }`}
             >
-                <p className="text-gray-700">Tarik dan lepas berkas ke sini, atau</p>
-                <label className="mt-2 inline-block cursor-pointer rounded-md bg-gray-900 px-3 py-1.5 font-medium text-white hover:bg-gray-700">
-                    Pilih berkas
-                    <input
-                        ref={inputRef}
-                        type="file"
-                        multiple
-                        className="sr-only"
-                        disabled={isUploading}
-                        accept={rules.allowed_extensions.map((ext) => `.${ext}`).join(',')}
-                        onChange={(event) => addFiles(event.target.files)}
-                    />
-                </label>
-                <p className="mt-2 text-xs text-gray-500">
+                <span className="text-aksen">
+                    <Ikon name="unggah" size={24} />
+                </span>
+                <span className="text-isi">
+                    Tarik dan lepas berkas ke sini, atau{' '}
+                    <label className="cursor-pointer font-semibold text-aksen-tua underline hover:text-aksen-gelap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-aksen">
+                        Pilih berkas
+                        <input
+                            ref={inputRef}
+                            type="file"
+                            multiple
+                            className="sr-only"
+                            disabled={isUploading}
+                            accept={rules.allowed_extensions.map((ext) => `.${ext}`).join(',')}
+                            onChange={(event) => addFiles(event.target.files)}
+                        />
+                    </label>
+                </span>
+                <span className="text-ket leading-normal text-teks-3">
                     {rules.allowed_extensions.map((ext) => ext.toUpperCase()).join(', ')} · maks. {rules.max_size_mb} MB per berkas · maks.{' '}
                     {rules.max_files} berkas sekaligus. Nama yang sama di folder ini menjadi versi baru.
-                </p>
+                </span>
             </div>
 
             {items.length > 0 && (
-                <ul className="mt-3 divide-y rounded-md border text-sm">
+                <ul className="divide-y divide-garis-dalam rounded-kontrol border border-garis text-isi">
                     {items.map((item) => (
-                        <li key={item.key} className="px-3 py-2">
+                        <li key={item.key} className="flex flex-col gap-1.5 px-3 py-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                                <span className="break-all font-medium">{item.name}</span>
-                                <span className={item.status === 'gagal' ? 'text-red-700' : 'text-gray-600'}>
+                                <span className="font-medium break-all">{item.name}</span>
+                                <span className={item.status === 'gagal' ? 'text-bahaya' : 'text-teks-2'}>
                                     {statusText[item.status]}
                                     {item.status === 'mengunggah' && ` ${item.progress}%`}
                                 </span>
                             </div>
                             {item.status === 'mengunggah' && (
-                                <div className="mt-1 h-1.5 rounded bg-gray-200">
-                                    <div className="h-1.5 rounded bg-gray-900" style={{ width: `${item.progress}%` }} />
+                                <div className="h-1.5 overflow-hidden rounded-full bg-garis">
+                                    <div className="h-full bg-aksen" style={{ width: `${item.progress}%` }} />
                                 </div>
                             )}
-                            {item.error && <p className="mt-1 text-red-700">{item.error}</p>}
+                            {item.error && <p className="text-bahaya">{item.error}</p>}
                         </li>
                     ))}
                 </ul>

@@ -1,46 +1,44 @@
 import { Link } from '@inertiajs/react';
+import { Fragment } from 'react';
 
-function labelOf(link, index, total) {
-    if (index === 0) {
-        return '‹ Sebelumnya';
-    }
-
-    if (index === total - 1) {
-        return 'Berikutnya ›';
-    }
-
-    return link.label;
-}
+const pageButton = 'flex h-10 items-center rounded-kontrol border px-3.5 text-isi';
 
 /**
- * Navigasi halaman untuk hasil paginate() Laravel.
+ * Kaki tabel untuk hasil paginate() Laravel: posisi halaman di kiri, Sebelumnya, nomor halaman (≥768px), dan Berikutnya.
  */
-export default function Pagination({ paginator }) {
+export default function Pagination({ paginator, summary }) {
     if (!paginator || paginator.last_page <= 1) {
         return null;
     }
 
-    const total = paginator.links.length;
+    const links = paginator.links;
+    const previous = links[0];
+    const next = links[links.length - 1];
+    const pages = links.slice(1, -1);
+    const renderLink = (link, label, extra = '') =>
+        link.url ? (
+            <Link
+                href={link.url}
+                preserveScroll
+                aria-current={link.active ? 'page' : undefined}
+                className={`${pageButton} ${extra} ${link.active ? 'border-aksen bg-aksen-tint font-medium text-aksen-tua' : 'border-garis-kontrol bg-permukaan text-teks hover:bg-netral-latar'}`}
+            >
+                {label}
+            </Link>
+        ) : (
+            <span className={`${pageButton} ${extra} border-garis bg-permukaan text-teks-redup`}>{label}</span>
+        );
 
     return (
-        <nav className="mt-4 flex flex-wrap items-center gap-1 text-sm" aria-label="Halaman">
-            {paginator.links.map((link, index) =>
-                link.url ? (
-                    <Link
-                        key={index}
-                        href={link.url}
-                        preserveScroll
-                        aria-current={link.active ? 'page' : undefined}
-                        className={`rounded-md border px-2.5 py-1 ${link.active ? 'bg-gray-900 text-white' : 'bg-white hover:bg-gray-100'}`}
-                    >
-                        {labelOf(link, index, total)}
-                    </Link>
-                ) : (
-                    <span key={index} className="rounded-md border px-2.5 py-1 text-gray-400">
-                        {labelOf(link, index, total)}
-                    </span>
-                ),
-            )}
+        <nav aria-label="Halaman" className="flex flex-wrap items-center justify-between gap-3 border-t border-garis-dalam px-6 py-3.5 text-isi text-teks-2 max-md:px-4">
+            <span>{summary ?? `Halaman ${paginator.current_page} dari ${paginator.last_page}`}</span>
+            <div className="flex flex-wrap gap-2">
+                {renderLink(previous, 'Sebelumnya')}
+                {pages.map((link, index) => (
+                    <Fragment key={index}>{renderLink(link, link.label, 'max-md:hidden')}</Fragment>
+                ))}
+                {renderLink(next, 'Berikutnya')}
+            </div>
         </nav>
     );
 }
