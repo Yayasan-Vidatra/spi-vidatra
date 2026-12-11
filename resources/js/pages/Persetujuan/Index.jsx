@@ -1,50 +1,83 @@
 import { Form, Head } from '@inertiajs/react';
+import { useState } from 'react';
+import Alert from '../../components/Alert';
+import Badge from '../../components/Badge';
+import Button from '../../components/Button';
+import EmptyState from '../../components/EmptyState';
+import Field, { Input, Textarea } from '../../components/Field';
 import { formatDateTime } from '../../components/fileFormat';
+import PageHeader from '../../components/PageHeader';
+import Tabs from '../../components/Tabs';
 import AppLayout from '../../layouts/AppLayout';
-
-const inputClass = 'w-full rounded-md border px-2 py-1.5 text-sm';
 
 function DecisionForm({ action, needsSubstituteReason }) {
     return (
-        <Form action={action} method="post" className="mt-3 space-y-2 border-t pt-3" resetOnError={['code']}>
+        <Form
+            action={action}
+            method="post"
+            resetOnError={['code']}
+            className="flex min-w-0 flex-[1_1_300px] flex-col gap-4 rounded-r-kartu border-l border-garis-dalam bg-permukaan-redup p-6 max-md:rounded-r-none max-md:rounded-b-kartu max-md:border-t max-md:border-l-0 max-md:p-4"
+        >
             {({ errors, processing }) => (
                 <>
-                    <label className="block text-sm">
-                        Kode 6 digit dari aplikasi autentikator
-                        <input name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} className={`mt-1 ${inputClass} max-w-40`} />
-                    </label>
-                    {errors.code && <p className="text-sm text-red-600">{errors.code}</p>}
-                    <label className="block text-sm">
-                        {needsSubstituteReason
-                            ? 'Alasan (wajib): Anda memutuskan sebagai pengganti Ketua Dewan Pengawas, dan Ketua diberi tahu'
-                            : 'Alasan (wajib bila menolak)'}
-                        <textarea name="reason" rows={2} maxLength={500} className={`mt-1 ${inputClass}`} />
-                    </label>
-                    {errors.reason && <p className="text-sm text-red-600">{errors.reason}</p>}
-                    {errors.decision && <p className="text-sm text-red-600">{errors.decision}</p>}
+                    <h3 className="text-isi-besar font-semibold">Keputusan Anda</h3>
+                    <Field label="Kode 6 digit dari aplikasi autentikator" error={errors.code}>
+                        <Input kode="sedang" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" />
+                    </Field>
+                    <Field
+                        label={needsSubstituteReason ? 'Alasan (wajib): Anda memutuskan sebagai pengganti Ketua Dewan Pengawas, dan Ketua diberi tahu' : 'Alasan (wajib bila menolak)'}
+                        error={errors.reason}
+                    >
+                        <Textarea name="reason" rows={3} maxLength={500} />
+                    </Field>
+                    {errors.decision && <Alert>{errors.decision}</Alert>}
                     <div className="flex flex-wrap gap-2">
-                        <button
-                            type="submit"
-                            name="decision"
-                            value="setujui"
-                            disabled={processing}
-                            className="rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
-                        >
+                        <Button type="submit" name="decision" value="setujui" disabled={processing} className="flex-[1_1_120px]">
                             Setujui
-                        </button>
-                        <button
-                            type="submit"
-                            name="decision"
-                            value="tolak"
-                            disabled={processing}
-                            className="rounded-md border border-red-300 px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
-                        >
+                        </Button>
+                        <Button type="submit" name="decision" value="tolak" variant="danger-outline" disabled={processing} className="flex-[1_1_120px]">
                             Tolak
-                        </button>
+                        </Button>
                     </div>
                 </>
             )}
         </Form>
+    );
+}
+
+function NotDecidable({ children }) {
+    return (
+        <div className="flex min-w-0 flex-[1_1_300px] items-center rounded-r-kartu border-l border-garis-dalam bg-permukaan-redup p-6 text-isi leading-normal text-teks-2 max-md:rounded-r-none max-md:rounded-b-kartu max-md:border-t max-md:border-l-0 max-md:p-4">
+            {children}
+        </div>
+    );
+}
+
+function Detail({ label, wide = false, children }) {
+    return (
+        <div className={wide ? 'col-span-full' : ''}>
+            <dt className="text-ket text-teks-3">{label}</dt>
+            <dd className="mt-1 break-words">{children}</dd>
+        </div>
+    );
+}
+
+/**
+ * Satu pengajuan: rincian di kiri, formulir keputusan 2FA di kanan (di bawahnya pada HP).
+ */
+function ApprovalCard({ badge, expiresAt, title, details, decision }) {
+    return (
+        <article className="flex flex-wrap rounded-kartu border border-garis bg-permukaan">
+            <div className="flex min-w-0 flex-[999_1_460px] flex-col gap-[18px] p-6 max-md:p-4">
+                <div className="flex flex-wrap items-center gap-2.5">
+                    {badge}
+                    {expiresAt && <span className="text-ket text-peringatan">Batal otomatis {formatDateTime(expiresAt)}</span>}
+                </div>
+                <h2 className="text-[19px] font-semibold break-words">{title}</h2>
+                {details}
+            </div>
+            {decision}
+        </article>
     );
 }
 
@@ -54,75 +87,102 @@ function DecisionForm({ action, needsSubstituteReason }) {
  */
 export default function Index({ requests, shares }) {
     const isEmpty = requests.length === 0 && shares.length === 0;
+    const [tab, setTab] = useState(requests.length === 0 && shares.length > 0 ? 'berbagi' : 'pengajuan');
 
     return (
         <AppLayout>
             <Head title="Persetujuan" />
-            <h1 className="text-2xl font-semibold">Persetujuan</h1>
-            <p className="mt-1 text-sm text-gray-600">
-                Pengajuan diputuskan Ketua Dewan Pengawas. Anggota lain memutuskan sebagai pengganti bila Ketua berhalangan (dengan alasan, Ketua diberi
-                tahu), atau tanpa alasan pengganti bila pengajuannya dari Ketua atau atas akun Ketua. Pengaju dan pemilik akun yang diajukan tidak bisa
-                memutuskan. Pengajuan batal bila tidak diputuskan dalam 7 hari; berbagi batal pada tanggal kedaluwarsanya.
-            </p>
+            <PageHeader
+                title="Persetujuan"
+                description="Pengajuan diputuskan Ketua Dewan Pengawas. Anggota lain memutuskan sebagai pengganti bila Ketua berhalangan (dengan alasan, Ketua diberi tahu), atau tanpa alasan pengganti bila pengajuannya dari Ketua atau atas akun Ketua. Pengaju dan pemilik akun yang diajukan tidak bisa memutuskan. Pengajuan batal bila tidak diputuskan dalam 7 hari; berbagi batal pada tanggal kedaluwarsanya."
+            />
 
-            {isEmpty && <p className="mt-6 text-sm text-gray-500">Tidak ada pengajuan yang menunggu.</p>}
+            {isEmpty ? (
+                <EmptyState description="Tidak ada pengajuan yang menunggu." />
+            ) : (
+                <>
+                    <Tabs
+                        variant="garis"
+                        label="Jenis pengajuan"
+                        active={tab}
+                        onSelect={setTab}
+                        items={[
+                            { key: 'pengajuan', label: `Pengajuan (${requests.length})` },
+                            { key: 'berbagi', label: `Berbagi isi Rahasia ke luar tim SPI (${shares.length})` },
+                        ]}
+                    />
 
-            {requests.length > 0 && (
-                <section className="mt-6">
-                    <h2 className="font-semibold">Pengajuan</h2>
-                    <ul className="mt-3 space-y-4">
-                        {requests.map((request) => (
-                            <li key={request.id} className="rounded-lg border bg-white p-4 text-sm">
-                                <p className="font-medium">
-                                    {request.summary} <span className="text-xs font-normal text-gray-500">· {request.type_label}</span>
-                                </p>
-                                {request.details && (
-                                    <pre className="mt-2 max-h-80 overflow-y-auto rounded-md bg-gray-50 p-3 font-sans text-sm whitespace-pre-wrap text-gray-800">
-                                        {request.details}
-                                    </pre>
-                                )}
-                                <p className="mt-1 text-gray-600">Alasan: {request.reason}</p>
-                                <p className="mt-1 text-xs text-gray-500">
-                                    Diajukan {request.requested_by} · {formatDateTime(request.requested_at)} · batal {formatDateTime(request.expires_at)}
-                                </p>
-                                {request.can_decide ? (
-                                    <DecisionForm action={`/persetujuan/pengajuan/${request.id}`} needsSubstituteReason={request.needs_substitute_reason} />
-                                ) : (
-                                    <p className="mt-2 text-xs text-gray-600">
-                                        Anda pengaju atau pemilik akun ini, jadi anggota Dewan Pengawas lain yang memutuskan.
-                                    </p>
-                                )}
-                            </li>
+                    {tab === 'pengajuan' &&
+                        (requests.length === 0 ? (
+                            <EmptyState description="Tidak ada pengajuan yang menunggu." />
+                        ) : (
+                            requests.map((request) => (
+                                <ApprovalCard
+                                    key={request.id}
+                                    badge={
+                                        <Badge tone="aksen" className="font-medium">
+                                            {request.type_label}
+                                        </Badge>
+                                    }
+                                    expiresAt={request.expires_at}
+                                    title={request.summary}
+                                    details={
+                                        <>
+                                            <dl className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-x-6 gap-y-3.5 text-isi">
+                                                <Detail label="Diajukan oleh">{request.requested_by}</Detail>
+                                                <Detail label="Waktu pengajuan">{formatDateTime(request.requested_at)}</Detail>
+                                                <Detail label="Alasan" wide>
+                                                    {request.reason}
+                                                </Detail>
+                                            </dl>
+                                            {request.details && (
+                                                <pre className="max-h-80 overflow-y-auto rounded-kontrol border border-garis bg-rincian p-4 font-sans text-isi leading-relaxed whitespace-pre-wrap text-netral">
+                                                    {request.details}
+                                                </pre>
+                                            )}
+                                        </>
+                                    }
+                                    decision={
+                                        request.can_decide ? (
+                                            <DecisionForm action={`/persetujuan/pengajuan/${request.id}`} needsSubstituteReason={request.needs_substitute_reason} />
+                                        ) : (
+                                            <NotDecidable>Anda pengaju atau pemilik akun ini, jadi anggota Dewan Pengawas lain yang memutuskan.</NotDecidable>
+                                        )
+                                    }
+                                />
+                            ))
                         ))}
-                    </ul>
-                </section>
-            )}
 
-            {shares.length > 0 && (
-                <section className="mt-8">
-                    <h2 className="font-semibold">Berbagi isi Rahasia ke luar tim SPI</h2>
-                    <ul className="mt-3 space-y-4">
-                        {shares.map((share) => (
-                            <li key={share.id} className="rounded-lg border bg-white p-4 text-sm">
-                                <p className="font-medium">
-                                    {share.object} <span className="text-xs font-normal text-gray-500">· {share.classification_label}</span>
-                                </p>
-                                <p className="mt-1 text-gray-600">
-                                    {share.assignment_code && `${share.assignment_code} · `}
-                                    Kepada {share.recipient} · hak {share.permission_label} · sampai {share.expires_on}
-                                </p>
-                                <p className="mt-1 text-xs text-gray-500">
-                                    Diajukan {share.shared_by} · {formatDateTime(share.requested_at)}
-                                </p>
-                                {share.can_decide ? (
-                                    <DecisionForm action={`/persetujuan/berbagi/${share.id}`} needsSubstituteReason={share.needs_substitute_reason} />
-                                ) : (
-                                    <p className="mt-2 text-xs text-gray-600">Anda mengajukan berbagi ini, jadi anggota Dewan Pengawas lain yang memutuskan.</p>
-                                )}
-                            </li>
+                    {tab === 'berbagi' &&
+                        (shares.length === 0 ? (
+                            <EmptyState description="Tidak ada pengajuan yang menunggu." />
+                        ) : (
+                            shares.map((share) => (
+                                <ApprovalCard
+                                    key={share.id}
+                                    badge={<Badge tone="bahaya">{share.classification_label}</Badge>}
+                                    title={share.object}
+                                    details={
+                                        <dl className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-x-6 gap-y-3.5 text-isi">
+                                            {share.assignment_code && <Detail label="Penugasan">{share.assignment_code}</Detail>}
+                                            <Detail label="Kepada">{share.recipient}</Detail>
+                                            <Detail label="Hak">{share.permission_label}</Detail>
+                                            <Detail label="Sampai">{share.expires_on}</Detail>
+                                            <Detail label="Diajukan oleh">{share.shared_by}</Detail>
+                                            <Detail label="Waktu pengajuan">{formatDateTime(share.requested_at)}</Detail>
+                                        </dl>
+                                    }
+                                    decision={
+                                        share.can_decide ? (
+                                            <DecisionForm action={`/persetujuan/berbagi/${share.id}`} needsSubstituteReason={share.needs_substitute_reason} />
+                                        ) : (
+                                            <NotDecidable>Anda mengajukan berbagi ini, jadi anggota Dewan Pengawas lain yang memutuskan.</NotDecidable>
+                                        )
+                                    }
+                                />
+                            ))
                         ))}
-                    </ul>
-                </section>
+                </>
             )}
         </AppLayout>
     );

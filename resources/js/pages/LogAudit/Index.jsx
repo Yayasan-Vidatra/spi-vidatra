@@ -1,11 +1,15 @@
 import { Form, Head, usePoll } from '@inertiajs/react';
 import { useEffect } from 'react';
+import Alert from '../../components/Alert';
+import Button, { buttonClass } from '../../components/Button';
+import Card, { CardHeader } from '../../components/Card';
+import DataTable from '../../components/DataTable';
+import EmptyState from '../../components/EmptyState';
+import Field, { Input, Radio, Select, Textarea } from '../../components/Field';
 import { formatDateTime } from '../../components/fileFormat';
+import PageHeader from '../../components/PageHeader';
 import Pagination from '../../components/Pagination';
 import AppLayout from '../../layouts/AppLayout';
-
-const inputClass = 'rounded-md border px-2 py-1.5 text-sm';
-const primaryButton = 'rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50';
 
 // Label kunci rincian yang umum; kunci lain tampil apa adanya.
 const propertyLabels = {
@@ -108,7 +112,7 @@ function PropertyValue({ value }) {
     }
 
     if (typeof value === 'object') {
-        return <span className="font-mono text-xs">{JSON.stringify(value)}</span>;
+        return <span className="font-mono text-chip">{JSON.stringify(value)}</span>;
     }
 
     return String(value);
@@ -121,19 +125,19 @@ function Properties({ properties, values }) {
 
     return (
         <>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-xs">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-ket">
                 {Object.entries(properties).map(([key, value]) => (
                     <div key={key} className="contents">
-                        <dt className="text-gray-500">{propertyLabels[key] ?? key}</dt>
-                        <dd className="break-words text-gray-800">
+                        <dt className="text-teks-3">{propertyLabels[key] ?? key}</dt>
+                        <dd className="break-words text-teks">
                             <PropertyValue value={values?.[key] ?? value} />
                         </dd>
                     </div>
                 ))}
             </dl>
-            <details className="mt-1 text-xs">
-                <summary className="cursor-pointer text-gray-500">JSON mentah</summary>
-                <pre className="mt-1 whitespace-pre-wrap break-all rounded bg-gray-50 p-2 font-mono text-gray-700">{JSON.stringify(properties, null, 2)}</pre>
+            <details className="mt-1 text-ket">
+                <summary className="cursor-pointer text-teks-3">JSON mentah</summary>
+                <pre className="mt-1 whitespace-pre-wrap break-all rounded-lembar bg-rincian p-2 font-mono text-chip text-teks-2">{JSON.stringify(properties, null, 2)}</pre>
             </details>
         </>
     );
@@ -146,8 +150,8 @@ function Subject({ subject }) {
 
     return (
         <>
-            <span className="text-gray-500">{subject.type}:</span> {subject.name ?? <span className="text-gray-500">(tidak ada lagi)</span>}{' '}
-            <span className="text-xs text-gray-400">#{subject.id}</span>
+            <span className="text-teks-3">{subject.type}:</span> {subject.name ?? <span className="text-teks-3">(tidak ada lagi)</span>}{' '}
+            <span className="text-ket text-teks-redup">#{subject.id}</span>
         </>
     );
 }
@@ -164,23 +168,21 @@ function exportUrl(filters) {
 
 function Filters({ filters, options }) {
     return (
-        <Form action="/log-audit" method="get" className="flex flex-wrap items-end gap-3 rounded-lg border bg-white p-4">
+        <Form action="/log-audit" method="get" className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3 border-b border-garis-dalam px-6 py-4 max-md:p-4">
             {({ errors }) => (
                 <>
-                    <label className="text-sm">
-                        Pengguna
-                        <select name="user_id" defaultValue={filters.user_id ?? ''} className={`mt-1 block ${inputClass}`}>
+                    <Field kecil label="Pengguna">
+                        <Select name="user_id" defaultValue={filters.user_id ?? ''}>
                             <option value="">Semua</option>
                             {options.users.map((user) => (
                                 <option key={user.id} value={user.id}>
                                     {user.name}
                                 </option>
                             ))}
-                        </select>
-                    </label>
-                    <label className="text-sm">
-                        Aksi
-                        <select name="action" defaultValue={filters.action ?? ''} className={`mt-1 block max-w-56 ${inputClass}`}>
+                        </Select>
+                    </Field>
+                    <Field kecil label="Aksi">
+                        <Select name="action" defaultValue={filters.action ?? ''}>
                             <option value="">Semua</option>
                             {Object.entries(groupActions(options.actions)).map(([group, actions]) => (
                                 <optgroup key={group} label={group}>
@@ -191,34 +193,40 @@ function Filters({ filters, options }) {
                                     ))}
                                 </optgroup>
                             ))}
-                        </select>
-                    </label>
-                    <label className="text-sm">
-                        Objek
-                        <select name="subject_type" defaultValue={filters.subject_type ?? ''} className={`mt-1 block ${inputClass}`}>
+                        </Select>
+                    </Field>
+                    <Field kecil label="Objek">
+                        <Select name="subject_type" defaultValue={filters.subject_type ?? ''}>
                             <option value="">Semua</option>
                             {options.subjectTypes.map((type) => (
                                 <option key={type.value} value={type.value}>
                                     {type.label}
                                 </option>
                             ))}
-                        </select>
-                    </label>
-                    <label className="text-sm">
-                        Dari
-                        <input type="date" name="from" defaultValue={filters.from ?? ''} className={`mt-1 block ${inputClass}`} />
-                    </label>
-                    <label className="text-sm">
-                        Sampai
-                        <input type="date" name="to" defaultValue={filters.to ?? ''} className={`mt-1 block ${inputClass}`} />
-                    </label>
-                    <button type="submit" className={primaryButton}>
+                        </Select>
+                    </Field>
+                    <Field kecil label="Dari">
+                        <Input type="date" name="from" defaultValue={filters.from ?? ''} />
+                    </Field>
+                    <Field kecil label="Sampai">
+                        <Input type="date" name="to" defaultValue={filters.to ?? ''} />
+                    </Field>
+                    <Button type="submit" variant="aksen-outline">
                         Terapkan
-                    </button>
-                    {Object.values(errors).length > 0 && <p className="w-full text-sm text-red-600">{Object.values(errors)[0]}</p>}
+                    </Button>
+                    {Object.values(errors).length > 0 && <Alert className="col-span-full">{Object.values(errors)[0]}</Alert>}
                 </>
             )}
         </Form>
+    );
+}
+
+function StatusCard({ title, children }) {
+    return (
+        <Card padded className="text-isi leading-normal">
+            <CardHeader inset title={title} />
+            {children}
+        </Card>
     );
 }
 
@@ -237,105 +245,86 @@ function Verification({ lastVerification, verificationRunning }) {
     }, [verificationRunning]);
 
     return (
-        <section className="rounded-lg border bg-white p-4">
-            <h2 className="font-semibold">Verifikasi rantai hash</h2>
-            <p className="mt-1 text-sm text-gray-600">
-                Setiap baris menyimpan hash baris sebelumnya. Baris yang diubah, dihapus, atau disisipkan membuat rantai putus.
-            </p>
+        <StatusCard title="Verifikasi rantai hash">
+            <p className="text-teks-2">Setiap baris menyimpan hash baris sebelumnya. Baris yang diubah, dihapus, atau disisipkan membuat rantai putus.</p>
             {lastVerification && (
-                <p className={`mt-2 text-sm ${lastVerification.is_valid ? 'text-gray-700' : 'text-red-700'}`}>
+                <p className={lastVerification.is_valid ? 'font-medium text-sukses' : 'font-medium text-bahaya'}>
                     Terakhir {formatDateTime(lastVerification.occurred_at)} oleh {lastVerification.user}:{' '}
-                    {lastVerification.is_valid
-                        ? `utuh (${lastVerification.checked_rows} baris)`
-                        : `putus di baris ${lastVerification.broken_at_id}`}
+                    {lastVerification.is_valid ? `utuh (${lastVerification.checked_rows} baris)` : `putus di baris ${lastVerification.broken_at_id}`}
                 </p>
             )}
             {verificationRunning ? (
-                <p role="status" className="mt-3 text-sm text-gray-700">
-                    Sedang memverifikasi di antrean, dimulai {formatDateTime(verificationRunning.started_at)} oleh {verificationRunning.user}. Hasilnya tampil di sini
-                    setelah selesai.
-                </p>
+                <Alert tone="info" className="text-isi">
+                    Sedang memverifikasi di antrean, dimulai {formatDateTime(verificationRunning.started_at)} oleh {verificationRunning.user}. Hasilnya tampil di sini setelah selesai.
+                </Alert>
             ) : (
-                <Form action="/log-audit/verifikasi" method="post" className="mt-3">
+                <Form action="/log-audit/verifikasi" method="post">
                     {({ processing }) => (
-                        <button type="submit" disabled={processing} className={primaryButton}>
+                        <Button type="submit" size="sm" disabled={processing}>
                             Verifikasi sekarang
-                        </button>
+                        </Button>
                     )}
                 </Form>
             )}
-        </section>
+        </StatusCard>
     );
 }
 
 function DailyCopy({ dailyCopy }) {
     return (
-        <section className="rounded-lg border bg-white p-4 text-sm">
-            <h2 className="font-semibold">Salinan harian ke luar server</h2>
-            <p className="mt-1 text-gray-600">
-                Pukul 00.15 WITA log hari sebelumnya disalin ke Shared Drive ({dailyCopy.drive_configured ? 'aktif' : 'belum dikonfigurasi'}) dan hash ujung
-                rantai dikirim ke: {dailyCopy.recipients.length > 0 ? dailyCopy.recipients.join(', ') : 'belum ada penerima'}.
+        <StatusCard title="Salinan harian ke luar server">
+            <p className="text-teks-2">
+                Pukul 00.15 WITA log hari sebelumnya disalin ke Shared Drive ({dailyCopy.drive_configured ? 'aktif' : 'belum dikonfigurasi'}) dan hash ujung rantai dikirim ke:{' '}
+                {dailyCopy.recipients.length > 0 ? dailyCopy.recipients.join(', ') : 'belum ada penerima'}.
             </p>
-            <p className="mt-1 text-gray-600">Perubahan penerima diajukan Super Admin dan disetujui Dewan Pengawas di H-09.</p>
+            <p className="text-teks-2">Perubahan penerima diajukan Super Admin dan disetujui Dewan Pengawas di H-09.</p>
             {dailyCopy.last && (
-                <p className={`mt-2 ${dailyCopy.last.failed ? 'text-red-700' : 'text-gray-700'}`}>
+                <p className={dailyCopy.last.failed ? 'font-medium text-bahaya' : 'font-medium text-sukses'}>
                     Terakhir {formatDateTime(dailyCopy.last.occurred_at)} untuk log {dailyCopy.last.date}:{' '}
                     {dailyCopy.last.failed ? `bermasalah (${dailyCopy.last.problems.join(' ')})` : `berhasil, unggah ${dailyCopy.last.upload}`}
                 </p>
             )}
-        </section>
+        </StatusCard>
     );
 }
 
 function GoogleReview({ googleReview }) {
     return (
-        <section className="rounded-lg border bg-white p-4 text-sm">
-            <h2 className="font-semibold">Tinjauan log admin Google</h2>
-            <p className="mt-1 text-gray-600">
-                Tiap 3 bulan Dewan Pengawas meninjau log admin Google Workspace di Google Admin Console lalu mencatat hasilnya di sini.
-            </p>
+        <StatusCard title="Tinjauan log admin Google">
+            <p className="text-teks-2">Tiap 3 bulan Dewan Pengawas meninjau log admin Google Workspace di Google Admin Console lalu mencatat hasilnya di sini.</p>
             {googleReview.last ? (
-                <p className="mt-2 text-gray-700">
-                    Terakhir {googleReview.last.reviewed_on} oleh {googleReview.last.user}: {googleReview.last.has_findings ? 'ada temuan' : 'tidak ada temuan'}.{' '}
-                    {googleReview.last.notes}
+                <p>
+                    Terakhir {googleReview.last.reviewed_on} oleh {googleReview.last.user}: {googleReview.last.has_findings ? 'ada temuan' : 'tidak ada temuan'}. {googleReview.last.notes}
                 </p>
             ) : (
-                <p className="mt-2 text-gray-700">Belum ada catatan tinjauan.</p>
+                <p>Belum ada catatan tinjauan.</p>
             )}
             {googleReview.is_overdue && (
-                <p role="status" className="mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">
+                <Alert tone="peringatan" className="text-isi">
                     Tinjauan sudah lewat 3 bulan atau belum pernah dicatat.
-                </p>
+                </Alert>
             )}
-            <Form action="/log-audit/tinjauan-google" method="post" className="mt-3 space-y-2" resetOnSuccess>
+            <Form action="/log-audit/tinjauan-google" method="post" className="flex flex-col gap-3 border-t border-garis-dalam pt-4" resetOnSuccess>
                 {({ errors, processing }) => (
                     <>
-                        <label className="block">
-                            Tanggal tinjauan
-                            <input type="date" name="reviewed_on" className={`mt-1 block ${inputClass}`} />
-                        </label>
-                        {errors.reviewed_on && <p className="text-red-600">{errors.reviewed_on}</p>}
-                        <fieldset className="flex gap-4">
+                        <Field kecil label="Tanggal tinjauan" error={errors.reviewed_on}>
+                            <Input type="date" name="reviewed_on" />
+                        </Field>
+                        <fieldset className="flex flex-wrap gap-x-5">
                             <legend className="sr-only">Temuan</legend>
-                            <label className="flex items-center gap-2">
-                                <input type="radio" name="has_findings" value="0" defaultChecked /> Tidak ada temuan
-                            </label>
-                            <label className="flex items-center gap-2">
-                                <input type="radio" name="has_findings" value="1" /> Ada temuan
-                            </label>
+                            <Radio name="has_findings" value="0" defaultChecked label="Tidak ada temuan" />
+                            <Radio name="has_findings" value="1" label="Ada temuan" />
                         </fieldset>
-                        <label className="block">
-                            Catatan hasil tinjauan (wajib, tersimpan di log audit)
-                            <textarea name="notes" rows={3} maxLength={2000} className={`mt-1 w-full ${inputClass}`} />
-                        </label>
-                        {errors.notes && <p className="text-red-600">{errors.notes}</p>}
-                        <button type="submit" disabled={processing} className={primaryButton}>
+                        <Field kecil label="Catatan hasil tinjauan (wajib, tersimpan di log audit)" error={errors.notes}>
+                            <Textarea name="notes" rows={3} maxLength={2000} />
+                        </Field>
+                        <Button type="submit" size="sm" className="self-start" disabled={processing}>
                             Catat hasil tinjauan
-                        </button>
+                        </Button>
                     </>
                 )}
             </Form>
-        </section>
+        </StatusCard>
     );
 }
 
@@ -343,63 +332,58 @@ function GoogleReview({ googleReview }) {
  * H-11 Log Audit (US-24, US-26): penelusuran per peran, ekspor CSV, dan verifikasi rantai hash oleh Dewan Pengawas.
  */
 export default function Index({ logs, filters, options, lastVerification, verificationRunning, dailyCopy, googleReview, can }) {
+    const hasStatus = can.oversee || dailyCopy || googleReview;
+
     return (
         <AppLayout>
             <Head title="Log Audit" />
-            <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <h1 className="text-2xl font-semibold">Log Audit</h1>
-                    <p className="mt-1 text-sm text-gray-600">Log hanya bisa ditambah; tidak ada yang bisa mengubah atau menghapusnya dari aplikasi.</p>
-                </div>
-                <a href={exportUrl(filters)} className="rounded-md border px-3 py-1.5 text-sm font-medium hover:bg-gray-100">
-                    Ekspor CSV
-                </a>
-            </div>
+            <PageHeader
+                title="Log Audit"
+                description="Log hanya bisa ditambah; tidak ada yang bisa mengubah atau menghapusnya dari aplikasi."
+                actions={
+                    <a href={exportUrl(filters)} className={buttonClass({ variant: 'secondary', full: true })}>
+                        Ekspor CSV
+                    </a>
+                }
+            />
 
-            <div className="mt-6 space-y-6">
-                {can.oversee && <Verification lastVerification={lastVerification} verificationRunning={verificationRunning} />}
-                {dailyCopy && <DailyCopy dailyCopy={dailyCopy} />}
-                {googleReview && <GoogleReview googleReview={googleReview} />}
+            {hasStatus && (
+                <section aria-label="Status log audit" className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-4 max-md:grid-cols-1">
+                    {can.oversee && <Verification lastVerification={lastVerification} verificationRunning={verificationRunning} />}
+                    {dailyCopy && <DailyCopy dailyCopy={dailyCopy} />}
+                    {googleReview && <GoogleReview googleReview={googleReview} />}
+                </section>
+            )}
 
+            <Card>
                 <Filters filters={filters} options={options} />
 
                 {logs.data.length === 0 ? (
-                    <p className="text-sm text-gray-500">Tidak ada log yang cocok.</p>
+                    <EmptyState inset description="Tidak ada log yang cocok." />
                 ) : (
-                    <div className="overflow-x-auto rounded-lg border bg-white">
-                        <table className="w-full min-w-[760px] text-left text-sm">
-                            <thead className="border-b text-xs text-gray-500">
-                                <tr>
-                                    <th className="px-3 py-2 font-medium">Waktu</th>
-                                    <th className="px-3 py-2 font-medium">Pengguna</th>
-                                    <th className="px-3 py-2 font-medium">Aksi</th>
-                                    <th className="px-3 py-2 font-medium">Objek</th>
-                                    <th className="px-3 py-2 font-medium">IP</th>
-                                    <th className="px-3 py-2 font-medium">Rincian</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y">
-                                {logs.data.map((log) => (
-                                    <tr key={log.id} className="align-top">
-                                        <td className="whitespace-nowrap px-3 py-2">{formatDateTime(log.occurred_at)}</td>
-                                        <td className="px-3 py-2">{log.user}</td>
-                                        <td className="px-3 py-2">{log.action_label}</td>
-                                        <td className="px-3 py-2">
-                                            <Subject subject={log.subject} />
-                                        </td>
-                                        <td className="px-3 py-2">{log.ip_address ?? '-'}</td>
-                                        <td className="max-w-sm px-3 py-2">
-                                            <Properties properties={log.properties} values={log.property_values} />
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
+                    <DataTable
+                        scroll
+                        minWidth={820}
+                        density="padat"
+                        caption="Log audit"
+                        rows={logs.data}
+                        columns={[
+                            { header: 'Waktu', className: 'whitespace-nowrap', cell: (log) => formatDateTime(log.occurred_at) },
+                            { header: 'Pengguna', cell: (log) => log.user },
+                            { header: 'Aksi', cell: (log) => log.action_label },
+                            { header: 'Objek', cell: (log) => <Subject subject={log.subject} /> },
+                            { header: 'IP', cell: (log) => log.ip_address ?? '-' },
+                            {
+                                header: 'Rincian',
+                                className: 'max-w-sm',
+                                cell: (log) => <Properties properties={log.properties} values={log.property_values} />,
+                            },
+                        ]}
+                    />
                 )}
 
                 <Pagination paginator={logs} />
-            </div>
+            </Card>
         </AppLayout>
     );
 }

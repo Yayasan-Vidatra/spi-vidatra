@@ -1,5 +1,9 @@
 import { Head, Link } from '@inertiajs/react';
+import Card from '../../components/Card';
 import ClassificationBadge from '../../components/ClassificationBadge';
+import EmptyState from '../../components/EmptyState';
+import Ikon from '../../components/Ikon';
+import PageHeader from '../../components/PageHeader';
 import AppLayout from '../../layouts/AppLayout';
 
 /**
@@ -10,52 +14,54 @@ export default function Index({ shares }) {
     return (
         <AppLayout>
             <Head title="Dibagikan kepada Saya" />
-            <h1 className="text-2xl font-semibold">Dibagikan kepada Saya</h1>
-            <p className="mt-1 text-sm text-gray-600">Akses berakhir otomatis setelah tanggal kedaluwarsa.</p>
+            <PageHeader title="Dibagikan kepada Saya" description="Akses berakhir otomatis setelah tanggal kedaluwarsa." />
 
             {shares.length === 0 ? (
-                <p className="mt-6 text-sm text-gray-500">Belum ada folder atau berkas yang dibagikan kepada Anda.</p>
+                <EmptyState icon="folder" description="Belum ada folder atau berkas yang dibagikan kepada Anda." />
             ) : (
-                <ul className="mt-6 divide-y rounded-lg border bg-white">
+                <Card as="ul" className="divide-y divide-garis-dalam">
                     {shares.map((share) => (
-                        <li key={share.id} className="p-4 text-sm">
+                        <li key={share.id} className="flex flex-col gap-2 px-6 py-4 text-isi max-md:px-4">
                             <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-teks-3">
+                                    <Ikon name={share.type === 'folder' ? 'folder' : 'dokumen'} />
+                                </span>
                                 {share.url ? (
-                                    <Link href={share.url} className="font-medium underline">
+                                    <Link href={share.url} className="tautan font-medium break-all">
                                         {share.name}
                                     </Link>
                                 ) : (
-                                    <span className="font-medium">{share.name}</span>
+                                    <span className="font-medium break-all">{share.name}</span>
                                 )}
-                                <span className="text-xs text-gray-500">{share.type === 'folder' ? 'Folder' : 'Berkas'}</span>
+                                <span className="text-ket text-teks-3">{share.type === 'folder' ? 'Folder' : 'Berkas'}</span>
                                 <ClassificationBadge value={share.classification} label={share.classification_label} />
                             </div>
-                            <p className="mt-1 text-gray-600">
+                            <p className="text-ket text-teks-3">
                                 {share.assignment_code && `${share.assignment_code} · `}
                                 Hak {share.permission_label} · sampai {share.expires_on} · dibagikan {share.shared_by}
                             </p>
                             {share.files.length > 0 && (
-                                <ul className="mt-2 space-y-1 border-l pl-3">
+                                <ul className="flex flex-col gap-1.5 border-l-2 border-garis-dalam pl-3">
                                     {share.files.map((file) => (
-                                        <li key={file.id}>
+                                        <li key={file.id} className="flex flex-wrap items-center gap-x-2">
                                             {file.url ? (
-                                                <Link href={file.url} className="underline">
+                                                <Link href={file.url} className="tautan break-all">
                                                     {file.name}
                                                 </Link>
                                             ) : (
-                                                <span>{file.name}</span>
+                                                <span className="break-all">{file.name}</span>
                                             )}
-                                            {file.note && <span className="ml-2 text-xs text-gray-500">{file.note}</span>}
+                                            {file.note && <span className="text-ket text-teks-3">{file.note}</span>}
                                         </li>
                                     ))}
                                 </ul>
                             )}
                             {share.type === 'folder' && share.url === null && share.files.length === 0 && (
-                                <p className="mt-2 text-xs text-gray-500">Folder ini belum berisi berkas yang bisa dibaca.</p>
+                                <p className="text-ket text-teks-3">Folder ini belum berisi berkas yang bisa dibaca.</p>
                             )}
                         </li>
                     ))}
-                </ul>
+                </Card>
             )}
         </AppLayout>
     );
