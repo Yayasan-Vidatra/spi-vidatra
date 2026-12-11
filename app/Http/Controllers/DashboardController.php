@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Enums\RoleSlug;
 use App\Models\User;
 use App\Services\AuditLogStatus;
+use App\Services\BackupStatus;
 use App\Services\DashboardSections;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
@@ -28,7 +29,7 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
-    public function __construct(private DashboardSections $sections, private AuditLogStatus $auditLogStatus) {}
+    public function __construct(private DashboardSections $sections, private AuditLogStatus $auditLogStatus, private BackupStatus $backupStatus) {}
 
     public function show(Request $request): Response|RedirectResponse
     {
@@ -59,6 +60,7 @@ class DashboardController extends Controller
                 'logStatus' => [
                     'lastVerification' => $this->auditLogStatus->lastVerification(),
                     'dailyCopy' => $this->auditLogStatus->dailyCopy(),
+                    'backup' => $this->backupStatus->summary(),
                     'url' => route('log-audit.index'),
                 ],
                 'latestFiles' => $this->sections->latestFiles($user),

@@ -24,6 +24,7 @@ use App\Notifications\RequestItemInfected;
 use App\Notifications\RequestItemReviewed;
 use App\Notifications\RequestItemsEscalated;
 use App\Notifications\RequestItemUploaded;
+use App\Notifications\RestoreTestCompleted;
 use App\Notifications\SensitiveActionAlert;
 use App\Notifications\ShareUpdated;
 use Illuminate\Notifications\DatabaseNotification;
@@ -59,6 +60,7 @@ class StaleNotifications
         RequestItemReviewed::class => [RoleSlug::PicUnit],
         RequestItemsEscalated::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi],
         RequestItemUploaded::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi, RoleSlug::AuditorSpi],
+        RestoreTestCompleted::class => [RoleSlug::DewanPengawas, RoleSlug::SuperAdmin],
         SensitiveActionAlert::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi, RoleSlug::AuditorSpi],
         ShareUpdated::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi, RoleSlug::AuditorSpi, RoleSlug::PicUnit, RoleSlug::PengurusYayasan, RoleSlug::PeninjauTamu],
     ];

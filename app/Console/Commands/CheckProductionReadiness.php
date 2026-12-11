@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\LogHashRecipient;
+use App\Services\BackupStatus;
 use App\Services\HeadHashRecipients;
 use App\Services\Scanning\ClamAvScanner;
 use Illuminate\Console\Attributes\Description;
@@ -47,6 +48,7 @@ class CheckProductionReadiness extends Command
             'Scheduler berjalan (detak < 3 menit)' => fn (): array => $this->checkHeartbeat(self::SchedulerHeartbeatKey, 'pasang cron schedule:run'),
             'Queue worker berjalan (detak < 3 menit)' => fn (): array => $this->checkHeartbeat(self::QueueHeartbeatKey, 'jalankan queue:work lewat Supervisor'),
             'Penerima hash ujung log ada' => fn (): array => $this->checkHeadHashRecipients(),
+            'Cadangan terakhir berhasil (< '.config('cadangan.max_age_hours').' jam)' => fn (): array => $this->checkLastBackup(),
         ];
 
         $failedCount = 0;
@@ -133,6 +135,22 @@ class CheckProductionReadiness extends Command
         $exists = LogHashRecipient::query()->exists() || HeadHashRecipients::parse((string) config('audit.initial_head_hash_recipients')) !== [];
 
         return [$exists, $exists ? '' : 'isi LOG_HASH_RECIPIENTS atau ajukan lewat H-09'];
+    }
+
+    /**
+     * @return array{bool, string}
+     */
+    private function checkLastBackup(): array
+    {
+        $lastSuccessAt = app(BackupStatus::class)->lastSuccessAt();
+
+        if ($lastSuccessAt === null) {
+            return [false, 'belum pernah berhasil; jalankan cadangan:jalankan'];
+        }
+
+        $hours = (int) $lastSuccessAt->diffInHours(now(), true);
+
+        return [$lastSuccessAt->greaterThan(now()->subHours(config('cadangan.max_age_hours'))), "{$hours} jam lalu"];
     }
 
     /**

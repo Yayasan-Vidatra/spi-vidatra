@@ -3,8 +3,10 @@
 namespace Tests\Feature\Console\Commands;
 
 use App\Console\Commands\CheckProductionReadiness;
+use App\Enums\AuditAction;
 use App\Jobs\RecordQueueHeartbeat;
 use App\Models\LogHashRecipient;
+use App\Services\AuditLogger;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -45,9 +47,15 @@ class CheckProductionReadinessTest extends TestCase
      * Server yang siap: semua pemeriksaan lolos. clamd palsu membalas satu pemindaian dengan "stream: OK"; PHP dipakai
      * sebagai pengganti gs karena sama-sama menerima --version.
      */
-    private function configureReadyServer(): void
+    private function configureReadyServer(bool $withBackup = true): void
     {
         LogHashRecipient::query()->create(['email' => 'pengawas@contoh.id']);
+
+        if ($withBackup) {
+            $this->travel(-3)->hours();
+            app(AuditLogger::class)->record(AuditAction::BackupCompleted, null, ['snapshot_id' => 'a1b2c3d4']);
+            $this->travelBack();
+        }
 
         $this->fakeClamd = new Process([PHP_BINARY, base_path('tests/Fixtures/fake-clamd.php'), 'stream: OK']);
         $this->fakeClamd->start();
@@ -106,6 +114,24 @@ class CheckProductionReadinessTest extends TestCase
         ]);
 
         $this->artisan('sistem:cek-produksi')->expectsOutputToContain('3 pemeriksaan gagal.')->assertFailed();
+    }
+
+    public function test_last_successful_backup_older_than_26_hours_fails(): void
+    {
+        $this->configureReadyServer();
+        $this->travel(24)->hours();
+        Cache::forever(CheckProductionReadiness::SchedulerHeartbeatKey, now()->timestamp);
+        Cache::forever(CheckProductionReadiness::QueueHeartbeatKey, now()->timestamp);
+        app(AuditLogger::class)->record(AuditAction::BackupFailed, null, ['problems' => ['restic backup gagal']]);
+
+        $this->artisan('sistem:cek-produksi')->expectsOutputToContain('27 jam lalu')->expectsOutputToContain('1 pemeriksaan gagal.')->assertFailed();
+    }
+
+    public function test_no_successful_backup_yet_fails(): void
+    {
+        $this->configureReadyServer(withBackup: false);
+
+        $this->artisan('sistem:cek-produksi')->expectsOutputToContain('belum pernah berhasil')->expectsOutputToContain('1 pemeriksaan gagal.')->assertFailed();
     }
 
     public function test_key_readable_by_others_fails(): void

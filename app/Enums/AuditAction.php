@@ -15,6 +15,10 @@ enum AuditAction: string
     case LogHashRecipientsChanged = 'log.penerima_hash_diubah';
     case GoogleAdminLogReviewReminded = 'log.pengingat_tinjauan_google';
     case GoogleAdminLogReviewed = 'log.tinjauan_google_dicatat';
+    case BackupCompleted = 'cadangan.berhasil';
+    case BackupFailed = 'cadangan.gagal';
+    case RestoreTestPassed = 'cadangan.uji_pulih_berhasil';
+    case RestoreTestFailed = 'cadangan.uji_pulih_gagal';
     case DemoRoleAssigned = 'akun.peran_demo_ditetapkan';
     case DemoUnitAssigned = 'akun.unit_demo_ditetapkan';
     case UserLoggedIn = 'akun.masuk';
@@ -98,6 +102,10 @@ enum AuditAction: string
             self::LogHashRecipientsChanged => 'Mengubah penerima hash log',
             self::GoogleAdminLogReviewReminded => 'Mengingatkan tinjauan log admin Google',
             self::GoogleAdminLogReviewed => 'Mencatat tinjauan log admin Google',
+            self::BackupCompleted => 'Mencadangkan basis data dan berkas',
+            self::BackupFailed => 'Cadangan gagal',
+            self::RestoreTestPassed => 'Uji pulihkan cadangan berhasil',
+            self::RestoreTestFailed => 'Uji pulihkan cadangan gagal',
             self::DemoRoleAssigned => 'Menetapkan peran demo',
             self::DemoUnitAssigned => 'Menetapkan unit demo',
             self::UserLoggedIn => 'Masuk',
@@ -175,6 +183,7 @@ enum AuditAction: string
     {
         return match (strstr($this->value, '.', true)) {
             'log' => 'Log audit',
+            'cadangan' => 'Cadangan',
             'akun' => 'Akun',
             'persetujuan' => 'Persetujuan',
             'pengaturan' => 'Pengaturan',
