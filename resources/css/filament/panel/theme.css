@@ -1,0 +1,21 @@
+@import '../../../../vendor/filament/filament/resources/css/theme.css';
+
+@source '../../../../app/Filament/**/*';
+@source '../../../../resources/views/filament/**/*';
+
+/* Token tampilan korporat (resources/css/app.css): latar #F7F8FA, garis #E5E7EB, kartu 12px, tanpa bayangan. */
+html:not(.dark) .fi-body {
+    background-color: #f7f8fa;
+}
+
+html:not(.dark) :is(.fi-section, .fi-ta-ctn, .fi-wi-stats-overview-stat, .fi-fo-tabs, .fi-sc-tabs, .fi-topbar nav, .fi-sidebar-header) {
+    box-shadow: 0 0 0 1px #e5e7eb;
+}
+
+:is(.fi-section, .fi-ta-ctn, .fi-wi-stats-overview-stat) {
+    border-radius: 12px;
+}
+
+.fi-btn {
+    border-radius: 8px;
+}
