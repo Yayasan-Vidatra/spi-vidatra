@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<title>Daftar penugasan</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;background:#F7F8FA}
+a{color:#002A80;text-decoration:none}a:hover{color:#001F5C;text-decoration:underline}
+.nb a{color:#4B5563}.nb a:hover{color:#111827;text-decoration:none}
+.t{border-collapse:separate;border-spacing:0;overflow:clip}
+.t tbody tr:last-child td,.t tbody tr:last-child th{border-bottom:none}
+.hp{display:none}
+@media (max-width:1023px){.desk-nav{display:none!important}.hp-nav{display:flex!important}.wrap{padding-left:24px!important;padding-right:24px!important}}
+@media (max-width:767px){.desk{display:none!important}.hp{display:block!important}.wrap{padding-left:16px!important;padding-right:16px!important}.h1{font-size:24px!important}.blok{gap:24px!important}.penuh{width:100%!important}}
+</style>
+</helmet>
+<div style="font-family: Inter, system-ui, sans-serif; color: #111827; min-height: 100vh">
+  <dc-import name="BilahAtas" active="Penugasan" inisial="AY" hint-size="100%,64px"></dc-import>
+  <main class="wrap blok" style="max-width: 1200px; margin: 0 auto; padding: 40px 32px 56px; box-sizing: border-box; display: flex; flex-direction: column; gap: 32px">
+    <div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+      <div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 320px">
+        <h1 class="h1" style="margin: 0; font-size: 30px; font-weight: 600; letter-spacing: -0.02em">Penugasan</h1>
+        <p style="margin: 0; color: #4B5563; font-size: 15px">Semua penugasan audit beserta folder kerja dan permintaan dokumennya.</p>
+      </div>
+      <a href="#" class="penuh" style="background: #003399; color: #FFFFFF; border-radius: 8px; padding: 0 18px; height: 44px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 14px; font-weight: 500; text-decoration: none; box-sizing: border-box">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+        Buat penugasan
+      </a>
+    </div>
+
+    <section style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 12px">
+      <div style="padding: 16px 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; border-bottom: 1px solid #F0F1F3" class="wrap">
+        <div role="tablist" aria-label="Status" style="display: flex; gap: 4px; background: #F3F4F6; border-radius: 8px; padding: 4px">
+          <button type="button" role="tab" aria-selected="true" style="font: inherit; font-size: 14px; font-weight: 500; border: none; border-radius: 6px; background: #FFFFFF; color: #111827; padding: 0 14px; height: 36px; cursor: pointer">Aktif (2)</button>
+          <button type="button" role="tab" aria-selected="false" style="font: inherit; font-size: 14px; border: none; border-radius: 6px; background: transparent; color: #4B5563; padding: 0 14px; height: 36px; cursor: pointer">Ditutup (0)</button>
+          <button type="button" role="tab" aria-selected="false" style="font: inherit; font-size: 14px; border: none; border-radius: 6px; background: transparent; color: #4B5563; padding: 0 14px; height: 36px; cursor: pointer">Semua</button>
+        </div>
+        <label style="flex: 1 1 220px; display: flex; align-items: center; gap: 8px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 12px; height: 44px; box-sizing: border-box">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+          <input type="search" placeholder="Cari kode atau judul" aria-label="Cari penugasan" style="border: none; outline: none; font: inherit; font-size: 14px; flex: 1; min-width: 0">
+        </label>
+        <div style="position: relative; flex: 0 1 200px; min-width: 160px"><select aria-label="Unit" style="appearance: none; -webkit-appearance: none; width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; height: 44px; border: 1px solid #D1D5DB; border-radius: 8px; padding: 0 40px 0 14px; background: #FFFFFF">
+          <option>Semua unit</option><option>SD YPVDP</option><option>SMP YPVDP</option><option>SMA YPVDP</option><option>Pelaksana Harian</option>
+        </select><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2" aria-hidden="true" style="position: absolute; right: 14px; top: 50%; transform: translateY(-50%); pointer-events: none"><path d="m6 9 6 6 6-6"></path></svg></div>
+      </div>
+
+      <div class="desk">
+        <table class="t" style="width: 100%; font-size: 14px">
+          <thead>
+            <tr>
+              <th scope="col" style="width: 34%; text-align: left; padding: 10px 24px; color: #6B7280; font-weight: 500; font-size: 13px; border-bottom: 1px solid #F0F1F3">Penugasan</th>
+              <th scope="col" style="width: 14%; text-align: left; padding: 10px 24px; color: #6B7280; font-weight: 500; font-size: 13px; border-bottom: 1px solid #F0F1F3">Unit</th>
+              <th scope="col" style="width: 15%; text-align: left; padding: 10px 24px; color: #6B7280; font-weight: 500; font-size: 13px; border-bottom: 1px solid #F0F1F3">Ketua tim</th>
+              <th scope="col" style="width: 17%; text-align: left; padding: 10px 24px; color: #6B7280; font-weight: 500; font-size: 13px; border-bottom: 1px solid #F0F1F3">Dokumen diterima</th>
+              <th scope="col" style="width: 20%; text-align: left; padding: 10px 24px; color: #6B7280; font-weight: 500; font-size: 13px; border-bottom: 1px solid #F0F1F3">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th scope="row" style="text-align: left; padding: 18px 24px; font-weight: 500; border-bottom: 1px solid #F0F1F3"><a href="Penugasan-Detail.dc.html">2026-02-SMP-Uji Kepala SPI</a><div style="font-size: 13px; color: #6B7280; font-weight: 400; margin-top: 2px">Mulai 30 Nov 2026</div></th>
+              <td style="padding: 18px 24px; border-bottom: 1px solid #F0F1F3">SMP YPVDP</td>
+              <td style="padding: 18px 24px; border-bottom: 1px solid #F0F1F3">adminyayasan1</td>
+              <td style="padding: 18px 24px; border-bottom: 1px solid #F0F1F3"><div style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; max-width: 90px; height: 6px; background: #E5E7EB; border-radius: 3px; overflow: hidden"><span style="display: block; width: 0%; height: 100%; background: #003399"></span></span><span style="font-size: 13px; color: #4B5563">0/1</span></div></td>
+              <td style="padding: 18px 24px; border-bottom: 1px solid #F0F1F3"><span style="font-size: 13px; color: #166534; background: #ECFDF3; border-radius: 999px; padding: 3px 10px">Sesuai jadwal</span></td>
+            </tr>
+            <tr>
+              <th scope="row" style="text-align: left; padding: 18px 24px; font-weight: 500; border-bottom: 1px solid #F0F1F3"><a href="Penugasan-Detail.dc.html">2026-01-SMP-Uji Coba Audit Keuangan</a><div style="font-size: 13px; color: #6B7280; font-weight: 400; margin-top: 2px">Mulai 24 Nov 2026</div></th>
+              <td style="padding: 18px 24px; border-bottom: 1px solid #F0F1F3">SMP YPVDP</td>
+              <td style="padding: 18px 24px; border-bottom: 1px solid #F0F1F3">adminyayasan1</td>
+              <td style="padding: 18px 24px; border-bottom: 1px solid #F0F1F3"><div style="display: flex; align-items: center; gap: 8px"><span style="flex: 1; max-width: 90px; height: 6px; background: #E5E7EB; border-radius: 3px; overflow: hidden"><span style="display: block; width: 75%; height: 100%; background: #003399"></span></span><span style="font-size: 13px; color: #4B5563">3/4</span></div></td>
+              <td style="padding: 18px 24px; border-bottom: 1px solid #F0F1F3"><span style="font-size: 13px; color: #92400E; background: #FFF7ED; border-radius: 999px; padding: 3px 10px">1 slot belum diunggah</span></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="hp">
+        <a href="Penugasan-Detail.dc.html" style="display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-bottom: 1px solid #F0F1F3; color: #111827; text-decoration: none">
+          <span style="font-weight: 500; color: #002A80">2026-02-SMP-Uji Kepala SPI</span>
+          <span style="font-size: 13px; color: #6B7280">SMP YPVDP · ketua tim adminyayasan1 · 0/1 dokumen</span>
+          <span style="align-self: flex-start; font-size: 13px; color: #166534; background: #ECFDF3; border-radius: 999px; padding: 3px 10px">Sesuai jadwal</span>
+        </a>
+        <a href="Penugasan-Detail.dc.html" style="display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; color: #111827; text-decoration: none">
+          <span style="font-weight: 500; color: #002A80">2026-01-SMP-Uji Coba Audit Keuangan</span>
+          <span style="font-size: 13px; color: #6B7280">SMP YPVDP · ketua tim adminyayasan1 · 3/4 dokumen</span>
+          <span style="align-self: flex-start; font-size: 13px; color: #92400E; background: #FFF7ED; border-radius: 999px; padding: 3px 10px">1 slot belum diunggah</span>
+        </a>
+      </div>
+      <div class="wrap" style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 24px; border-top: 1px solid #F0F1F3; font-size: 14px; color: #4B5563">
+        <span>Menampilkan 2 dari 2 penugasan</span>
+        <div style="display: flex; gap: 8px">
+          <button type="button" disabled style="font: inherit; font-size: 14px; height: 40px; padding: 0 14px; border: 1px solid #E5E7EB; border-radius: 8px; background: #FFFFFF; color: #9CA3AF">Sebelumnya</button>
+          <button type="button" disabled style="font: inherit; font-size: 14px; height: 40px; padding: 0 14px; border: 1px solid #E5E7EB; border-radius: 8px; background: #FFFFFF; color: #9CA3AF">Berikutnya</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

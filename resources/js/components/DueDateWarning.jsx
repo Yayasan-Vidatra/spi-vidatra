@@ -1,3 +1,5 @@
+import Alert from './Alert';
+
 const dayNames = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
 
 /**
@@ -18,9 +20,9 @@ export default function DueDateWarning({ date, holidays }) {
     }
 
     return (
-        <p role="status" className="mt-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-xs text-amber-900">
+        <Alert tone="peringatan">
             Tenggat jatuh pada {holiday ? `hari libur (${holiday})` : `hari ${dayNames[day]}`}. Tenggat tetap bisa dipakai, tetapi unit
             mungkin tidak bekerja hari itu.
-        </p>
+        </Alert>
     );
 }

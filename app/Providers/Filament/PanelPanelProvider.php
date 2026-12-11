@@ -39,7 +39,11 @@ class PanelPanelProvider extends PanelProvider
             ->default()
             ->id('panel')
             ->path('panel')
+            ->viteTheme('resources/css/filament/panel/theme.css')
             ->brandName('Folder Kerja SPI')
+            ->brandLogo(asset('images/logo-vidatra.png'))
+            ->brandLogoHeight('2.25rem')
+            ->favicon(asset('images/logo-vidatra.png'))
             // Tanpa permintaan ke layanan luar (keputusan Langkah 6a): font sistem dan avatar inisial.
             ->font('Inter', provider: LocalFontProvider::class)
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
@@ -50,7 +54,8 @@ class PanelPanelProvider extends PanelProvider
                 ."if (confirm('Sesi Anda sudah berakhir. Muat ulang halaman?')) { window.location.reload(); }"
                 .'})));</script>'))
             ->colors([
-                'primary' => Color::Amber,
+                'primary' => self::accentPalette(),
+                'gray' => Color::Gray,
             ])
             ->discoverResources(in: app_path('Filament/Resources'), for: 'App\Filament\Resources')
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
@@ -78,5 +83,21 @@ class PanelPanelProvider extends PanelProvider
                 EnsureTwoFactorIsVerified::class,
                 EnsureConfidentialityStatementAccepted::class,
             ]);
+    }
+
+    /**
+     * Aksen #003399 tepat di shade yang dipakai tombol dan tautan (600), dengan hover 700 dan 800 serta tint 50
+     * dari token tampilan; shade lain dari palet yang dihasilkan Filament.
+     *
+     * @return array<int, string>
+     */
+    private static function accentPalette(): array
+    {
+        return array_replace(Color::hex('#003399'), [
+            50 => Color::convertToOklch('#e8eefa'),
+            600 => Color::convertToOklch('#003399'),
+            700 => Color::convertToOklch('#002a80'),
+            800 => Color::convertToOklch('#001f5c'),
+        ]);
     }
 }

@@ -1,8 +1,8 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
-
-const inputClass = 'w-full rounded-md border px-2 py-1.5 text-sm';
-const primaryButton = 'rounded-md bg-gray-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50';
+import Alert from './Alert';
+import Button from './Button';
+import Field, { Checkbox, Input, Select } from './Field';
 
 function ShareForm({ sharing, onDone }) {
     const { recipients } = sharing;
@@ -18,25 +18,19 @@ function ShareForm({ sharing, onDone }) {
         recipientType === 'unit';
 
     return (
-        <Form action={sharing.url} method="post" className="mt-3 space-y-3 border-t pt-3" resetOnSuccess onSuccess={onDone}>
+        <Form action={sharing.url} method="post" className="flex flex-col gap-3 border-t border-garis-dalam pt-4" resetOnSuccess onSuccess={onDone}>
             {({ errors, processing }) => (
                 <>
-                    <label className="block text-sm">
-                        Penerima
-                        <select
-                            name="recipient_type"
-                            value={recipientType}
-                            onChange={(event) => setRecipientType(event.target.value)}
-                            className={`mt-1 ${inputClass}`}
-                        >
+                    <Field label="Penerima">
+                        <Select name="recipient_type" value={recipientType} onChange={(event) => setRecipientType(event.target.value)}>
                             <option value="pengguna">Pengguna</option>
                             <option value="peran">Peran</option>
                             {recipients.units.length > 0 && <option value="unit">Semua PIC satu unit</option>}
-                        </select>
-                    </label>
+                        </Select>
+                    </Field>
 
                     {recipientType === 'pengguna' && (
-                        <select name="recipient_user_id" value={userId} onChange={(event) => setUserId(event.target.value)} className={inputClass} aria-label="Pengguna">
+                        <Select name="recipient_user_id" value={userId} onChange={(event) => setUserId(event.target.value)} aria-label="Pengguna">
                             <option value="" disabled>
                                 Pilih pengguna
                             </option>
@@ -45,10 +39,10 @@ function ShareForm({ sharing, onDone }) {
                                     {user.name} · {user.role}
                                 </option>
                             ))}
-                        </select>
+                        </Select>
                     )}
                     {recipientType === 'peran' && (
-                        <select name="recipient_role" value={roleValue} onChange={(event) => setRoleValue(event.target.value)} className={inputClass} aria-label="Peran">
+                        <Select name="recipient_role" value={roleValue} onChange={(event) => setRoleValue(event.target.value)} aria-label="Peran">
                             <option value="" disabled>
                                 Pilih peran
                             </option>
@@ -57,11 +51,11 @@ function ShareForm({ sharing, onDone }) {
                                     Semua {role.label}
                                 </option>
                             ))}
-                        </select>
+                        </Select>
                     )}
                     {recipientType === 'unit' && (
                         <>
-                            <select name="recipient_unit_id" defaultValue="" className={inputClass} aria-label="Unit">
+                            <Select name="recipient_unit_id" defaultValue="" aria-label="Unit">
                                 <option value="" disabled>
                                     Pilih unit
                                 </option>
@@ -70,50 +64,42 @@ function ShareForm({ sharing, onDone }) {
                                         {unit.name}
                                     </option>
                                 ))}
-                            </select>
-                            <p className="text-xs text-gray-600">PIC yang ditambahkan ke unit ini belakangan ikut mendapat akses sampai tanggal kedaluwarsa.</p>
+                            </Select>
+                            <p className="text-ket leading-normal text-teks-3">PIC yang ditambahkan ke unit ini belakangan ikut mendapat akses sampai tanggal kedaluwarsa.</p>
                         </>
                     )}
                     {recipientType === 'peran' && (
-                        <p className="text-xs text-gray-600">Pemegang peran ini yang ditambahkan belakangan ikut mendapat akses sampai tanggal kedaluwarsa.</p>
+                        <p className="text-ket leading-normal text-teks-3">Pemegang peran ini yang ditambahkan belakangan ikut mendapat akses sampai tanggal kedaluwarsa.</p>
                     )}
                     {(errors.recipient_type || errors.recipient_user_id || errors.recipient_role || errors.recipient_unit_id) && (
-                        <p className="text-sm text-red-600">{errors.recipient_type || errors.recipient_user_id || errors.recipient_role || errors.recipient_unit_id}</p>
+                        <Alert>{errors.recipient_type || errors.recipient_user_id || errors.recipient_role || errors.recipient_unit_id}</Alert>
                     )}
 
-                    <label className="block text-sm">
-                        Hak
-                        <select name="permission" defaultValue="baca" className={`mt-1 ${inputClass}`}>
-                            <option value="baca">Baca</option>
-                            {!isOutsideSpi && <option value="unggah">Unggah</option>}
-                            {!isOutsideSpi && <option value="kelola">Kelola</option>}
-                        </select>
-                    </label>
-                    {errors.permission && <p className="text-sm text-red-600">{errors.permission}</p>}
+                    <div className="grid gap-3 md:grid-cols-2">
+                        <Field label="Hak" error={errors.permission}>
+                            <Select name="permission" defaultValue="baca">
+                                <option value="baca">Baca</option>
+                                {!isOutsideSpi && <option value="unggah">Unggah</option>}
+                                {!isOutsideSpi && <option value="kelola">Kelola</option>}
+                            </Select>
+                        </Field>
+                        <Field label="Berlaku sampai (wajib)" error={errors.expires_on}>
+                            <Input type="date" name="expires_on" min={sharing.today} />
+                        </Field>
+                    </div>
 
-                    {recipientType === 'pengguna' && selectedUser?.is_guest_reviewer && (
-                        <label className="flex items-center gap-2 text-sm">
-                            <input type="checkbox" name="allow_download" value="1" />
-                            Izinkan unduh
-                        </label>
-                    )}
-
-                    <label className="block text-sm">
-                        Berlaku sampai (wajib)
-                        <input type="date" name="expires_on" min={sharing.today} className={`mt-1 ${inputClass}`} />
-                    </label>
-                    {errors.expires_on && <p className="text-sm text-red-600">{errors.expires_on}</p>}
+                    {recipientType === 'pengguna' && selectedUser?.is_guest_reviewer && <Checkbox name="allow_download" value="1" label="Izinkan unduh" />}
 
                     {isOutsideSpi && (
-                        <p className="text-xs text-gray-600">
+                        <p className="text-ket leading-normal text-teks-3">
                             Penerima di luar tim SPI hanya membaca di browser tanpa unduh atau cetak.
                             {sharing.needs_approval_outside_spi && ' Karena berlabel Rahasia, akses aktif setelah disetujui Dewan Pengawas.'}
                         </p>
                     )}
 
-                    <button type="submit" disabled={processing} className={primaryButton}>
+                    <Button type="submit" size="sm" className="self-start" disabled={processing}>
                         Bagikan
-                    </button>
+                    </Button>
                 </>
             )}
         </Form>
@@ -122,8 +108,9 @@ function ShareForm({ sharing, onDone }) {
 
 /**
  * Panel Bagikan untuk folder (H-05) dan berkas (H-06), US-19: daftar share yang masih berjalan dan formulir berbagi.
+ * `kartu` untuk panel yang berdiri sendiri sebagai kartu (H-06); tanpanya, panel di dalam kartu folder.
  */
-export default function SharePanel({ sharing }) {
+export default function SharePanel({ sharing, kartu = false }) {
     const [isOpen, setIsOpen] = useState(false);
 
     if (!sharing) {
@@ -131,29 +118,33 @@ export default function SharePanel({ sharing }) {
     }
 
     return (
-        <section className="rounded-lg border bg-white p-4">
+        <section
+            className={`flex min-w-0 flex-col gap-3 border border-garis ${kartu ? 'rounded-kartu bg-permukaan px-6 py-5 max-md:p-4' : 'rounded-kontrol p-4 max-md:p-3'}`}
+        >
             <div className="flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-semibold">Dibagikan</h2>
-                <button type="button" onClick={() => setIsOpen((current) => !current)} className="text-sm font-medium text-gray-700 underline">
+                {kartu ? <h2 className="text-judul font-semibold">Dibagikan</h2> : <h3 className="text-isi font-semibold">Dibagikan</h3>}
+                <Button variant="ghost" aria-expanded={isOpen} onClick={() => setIsOpen((current) => !current)}>
                     {isOpen ? 'Tutup' : 'Bagikan'}
-                </button>
+                </Button>
             </div>
 
             {sharing.shares.length === 0 ? (
-                <p className="mt-2 text-sm text-gray-500">Belum dibagikan.</p>
+                <p className="text-isi text-teks-3">Belum dibagikan.</p>
             ) : (
-                <ul className="mt-2 divide-y text-sm">
+                <ul className="flex flex-col divide-y divide-garis-dalam text-isi">
                     {sharing.shares.map((share) => (
-                        <li key={share.id} className="py-2">
-                            <p className="font-medium">{share.recipient}</p>
-                            <p className="text-xs text-gray-600">
-                                {share.permission_label}
-                                {share.allow_download && ' · boleh unduh'} · sampai {share.expires_on} · {share.status_label} · oleh {share.shared_by}
-                            </p>
+                        <li key={share.id} className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1 py-2.5 first:pt-0">
+                            <span className="flex min-w-0 flex-col gap-0.5">
+                                <span className="font-medium break-words">{share.recipient}</span>
+                                <span className="text-ket text-teks-3">
+                                    {share.permission_label}
+                                    {share.allow_download && ' · boleh unduh'} · sampai {share.expires_on} · {share.status_label} · oleh {share.shared_by}
+                                </span>
+                            </span>
                             {share.can_revoke && (
                                 <Form action={`/bagikan/${share.id}`} method="delete">
                                     {({ processing }) => (
-                                        <button type="submit" disabled={processing} className="mt-1 text-xs font-medium text-red-700 underline">
+                                        <button type="submit" disabled={processing} className="min-h-8 cursor-pointer text-isi font-medium text-bahaya hover:underline">
                                             {share.status === 'menunggu' ? 'Batalkan pengajuan' : 'Cabut akses'}
                                         </button>
                                     )}

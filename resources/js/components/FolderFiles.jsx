@@ -1,74 +1,106 @@
 import { Link } from '@inertiajs/react';
+import Card, { CardHeader } from './Card';
 import ClassificationBadge from './ClassificationBadge';
+import DataTable, { CardRow } from './DataTable';
+import Dropzone from './Dropzone';
+import EmptyState from './EmptyState';
 import EncryptionStatusBadge from './EncryptionStatusBadge';
-import FileDropzone from './FileDropzone';
 import { formatBytes, formatDateTime } from './fileFormat';
 import ScanStatusBadge from './ScanStatusBadge';
 import SharePanel from './SharePanel';
 
+function StatusBadges({ file }) {
+    return (
+        <div className="flex flex-wrap gap-1">
+            <ScanStatusBadge value={file.scan_status} label={file.scan_status_label} />
+            <EncryptionStatusBadge value={file.encryption_status} label={file.encryption_status_label} />
+        </div>
+    );
+}
+
 /**
- * Daftar berkas satu folder beserta area unggah (US-09), dipakai di H-05 dan halaman folder umum.
+ * Kartu satu folder: judul dan label, aksi folder, panel Bagikan, area unggah (US-09), dan tabel berkas. Dipakai di H-05
+ * dan halaman folder umum. `badge` (label folder) di samping judul, `actions` di kanan judul, dan `panel` di bawahnya
+ * (formulir aksi folder).
  */
-export default function FolderFiles({ folder, uploadRules }) {
+export default function FolderFiles({ folder, uploadRules, badge, actions, panel }) {
     if (!folder) {
-        return <p className="text-sm text-gray-500">Pilih folder untuk melihat berkasnya.</p>;
+        return (
+            <Card>
+                <EmptyState inset icon="folder" description="Pilih folder untuk melihat berkasnya." />
+            </Card>
+        );
     }
 
     return (
-        <div className="space-y-4">
-            <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-medium">{folder.name}</h3>
-                {folder.is_locked && <span className="text-xs text-gray-500">Terkunci, baca saja</span>}
+        <Card>
+            <CardHeader
+                title={folder.name}
+                badge={
+                    <>
+                        {badge}
+                        {folder.is_locked && <span className="text-ket text-teks-3">Terkunci, baca saja</span>}
+                    </>
+                }
+                actions={actions}
+            />
+            <div className="flex flex-col gap-4 px-6 pb-5 empty:hidden max-md:px-4 max-md:pb-4">
+                {panel}
+                <SharePanel key={folder.id} sharing={folder.sharing} />
+                {folder.can.upload && <Dropzone uploadUrl={`/folder/${folder.id}/berkas`} rules={uploadRules} />}
             </div>
 
-            <SharePanel key={folder.id} sharing={folder.sharing} />
-
-            {folder.can.upload && <FileDropzone uploadUrl={`/folder/${folder.id}/berkas`} rules={uploadRules} />}
-
             {folder.files.length === 0 ? (
-                <p className="text-sm text-gray-500">Belum ada berkas di folder ini.</p>
-            ) : (
-                <div className="overflow-x-auto">
-                    <table className="w-full min-w-[640px] text-left text-sm">
-                        <thead className="border-b text-xs text-gray-500">
-                            <tr>
-                                <th className="py-2 pr-3 font-medium">Nama</th>
-                                <th className="py-2 pr-3 font-medium">Versi</th>
-                                <th className="py-2 pr-3 font-medium">Ukuran</th>
-                                <th className="py-2 pr-3 font-medium">Label</th>
-                                <th className="py-2 pr-3 font-medium">Status</th>
-                                <th className="py-2 pr-3 font-medium">Pengunggah</th>
-                                <th className="py-2 font-medium">Waktu</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y">
-                            {folder.files.map((file) => (
-                                <tr key={file.id}>
-                                    <td className="py-2 pr-3">
-                                        <Link href={`/berkas/${file.id}`} className="break-all font-medium underline">
-                                            {file.name}
-                                        </Link>
-                                        {file.provenance && <p className="mt-0.5 text-xs text-gray-600">{file.provenance}</p>}
-                                    </td>
-                                    <td className="py-2 pr-3">v{file.version_number}</td>
-                                    <td className="py-2 pr-3 whitespace-nowrap">{formatBytes(file.size)}</td>
-                                    <td className="py-2 pr-3">
-                                        <ClassificationBadge value={file.classification} label={file.classification_label} />
-                                    </td>
-                                    <td className="py-2 pr-3">
-                                        <div className="flex flex-wrap gap-1">
-                                            <ScanStatusBadge value={file.scan_status} label={file.scan_status_label} />
-                                            <EncryptionStatusBadge value={file.encryption_status} label={file.encryption_status_label} />
-                                        </div>
-                                    </td>
-                                    <td className="py-2 pr-3">{file.uploader}</td>
-                                    <td className="py-2 whitespace-nowrap text-gray-600">{formatDateTime(file.uploaded_at)}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
+                <div className="border-t border-garis-dalam">
+                    <EmptyState inset icon="dokumen" description="Belum ada berkas di folder ini." />
                 </div>
+            ) : (
+                <DataTable
+                    topBorder
+                    density="sedang"
+                    rows={folder.files}
+                    columns={[
+                        {
+                            header: 'Nama',
+                            width: '32%',
+                            rowHeader: true,
+                            cell: (file) => (
+                                <>
+                                    <Link href={`/berkas/${file.id}`} className="tautan break-all">
+                                        {file.name}
+                                    </Link>
+                                    {file.provenance && <p className="mt-0.5 text-ket font-normal text-teks-3">{file.provenance}</p>}
+                                </>
+                            ),
+                        },
+                        { header: 'Versi', cell: (file) => `v${file.version_number}` },
+                        { header: 'Ukuran', className: 'whitespace-nowrap', cell: (file) => formatBytes(file.size) },
+                        { header: 'Label', cell: (file) => <ClassificationBadge value={file.classification} label={file.classification_label} /> },
+                        { header: 'Status', cell: (file) => <StatusBadges file={file} /> },
+                        {
+                            header: 'Diunggah',
+                            className: 'text-teks-2',
+                            cell: (file) => (
+                                <>
+                                    {file.uploader}
+                                    <span className="block text-ket whitespace-nowrap text-teks-3">{formatDateTime(file.uploaded_at)}</span>
+                                </>
+                            ),
+                        },
+                    ]}
+                    card={(file) => (
+                        <CardRow
+                            href={`/berkas/${file.id}`}
+                            title={<span className="break-all">{file.name}</span>}
+                            meta={`v${file.version_number} · ${formatBytes(file.size)} · ${file.uploader} · ${formatDateTime(file.uploaded_at)}`}
+                            aside={<StatusBadges file={file} />}
+                        >
+                            <ClassificationBadge value={file.classification} label={file.classification_label} />
+                            {file.provenance && <span className="text-ket text-teks-3">{file.provenance}</span>}
+                        </CardRow>
+                    )}
+                />
             )}
-        </div>
+        </Card>
     );
 }

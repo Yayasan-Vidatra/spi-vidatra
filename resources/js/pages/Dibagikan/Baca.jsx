@@ -1,6 +1,10 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
+import Alert from '../../components/Alert';
+import { CardHeader, InfoRow } from '../../components/Card';
 import ClassificationBadge from '../../components/ClassificationBadge';
+import Ikon from '../../components/Ikon';
+import PageHeader from '../../components/PageHeader';
 import AppLayout from '../../layouts/AppLayout';
 
 const blockEvent = (event) => event.preventDefault();
@@ -41,12 +45,12 @@ function LazyPage({ url, number, total, aspectRatio, onLoad, onError }) {
     };
 
     return (
-        <figure ref={pageRef} className="mx-auto w-full max-w-3xl">
+        <figure ref={pageRef} className="w-full max-w-[760px]">
             <div
-                className="relative w-full overflow-hidden rounded-md border bg-gray-100 shadow-sm"
+                className={`relative w-full overflow-hidden rounded-lembar border ${isLoaded ? 'border-garis bg-permukaan' : 'border-dashed border-garis-kontrol bg-netral-latar'}`}
                 style={isLoaded ? undefined : { aspectRatio }}
             >
-                {!isLoaded && <span className="absolute inset-0 flex items-center justify-center text-sm text-gray-400">Halaman {number}</span>}
+                {!isLoaded && <span className="absolute inset-0 flex items-center justify-center text-isi text-teks-3">Halaman {number}</span>}
                 {isNearViewport && (
                     <img
                         src={url}
@@ -58,7 +62,7 @@ function LazyPage({ url, number, total, aspectRatio, onLoad, onError }) {
                     />
                 )}
             </div>
-            <figcaption className="mt-1 text-center text-xs text-gray-500">
+            <figcaption className="mt-1.5 text-center text-ket text-teks-3">
                 Halaman {number} dari {total}
             </figcaption>
         </figure>
@@ -79,60 +83,75 @@ export default function Baca({ file, pageUrls, unavailable, downloadUrl }) {
     const reloadPages = () => router.reload({ only: ['pageUrls'], onSuccess: () => setHasFailedPage(false) });
 
     return (
-        <AppLayout>
+        <AppLayout rapat>
             <Head title={file.name} />
-            <Link href="/dibagikan" className="text-sm text-gray-600 underline print:hidden">
-                Kembali ke Dibagikan kepada Saya
-            </Link>
-
-            <div className="mt-4 flex flex-wrap items-center gap-2 print:hidden">
-                <h1 className="break-all text-2xl font-semibold">{file.name}</h1>
-                <ClassificationBadge value={file.classification} label={file.classification_label} />
+            <div className="print:hidden">
+                <PageHeader
+                    back={{ href: '/dibagikan', label: 'Kembali ke Dibagikan kepada Saya' }}
+                    title={<span className="break-all">{file.name}</span>}
+                    badge={<ClassificationBadge value={file.classification} label={file.classification_label} />}
+                />
             </div>
-            <p className="mt-1 text-sm text-gray-600 print:hidden">
-                Versi {file.version_number}
-                {pageUrls.length > 0 && ` · ${pageUrls.length} halaman`} · Mode baca saja. Setiap halaman diberi watermark nama, surel, dan waktu Anda membaca, dan setiap
-                pembacaan tercatat.
-                {downloadUrl && (
-                    <>
-                        {' '}
-                        <a href={downloadUrl} className="font-medium underline">
+
+            <p className="hidden text-isi print:block">Laporan ini hanya bisa dibaca di aplikasi; mencetak tidak diizinkan.</p>
+
+            <div className="flex flex-wrap-reverse items-start gap-6 print:hidden">
+                <section aria-label="Halaman dokumen" className="flex min-w-0 flex-[999_1_560px] flex-col items-center gap-4">
+                    <div className="flex w-full max-w-[760px] flex-wrap items-center justify-between gap-2 text-isi text-teks-2">
+                        <span>{pageUrls.length > 0 ? `${pageUrls.length} halaman` : `Versi ${file.version_number}`}</span>
+                        <span className="flex items-center gap-1.5">
+                            <Ikon name="mata" size={14} />
+                            Mode baca saja
+                        </span>
+                    </div>
+
+                    {hasFailedPage && (
+                        <Alert tone="peringatan" className="w-full max-w-[760px] text-isi">
+                            Sebagian halaman tidak tampil karena tautannya hanya berlaku 5 menit.{' '}
+                            <button type="button" onClick={reloadPages} className="cursor-pointer font-medium underline">
+                                Muat ulang halaman
+                            </button>
+                        </Alert>
+                    )}
+
+                    {unavailable ? (
+                        <Alert tone="peringatan" role="alert" className="w-full max-w-[760px] text-isi">
+                            {unavailable}
+                        </Alert>
+                    ) : (
+                        <div className="flex w-full flex-col items-center gap-4 select-none" onContextMenu={blockEvent} onDragStart={blockEvent}>
+                            {pageUrls.map((url, index) => (
+                                <LazyPage
+                                    key={url}
+                                    url={url}
+                                    number={index + 1}
+                                    total={pageUrls.length}
+                                    aspectRatio={aspectRatio}
+                                    onLoad={rememberAspectRatio}
+                                    onError={() => setHasFailedPage(true)}
+                                />
+                            ))}
+                        </div>
+                    )}
+                </section>
+
+                <aside className="flex min-w-0 flex-[1_1_280px] flex-col gap-3.5 rounded-kartu border border-garis bg-permukaan px-6 py-5 text-isi max-md:p-4">
+                    <CardHeader inset title="Tentang akses ini" />
+                    <InfoRow label="Versi">
+                        {file.version_number}
+                        {pageUrls.length > 0 && ` · ${pageUrls.length} halaman`}
+                    </InfoRow>
+                    <InfoRow label="Hak">{downloadUrl ? 'Baca dan unduh' : 'Baca'}</InfoRow>
+                    <p className="border-t border-garis-dalam pt-3.5 text-ket leading-normal text-teks-2">
+                        Mode baca saja. Setiap halaman diberi watermark nama, surel, dan waktu Anda membaca, dan setiap pembacaan tercatat.
+                    </p>
+                    {downloadUrl && (
+                        <a href={downloadUrl} className="tautan self-start font-medium">
                             Unduh (diizinkan pembagi)
                         </a>
-                    </>
-                )}
-            </p>
-
-            <p className="mt-6 hidden text-sm print:block">Laporan ini hanya bisa dibaca di aplikasi; mencetak tidak diizinkan.</p>
-
-            {hasFailedPage && (
-                <p role="status" className="mt-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 print:hidden">
-                    Sebagian halaman tidak tampil karena tautannya hanya berlaku 5 menit.{' '}
-                    <button type="button" onClick={reloadPages} className="font-medium underline">
-                        Muat ulang halaman
-                    </button>
-                </p>
-            )}
-
-            {unavailable ? (
-                <p role="alert" className="mt-6 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                    {unavailable}
-                </p>
-            ) : (
-                <div className="mt-6 space-y-4 select-none print:hidden" onContextMenu={blockEvent} onDragStart={blockEvent}>
-                    {pageUrls.map((url, index) => (
-                        <LazyPage
-                            key={url}
-                            url={url}
-                            number={index + 1}
-                            total={pageUrls.length}
-                            aspectRatio={aspectRatio}
-                            onLoad={rememberAspectRatio}
-                            onError={() => setHasFailedPage(true)}
-                        />
-                    ))}
-                </div>
-            )}
+                    )}
+                </aside>
+            </div>
         </AppLayout>
     );
 }

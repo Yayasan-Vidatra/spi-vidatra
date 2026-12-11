@@ -1,43 +1,42 @@
 import { Form, Head } from '@inertiajs/react';
-import AppLayout from '../../layouts/AppLayout';
+import Alert from '../../components/Alert';
+import Button from '../../components/Button';
+import { Checkbox } from '../../components/Field';
+import Ikon from '../../components/Ikon';
+import SimpleLayout, { SimpleCard } from '../../layouts/SimpleLayout';
 
 export default function PernyataanKerahasiaan({ statement, isNewVersion }) {
     return (
-        <AppLayout>
+        <SimpleLayout>
             <Head title="Pernyataan kerahasiaan" />
-            <div className="mx-auto max-w-2xl rounded-lg border bg-white p-6 shadow-sm">
-                <h1 className="text-xl font-semibold">Pernyataan kerahasiaan</h1>
-                <p className="mt-2 text-sm text-gray-600">
-                    {isNewVersion
+            <SimpleCard
+                className="md:max-w-[640px]"
+                icon={<Ikon name="dokumen" size={24} />}
+                title="Pernyataan kerahasiaan"
+                description={
+                    isNewVersion
                         ? 'Teks pernyataan telah diperbarui. Baca dan setujui versi baru berikut untuk melanjutkan.'
-                        : 'Baca dan setujui pernyataan berikut sebelum memakai sistem.'}
-                </p>
-
-                <div className="mt-4 max-h-96 overflow-y-auto whitespace-pre-line rounded-md border bg-gray-50 p-4 text-sm leading-relaxed text-gray-800">
+                        : 'Baca dan setujui pernyataan berikut sebelum memakai sistem.'
+                }
+            >
+                <div className="max-h-96 overflow-y-auto rounded-kontrol border border-garis bg-permukaan-redup p-4 text-isi leading-relaxed whitespace-pre-line text-netral">
                     {statement.body}
                 </div>
 
-                <Form action="/keamanan/pernyataan-kerahasiaan" method="post" className="mt-6">
+                <Form action="/keamanan/pernyataan-kerahasiaan" method="post" className="flex flex-col gap-4">
                     {({ errors, processing }) => (
                         <>
                             <input type="hidden" name="statement_id" value={statement.id} />
-                            <label className="flex items-start gap-2 text-sm">
-                                <input type="checkbox" name="agreed" value="1" className="mt-0.5" />
-                                <span>Saya telah membaca, memahami, dan menyetujui pernyataan kerahasiaan di atas.</span>
-                            </label>
-                            {errors.agreed && <p className="mt-2 text-sm text-red-600">{errors.agreed}</p>}
-                            {errors.statement_id && <p className="mt-2 text-sm text-red-600">{errors.statement_id}</p>}
-                            <button
-                                type="submit"
-                                disabled={processing}
-                                className="mt-4 rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700 disabled:opacity-50"
-                            >
+                            <Checkbox name="agreed" value="1" label="Saya telah membaca, memahami, dan menyetujui pernyataan kerahasiaan di atas." />
+                            {errors.agreed && <Alert>{errors.agreed}</Alert>}
+                            {errors.statement_id && <Alert>{errors.statement_id}</Alert>}
+                            <Button type="submit" size="lg" disabled={processing}>
                                 Setuju dan lanjutkan
-                            </button>
+                            </Button>
                         </>
                     )}
                 </Form>
-            </div>
-        </AppLayout>
+            </SimpleCard>
+        </SimpleLayout>
     );
 }

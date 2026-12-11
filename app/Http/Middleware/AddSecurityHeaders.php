@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\FileContentUrl;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
@@ -18,9 +19,19 @@ use Symfony\Component\HttpFoundation\Response;
  * Panel Filament dan Livewire memakai Alpine, yang mengevaluasi ekspresi atribut dengan new Function(), jadi butuh
  * 'unsafe-eval' (mode CSP-safe Livewire tidak mendukung ekspresi Filament); Filament juga menulis atribut style di
  * HTML, jadi style-src memakai 'unsafe-inline'. Script inline tetap wajib bernonce.
+ *
+ * Pratinjau berkas (H-06) dimuat dalam <iframe> di halaman aplikasi sendiri, jadi rute pratinjau dan isi
+ * pratinjaunya boleh dibingkai origin sendiri; semua respons lain tetap tidak boleh dibingkai.
  */
 class AddSecurityHeaders
 {
+    /**
+     * Isi pratinjau hanya PDF, JPEG, atau PNG (config berkas.preview_mime_types) dengan nosniff, jadi tidak ada konteks
+     * HTML yang perlu dibatasi. Direktif lain sengaja tidak dikirim: object-src atau sandbox membuat penampil PDF
+     * bawaan browser menolak tampil.
+     */
+    private const string PreviewContentPolicy = "frame-ancestors 'self'";
+
     /**
      * Handle an incoming request.
      *
@@ -31,10 +42,13 @@ class AddSecurityHeaders
         Vite::useCspNonce();
 
         $response = $next($request);
+        $isFramedPreview = $this->isFramedPreview($request);
 
         $response->headers->add([
-            'Content-Security-Policy' => $this->contentSecurityPolicy($request),
-            'X-Frame-Options' => 'DENY',
+            'Content-Security-Policy' => $request->routeIs('berkas.konten') && $isFramedPreview
+                ? self::PreviewContentPolicy
+                : $this->contentSecurityPolicy($request, $isFramedPreview),
+            'X-Frame-Options' => $isFramedPreview ? 'SAMEORIGIN' : 'DENY',
             'X-Content-Type-Options' => 'nosniff',
             'Referrer-Policy' => 'strict-origin-when-cross-origin',
             'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
@@ -48,7 +62,16 @@ class AddSecurityHeaders
         return $response;
     }
 
-    private function contentSecurityPolicy(Request $request): string
+    /**
+     * Rute pratinjau yang mengalihkan ke signed URL, dan signed URL isi dalam mode pratinjau.
+     */
+    private function isFramedPreview(Request $request): bool
+    {
+        return $request->routeIs('berkas.versi.pratinjau')
+            || ($request->routeIs('berkas.konten') && $request->route('mode') === FileContentUrl::ModePreview);
+    }
+
+    private function contentSecurityPolicy(Request $request, bool $isFramedPreview): string
     {
         $nonce = "'nonce-".Vite::cspNonce()."'";
         $isPanel = $request->is('panel', 'panel/*') || str_starts_with($request->path(), 'livewire');
@@ -64,7 +87,7 @@ class AddSecurityHeaders
             'object-src' => ["'none'"],
             'base-uri' => ["'self'"],
             'form-action' => ["'self'"],
-            'frame-ancestors' => ["'none'"],
+            'frame-ancestors' => [$isFramedPreview ? "'self'" : "'none'"],
         ];
 
         return collect($directives)->map(fn (array $sources, string $directive): string => $directive.' '.implode(' ', $sources))->implode('; ');

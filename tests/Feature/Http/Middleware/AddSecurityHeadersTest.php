@@ -80,6 +80,14 @@ class AddSecurityHeadersTest extends TestCase
         $this->assertEveryInlineScriptCarriesTheNonce($response);
     }
 
+    public function test_signed_in_app_pages_still_cannot_be_framed(): void
+    {
+        $response = $this->actingAsVerified($this->userWithRole(RoleSlug::AuditorSpi))->get(route('dasbor'))->assertOk();
+
+        $response->assertHeader('X-Frame-Options', 'DENY');
+        $this->assertStringContainsString("frame-ancestors 'none'", (string) $response->headers->get('Content-Security-Policy'));
+    }
+
     public function test_error_responses_get_the_headers_too(): void
     {
         $this->get('/tidak-ada-halaman-ini')->assertNotFound()->assertHeader('X-Frame-Options', 'DENY')->assertHeader('Content-Security-Policy');

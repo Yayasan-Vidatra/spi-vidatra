@@ -1,82 +1,95 @@
 import { Head, Link } from '@inertiajs/react';
+import Badge from '../../components/Badge';
+import { buttonClass } from '../../components/Button';
+import Card from '../../components/Card';
+import DataTable, { CardRow } from '../../components/DataTable';
+import EmptyState from '../../components/EmptyState';
+import { formatDate } from '../../components/fileFormat';
+import Ikon from '../../components/Ikon';
+import PageHeader from '../../components/PageHeader';
+import Tabs from '../../components/Tabs';
 import AppLayout from '../../layouts/AppLayout';
-
-function groupByYear(assignments) {
-    return assignments.reduce((groups, assignment) => {
-        const last = groups[groups.length - 1];
-
-        if (last && last.year === assignment.year) {
-            last.items.push(assignment);
-        } else {
-            groups.push({ year: assignment.year, items: [assignment] });
-        }
-
-        return groups;
-    }, []);
-}
 
 const tabs = [
     { key: 'aktif', label: 'Aktif', href: '/penugasan' },
     { key: 'arsip', label: 'Arsip', href: '/penugasan?tab=arsip' },
 ];
 
-export default function Index({ tab, assignments, can }) {
-    const groups = groupByYear(assignments);
+function StatusBadge({ assignment }) {
+    if (!assignment.closed_at) {
+        return (
+            <Badge tone="sukses" size="md">
+                Aktif
+            </Badge>
+        );
+    }
 
+    return (
+        <span className="flex flex-col items-start gap-1">
+            <Badge size="md">Ditutup {formatDate(assignment.closed_at)}</Badge>
+            {assignment.reopen_request_pending && <span className="text-ket text-peringatan">Pengajuan buka kembali menunggu persetujuan Dewan Pengawas.</span>}
+        </span>
+    );
+}
+
+export default function Index({ tab, assignments, can }) {
     return (
         <AppLayout>
             <Head title="Penugasan" />
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <h1 className="text-2xl font-semibold">Penugasan</h1>
-                {can.create && (
-                    <Link
-                        href="/penugasan/buat"
-                        className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white hover:bg-gray-700"
-                    >
-                        Buat penugasan
-                    </Link>
+            <PageHeader
+                title="Penugasan"
+                actions={
+                    can.create && (
+                        <Link href="/penugasan/buat" className={buttonClass()}>
+                            <Ikon name="tambah" />
+                            Buat penugasan
+                        </Link>
+                    )
+                }
+            />
+
+            <Card>
+                <div className="flex flex-wrap items-center gap-3 border-b border-garis-dalam px-6 py-4 max-md:px-4">
+                    <Tabs label="Status penugasan" items={tabs} active={tab} />
+                </div>
+
+                {assignments.length === 0 ? (
+                    <EmptyState inset icon="folder" description={tab === 'arsip' ? 'Belum ada penugasan yang ditutup.' : 'Belum ada penugasan aktif.'} />
+                ) : (
+                    <DataTable
+                        rows={assignments}
+                        columns={[
+                            {
+                                header: 'Penugasan',
+                                width: '40%',
+                                rowHeader: true,
+                                cell: (assignment) => (
+                                    <>
+                                        <Link href={`/penugasan/${assignment.id}`} className="tautan break-words">
+                                            {assignment.code}
+                                        </Link>
+                                        <div className="mt-0.5 text-ket font-normal text-teks-3">Mulai {formatDate(assignment.start_date)}</div>
+                                    </>
+                                ),
+                            },
+                            { header: 'Unit', width: '18%', cell: (assignment) => assignment.unit },
+                            { header: 'Ketua tim', width: '18%', cell: (assignment) => assignment.team_lead ?? <span className="text-teks-3">Belum ditentukan</span> },
+                            { header: 'Status', width: '24%', cell: (assignment) => <StatusBadge assignment={assignment} /> },
+                        ]}
+                        card={(assignment) => (
+                            <CardRow
+                                href={`/penugasan/${assignment.id}`}
+                                title={assignment.code}
+                                meta={[assignment.unit, assignment.team_lead && `ketua tim ${assignment.team_lead}`, `mulai ${formatDate(assignment.start_date)}`].filter(Boolean).join(' · ')}
+                            >
+                                <StatusBadge assignment={assignment} />
+                            </CardRow>
+                        )}
+                    />
                 )}
-            </div>
 
-            <nav className="mt-6 flex gap-1 border-b" aria-label="Status penugasan">
-                {tabs.map((item) => (
-                    <Link
-                        key={item.key}
-                        href={item.href}
-                        className={`-mb-px border-b-2 px-4 py-2 text-sm font-medium ${
-                            tab === item.key ? 'border-gray-900 text-gray-900' : 'border-transparent text-gray-500 hover:text-gray-800'
-                        }`}
-                    >
-                        {item.label}
-                    </Link>
-                ))}
-            </nav>
-
-            {groups.length === 0 ? (
-                <p className="mt-8 text-sm text-gray-500">
-                    {tab === 'arsip' ? 'Belum ada penugasan yang ditutup.' : 'Belum ada penugasan aktif.'}
-                </p>
-            ) : (
-                groups.map((group) => (
-                    <section key={group.year} className="mt-8">
-                        <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">{group.year}</h2>
-                        <ul className="mt-3 divide-y rounded-lg border bg-white">
-                            {group.items.map((assignment) => (
-                                <li key={assignment.id}>
-                                    <Link href={`/penugasan/${assignment.id}`} className="block px-4 py-3 hover:bg-gray-50">
-                                        <p className="font-medium">{assignment.code}</p>
-                                        <p className="mt-1 text-sm text-gray-600">
-                                            {assignment.unit}
-                                            {assignment.team_lead && ` · Ketua tim: ${assignment.team_lead}`}
-                                            {assignment.closed_at && ` · Ditutup ${assignment.closed_at}`}
-                                        </p>
-                                    </Link>
-                                </li>
-                            ))}
-                        </ul>
-                    </section>
-                ))
-            )}
+                <div className="border-t border-garis-dalam px-6 py-3.5 text-isi text-teks-2 max-md:px-4">Menampilkan {assignments.length} penugasan</div>
+            </Card>
         </AppLayout>
     );
 }

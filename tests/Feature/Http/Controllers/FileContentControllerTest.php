@@ -58,6 +58,8 @@ class FileContentControllerTest extends TestCase
         $response->assertHeader('Content-Type', 'application/pdf');
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $response->assertHeader('Content-Disposition', 'attachment; filename="Laporan Akhir.pdf"');
+        $response->assertHeader('X-Frame-Options', 'DENY');
+        $this->assertStringContainsString("frame-ancestors 'none'", $response->headers->get('Content-Security-Policy'));
         $this->assertStringContainsString('no-store', $response->headers->get('Cache-Control'));
         $this->assertAuditLogged(AuditAction::FileDownloaded, $file, ['version' => 1, 'version_id' => $file->current_version_id], $auditor);
     }
@@ -73,6 +75,27 @@ class FileContentControllerTest extends TestCase
         $response->assertHeader('Content-Disposition', 'inline; filename="Laporan Akhir.pdf"');
         $response->assertHeader('X-Content-Type-Options', 'nosniff');
         $this->assertAuditLogged(AuditAction::FileViewed, $file, ['version' => 1, 'version_id' => $file->current_version_id], $auditor);
+    }
+
+    /**
+     * Pratinjau dimuat dalam <iframe> di halaman detail berkas: rute pratinjau dan isinya boleh dibingkai origin
+     * sendiri, dan CSP isi tidak memuat direktif yang membuat penampil PDF bawaan browser menolak tampil.
+     */
+    public function test_preview_can_be_framed_by_the_app_itself(): void
+    {
+        $this->fakeFileDisk();
+        [$auditor, , $file] = $this->auditorWithFile();
+
+        $redirect = $this->actingAsVerified($auditor)->get(route('berkas.versi.pratinjau', [$file, $file->current_version_id]));
+        $redirect->assertRedirect()->assertHeader('X-Frame-Options', 'SAMEORIGIN');
+        $this->assertStringContainsString("frame-ancestors 'self'", $redirect->headers->get('Content-Security-Policy'));
+        $this->assertStringNotContainsString("frame-ancestors 'none'", $redirect->headers->get('Content-Security-Policy'));
+
+        $content = $this->get($redirect->headers->get('Location'));
+        $content->assertOk()
+            ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
+            ->assertHeader('Content-Security-Policy', "frame-ancestors 'self'")
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
     }
 
     public function test_content_type_comes_from_the_detected_type_not_the_stored_bytes(): void
