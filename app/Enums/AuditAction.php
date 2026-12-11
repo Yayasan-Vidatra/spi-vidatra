@@ -58,6 +58,7 @@ enum AuditAction: string
     case FolderLabelChanged = 'folder.label_diubah';
     case FileUploaded = 'berkas.diunggah';
     case FileVersionAdded = 'berkas.versi_baru';
+    case FileImported = 'berkas.diimpor';
     case FileVersionRestored = 'berkas.versi_dipulihkan';
     case FileLabelChanged = 'berkas.label_diubah';
     case FileViewed = 'berkas.dibuka';
@@ -160,6 +161,7 @@ enum AuditAction: string
             self::ShareExpired => 'Berbagi kedaluwarsa',
             self::FileUploaded => 'Mengunggah',
             self::FileVersionAdded => 'Mengunggah versi baru',
+            self::FileImported => 'Mengimpor dari Shared Drive sementara',
             self::FileVersionRestored => 'Memulihkan versi',
             self::FileLabelChanged => 'Mengubah label',
             self::FileViewed => 'Membuka pratinjau',
