@@ -2,18 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Controllers\Concerns\RedirectsOutsideInertia;
 use App\Http\Middleware\EnsureTwoFactorIsVerified;
 use App\Services\TwoFactorAuthenticator;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Verifikasi kode 2FA di setiap login (US-02).
  */
 class TwoFactorChallengeController extends Controller
 {
+    use RedirectsOutsideInertia;
+
     public function show(Request $request): Response|RedirectResponse
     {
         if ($this->isSatisfied($request)) {
@@ -23,7 +27,7 @@ class TwoFactorChallengeController extends Controller
         return Inertia::render('Keamanan/VerifikasiDuaFaktor');
     }
 
-    public function store(Request $request, TwoFactorAuthenticator $twoFactor): RedirectResponse
+    public function store(Request $request, TwoFactorAuthenticator $twoFactor): SymfonyResponse
     {
         if ($this->isSatisfied($request)) {
             return redirect()->route('dasbor');
@@ -59,7 +63,7 @@ class TwoFactorChallengeController extends Controller
             Inertia::flash('warning', 'Satu kode cadangan telah dipakai dan tidak berlaku lagi.');
         }
 
-        return redirect()->intended(route('dasbor'));
+        return $this->redirectToIntended($request);
     }
 
     /**

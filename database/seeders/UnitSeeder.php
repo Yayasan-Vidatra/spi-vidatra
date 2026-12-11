@@ -7,6 +7,9 @@ use Illuminate\Database\Seeder;
 
 /**
  * Unit yayasan (Rancangan 9.2). Kode singkat dipakai di kode penugasan.
+ *
+ * Hanya mengisi tabel yang masih kosong: unit diubah dan dihapus dari H-13, jadi menjalankan ulang seeder tidak boleh
+ * menimpa nama atau memunculkan lagi unit yang sudah dihapus.
  */
 class UnitSeeder extends Seeder
 {
@@ -15,6 +18,10 @@ class UnitSeeder extends Seeder
      */
     public function run(): void
     {
+        if (Unit::query()->exists()) {
+            return;
+        }
+
         $units = [
             'SD' => 'SD YPVDP',
             'SMP' => 'SMP YPVDP',
@@ -24,7 +31,7 @@ class UnitSeeder extends Seeder
         ];
 
         foreach ($units as $code => $name) {
-            Unit::query()->updateOrCreate(['code' => $code], ['name' => $name]);
+            Unit::query()->create(['code' => $code, 'name' => $name]);
         }
     }
 }

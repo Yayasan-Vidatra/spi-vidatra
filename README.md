@@ -843,7 +843,16 @@ Skrip aman dijalankan ulang; yang sudah ada dilewati. Yang dikerjakan:
 sudo -u spi bash /var/www/spi-vidatra/deploy/update.sh
 ```
 
-Skrip berjalan sebagai `spi` tanpa sudo dan tanpa reload PHP-FPM: mode pemeliharaan, `git merge --ff-only origin/main` (menolak bila ada perubahan lokal di server), `composer install --no-dev`, `npm ci` dan build aset, `migrate --force`, `optimize` dan `filament:optimize`, `queue:restart`, keluar dari mode pemeliharaan, lalu `sistem:cek-produksi`. Bila satu langkah gagal, aplikasi tetap dalam mode pemeliharaan sampai diperbaiki dan `php artisan up` dijalankan. Bila kode sudah terbaru, skrip berhenti tanpa mengubah apa pun (`FORCE=1` untuk tetap menjalankan).
+Skrip berjalan sebagai `spi` tanpa sudo dan tanpa reload PHP-FPM: mode pemeliharaan, `git merge --ff-only origin/main` (menolak bila ada perubahan lokal di server), `composer install --no-dev`, `npm ci` dan build aset, `migrate --force`, `db:seed --force`, `optimize` dan `filament:optimize`, `queue:restart`, keluar dari mode pemeliharaan, lalu `sistem:cek-produksi`. Bila satu langkah gagal, aplikasi tetap dalam mode pemeliharaan sampai diperbaiki dan `php artisan up` dijalankan. Bila kode sudah terbaru, skrip berhenti tanpa mengubah apa pun (`FORCE=1` untuk tetap menjalankan).
+
+**Data referensi (`db:seed --force`).** Instalasi baru tidak bisa dipakai tanpa data referensi dari `DatabaseSeeder`, jadi `update.sh` menjalankannya di setiap deploy. Semua seeder aman dijalankan ulang dan tidak menimpa perubahan dari H-13:
+
+- Peran: `updateOrCreate` per slug. Peran dan kewajiban 2FA-nya hanya diatur di seeder, tidak bisa diubah dari panel.
+- Unit, templat subfolder, dan pernyataan kerahasiaan: hanya diisi bila tabelnya masih kosong, karena ketiganya diubah (dan unit serta templat bisa dihapus) di H-13.
+- Hari libur: hanya diisi untuk tahun yang belum punya satu pun hari libur. Tahun baru yang ditambahkan ke `HolidaySeeder` ikut masuk, tetapi hari libur tahun berjalan yang diubah atau dihapus di H-13 tidak dimunculkan lagi.
+- Folder umum ("Regulasi dan Pedoman", "Templat"): dibuat bila folder tingkat atas bernama itu belum ada.
+
+`DemoAccountSeeder` tidak termasuk dan tidak pernah dijalankan oleh skrip deploy.
 
 **Trade-off OPcache.** Pool SPI memakai `opcache.validate_timestamps=1` dan `opcache.revalidate_freq=2`, hanya di pool ini; pool SIGAP tidak disentuh. Dengan begitu deploy tidak membutuhkan sudo untuk me-reload PHP-FPM, sesuai r2 6.8 butir 6 (aplikasi di-deploy lewat akun tanpa hak sudo).
 
@@ -1168,8 +1177,8 @@ Laporan uji coba (sebelum) dan laporan akhir (sesudah) dicetak dan **ditandatang
 
 ### Urutan peluncuran
 
-1. **Server:** `deploy/install.sh`, lengkapi `.env` (Google OAuth, surel, Redis, Drive, penerima hash), kunci enkripsi berkas (salinan ke Dewan Pengawas), service account dan Shared Drive salinan log, Shared Drive cadangan, rclone, dan `restic init` (sandi disegel Dewan Pengawas). Lalu `deploy/update.sh` dan `sistem:cek-produksi`.
-2. **UAT di staging** (`APP_ENV=staging`, 2 minggu) dengan akun uji dari DemoAccountSeeder. Jangan jalankan `akun:impor-awal` di staging bila instalasinya akan dipakai untuk produksi. Sebelum peluncuran, data dan akun uji dihapus atau dinonaktifkan (Rencana Langkah 7) dan `APP_ENV=production`. Saran: kosongkan basis data dan folder berkas UAT (`php artisan migrate:fresh --force` dan isi `storage/app/berkas` dihapus), sehingga log audit produksi dimulai dari baris genesis. Bila akun uji hanya dinonaktifkan, `akun:impor-awal` tetap bisa dijalankan karena hanya pengguna aktif yang dihitung.
+1. **Server:** `deploy/install.sh`, lengkapi `.env` (Google OAuth, surel, Redis, Drive, penerima hash), kunci enkripsi berkas (salinan ke Dewan Pengawas), service account dan Shared Drive salinan log, Shared Drive cadangan, rclone, dan `restic init` (sandi disegel Dewan Pengawas). Lalu `deploy/update.sh` (termasuk migrasi dan data referensi `db:seed --force`) dan `sistem:cek-produksi`.
+2. **UAT di staging** (`APP_ENV=staging`, 2 minggu) dengan akun uji dari DemoAccountSeeder. Jangan jalankan `akun:impor-awal` di staging bila instalasinya akan dipakai untuk produksi. Sebelum peluncuran, data dan akun uji dihapus atau dinonaktifkan (Rencana Langkah 7) dan `APP_ENV=production`. Saran: kosongkan basis data dan folder berkas UAT (`php artisan migrate:fresh --seed --force` dan isi `storage/app/berkas` dihapus; `--seed` mengisi ulang data referensi), sehingga log audit produksi dimulai dari baris genesis. Bila akun uji hanya dinonaktifkan, `akun:impor-awal` tetap bisa dijalankan karena hanya pengguna aktif yang dihitung.
 3. **Bootstrap:** `akun:tetapkan-peran <surel> super-admin`, lalu `akun:tetapkan-peran <surel> dewan-pengawas:ketua`. Keduanya login dan memasang 2FA.
 4. **Kepala SPI:** Kepala SPI login sekali; Super Admin mengajukan peran `kepala-spi` (atau `kepala-spi+auditor-spi` untuk Auditor Internal) di panel; Ketua Dewan Pengawas menyetujui di H-09 dengan kode 2FA. Kepala SPI login dan memasang 2FA.
 5. **Akun awal:** Kepala SPI menyetujui daftar akun awal (surel, peran, unit) dalam dokumen bernomor. Admin IT menjalankan `akun:impor-awal ... --dry-run`, memperlihatkan tabelnya kepada Kepala SPI, lalu menjalankan tanpa `--dry-run`. Dewan Pengawas dan tim SPI menerima peringatan berisi daftar akun.

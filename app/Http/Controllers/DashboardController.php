@@ -3,16 +3,17 @@
 namespace App\Http\Controllers;
 
 use App\Enums\RoleSlug;
+use App\Http\Controllers\Concerns\RedirectsOutsideInertia;
 use App\Models\User;
 use App\Services\AuditLogStatus;
 use App\Services\BackupStatus;
 use App\Services\DashboardSections;
 use Carbon\CarbonImmutable;
 use Filament\Facades\Filament;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * H-03 Dasbor per peran (US-28, keputusan Langkah 5b). Semua peran melihat notifikasinya; bagian lain mengikuti peran:
@@ -29,14 +30,16 @@ use Inertia\Response;
  */
 class DashboardController extends Controller
 {
+    use RedirectsOutsideInertia;
+
     public function __construct(private DashboardSections $sections, private AuditLogStatus $auditLogStatus, private BackupStatus $backupStatus) {}
 
-    public function show(Request $request): Response|RedirectResponse
+    public function show(Request $request): Response|SymfonyResponse
     {
         $user = $request->user();
 
         if ($user->hasRole(RoleSlug::SuperAdmin)) {
-            return redirect()->to(Filament::getPanel('panel')->getUrl());
+            return $this->redirectToUrl(Filament::getPanel('panel')->getUrl());
         }
 
         $today = CarbonImmutable::now(config('app.business_timezone'))->startOfDay();

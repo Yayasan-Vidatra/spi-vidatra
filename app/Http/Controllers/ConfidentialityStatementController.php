@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\AuditAction;
+use App\Http\Controllers\Concerns\RedirectsOutsideInertia;
 use App\Models\ConfidentialityStatement;
 use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
@@ -11,12 +12,15 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * Persetujuan pernyataan kerahasiaan saat login pertama dan setiap ada versi baru dari H-13 (H-02, US-03, US-29).
  */
 class ConfidentialityStatementController extends Controller
 {
+    use RedirectsOutsideInertia;
+
     public function show(Request $request): Response|RedirectResponse
     {
         if ($request->user()->hasAcceptedConfidentialityStatement()) {
@@ -33,7 +37,7 @@ class ConfidentialityStatementController extends Controller
         ]);
     }
 
-    public function store(Request $request, AuditLogger $auditLogger): RedirectResponse
+    public function store(Request $request, AuditLogger $auditLogger): SymfonyResponse
     {
         $user = $request->user();
 
@@ -73,6 +77,6 @@ class ConfidentialityStatementController extends Controller
             ]);
         });
 
-        return redirect()->intended(route('dasbor'));
+        return $this->redirectToIntended($request);
     }
 }

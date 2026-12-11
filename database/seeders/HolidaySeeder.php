@@ -14,8 +14,9 @@ use Illuminate\Database\Seeder;
  * - 2026: hanya sisa tahun (Desember); SKB Menteri Agama, Menteri Ketenagakerjaan, dan Menteri PANRB Nomor 1497, 2,
  *   5 Tahun 2025.
  *
- * Tanggal yang jatuh di akhir pekan tetap dicatat agar daftarnya utuh. Seeder hanya menambah atau memperbarui
- * per tanggal; tanggal lain di tabel tidak dihapus.
+ * Tanggal yang jatuh di akhir pekan tetap dicatat agar daftarnya utuh. Seeder dijalankan di setiap update, jadi
+ * hanya mengisi tahun yang belum punya satu pun hari libur: hari libur yang diubah atau dihapus dari H-13 tidak
+ * ditimpa atau dimunculkan lagi, dan tahun baru yang ditambahkan di sini tetap masuk.
  */
 class HolidaySeeder extends Seeder
 {
@@ -24,8 +25,16 @@ class HolidaySeeder extends Seeder
      */
     public function run(): void
     {
-        foreach ($this->holidays() as [$date, $type, $description]) {
-            Holiday::query()->updateOrCreate(['date' => $date], ['type' => $type, 'description' => $description]);
+        $holidaysByYear = collect($this->holidays())->groupBy(fn (array $holiday): string => substr($holiday[0], 0, 4));
+
+        foreach ($holidaysByYear as $year => $holidays) {
+            if (Holiday::query()->whereYear('date', $year)->exists()) {
+                continue;
+            }
+
+            foreach ($holidays as [$date, $type, $description]) {
+                Holiday::query()->create(['date' => $date, 'type' => $type, 'description' => $description]);
+            }
         }
     }
 
