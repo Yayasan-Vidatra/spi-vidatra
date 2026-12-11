@@ -14,7 +14,7 @@ const densities = {
 export default function DataTable({ columns, rows, rowKey = (row) => row.id, card, scroll = false, minWidth = 820, density = 'lapang', topBorder = false, caption }) {
     const cellPadding = `px-6 ${densities[density]}`;
     const table = (
-        <table className="w-full border-separate border-spacing-0 text-isi" style={scroll ? { minWidth } : undefined}>
+        <table className="w-full border-separate border-spacing-0 text-isi">
             {caption && <caption className="sr-only">{caption}</caption>}
             <thead>
                 <tr>
@@ -52,8 +52,17 @@ export default function DataTable({ columns, rows, rowKey = (row) => row.id, car
         </table>
     );
 
-    if (scroll || !card) {
-        return <div className={scroll ? 'overflow-x-auto' : 'max-md:overflow-x-auto'}>{table}</div>;
+    if (scroll) {
+        // min-width pada <table> tidak dijamin dihormati browser; pembungkus blok yang menahan lebarnya.
+        return (
+            <div data-tampilan="gulir" className="overflow-x-auto">
+                <div style={{ minWidth }}>{table}</div>
+            </div>
+        );
+    }
+
+    if (!card) {
+        return <div className="max-md:overflow-x-auto">{table}</div>;
     }
 
     return (

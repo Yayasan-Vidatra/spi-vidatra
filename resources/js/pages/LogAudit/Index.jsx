@@ -363,19 +363,20 @@ export default function Index({ logs, filters, options, lastVerification, verifi
                 ) : (
                     <DataTable
                         scroll
-                        minWidth={820}
+                        minWidth={880}
                         density="padat"
                         caption="Log audit"
                         rows={logs.data}
                         columns={[
-                            { header: 'Waktu', className: 'whitespace-nowrap', cell: (log) => formatDateTime(log.occurred_at) },
-                            { header: 'Pengguna', cell: (log) => log.user },
-                            { header: 'Aksi', cell: (log) => log.action_label },
-                            { header: 'Objek', cell: (log) => <Subject subject={log.subject} /> },
-                            { header: 'IP', cell: (log) => log.ip_address ?? '-' },
+                            { header: 'Waktu', width: '13%', className: 'whitespace-nowrap', cell: (log) => formatDateTime(log.occurred_at) },
+                            { header: 'Pengguna', width: '13%', cell: (log) => log.user },
+                            { header: 'Aksi', width: '16%', cell: (log) => log.action_label },
+                            { header: 'Objek', width: '29%', cell: (log) => <Subject subject={log.subject} /> },
+                            { header: 'IP', width: '9%', className: 'whitespace-nowrap', cell: (log) => log.ip_address ?? '-' },
                             {
                                 header: 'Rincian',
-                                className: 'max-w-sm',
+                                width: '20%',
+                                className: '[overflow-wrap:anywhere]',
                                 cell: (log) => <Properties properties={log.properties} values={log.property_values} />,
                             },
                         ]}

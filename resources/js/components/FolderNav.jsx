@@ -33,7 +33,7 @@ export default function FolderNav({ items, activeId, visit = {}, label = 'Folder
                 })}
             </nav>
 
-            <label className="flex flex-col gap-1.5 text-isi font-medium md:hidden">
+            <label className="flex w-full basis-full flex-col gap-1.5 text-isi font-medium md:hidden">
                 {label}
                 <Select
                     besar

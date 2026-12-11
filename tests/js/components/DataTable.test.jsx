@@ -45,7 +45,7 @@ describe('DataTable', () => {
 
         expect(container.querySelector('[data-tampilan="kartu"]')).toBeNull();
         expect(container.firstChild.className).toContain('overflow-x-auto');
-        expect(screen.getByRole('table').style.minWidth).toBe('820px');
+        expect(screen.getByRole('table').parentElement.style.minWidth).toBe('820px');
     });
 
     it('tanpa render kartu, tabel tidak disembunyikan di HP', () => {

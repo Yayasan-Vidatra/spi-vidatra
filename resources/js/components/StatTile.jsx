@@ -1,3 +1,5 @@
+import { Children } from 'react';
+
 const noteTones = {
     sukses: 'text-sukses',
     peringatan: 'text-peringatan',
@@ -26,14 +28,15 @@ export default function StatTile({ label, value, note, noteTone = 'biasa', value
 }
 
 /**
- * Kisi kartu angka: kolom minimal 160px (240px untuk kartu status), jarak 16px.
+ * Kisi kartu angka: kolom minimal 160px (240px untuk kartu status), jarak 16px. Di bawah 768px dua kolom bila jumlah
+ * kartunya genap dan satu kolom bila ganjil, agar tidak ada sel kosong.
  */
 export function StatGrid({ label, status = false, children }) {
+    const columns = status ? 'grid-cols-[repeat(auto-fit,minmax(240px,1fr))]' : 'grid-cols-[repeat(auto-fit,minmax(160px,1fr))]';
+    const phoneColumns = !status && Children.toArray(children).length % 2 === 0 ? 'max-md:grid-cols-2' : 'max-md:grid-cols-1';
+
     return (
-        <section
-            aria-label={label}
-            className={`grid gap-4 ${status ? 'grid-cols-[repeat(auto-fit,minmax(240px,1fr))]' : 'grid-cols-[repeat(auto-fit,minmax(160px,1fr))]'}`}
-        >
+        <section aria-label={label} className={`grid gap-4 ${columns} ${phoneColumns}`}>
             {children}
         </section>
     );

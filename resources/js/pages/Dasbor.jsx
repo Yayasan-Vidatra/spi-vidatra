@@ -1,4 +1,5 @@
 import { Head, Link, usePage } from '@inertiajs/react';
+import { useState } from 'react';
 import Badge from '../components/Badge';
 import { buttonClass } from '../components/Button';
 import Card, { CardHeader } from '../components/Card';
@@ -341,7 +342,12 @@ function SharesReceived({ shares }) {
 /**
  * Notifikasi terbaru (semua peran), bertaut ke halaman yang boleh dibuka pengguna. Tombol lonceng di bilah atas menuju ke sini.
  */
+const VisibleNotificationCount = 5;
+
 function Notifications({ notifications, unreadCount }) {
+    const [isShowingAll, setIsShowingAll] = useState(false);
+    const shown = isShowingAll ? notifications : notifications.slice(0, VisibleNotificationCount);
+
     return (
         <div id="notifikasi" className="flex scroll-mt-6 flex-col gap-4">
             <CardHeader
@@ -362,8 +368,8 @@ function Notifications({ notifications, unreadCount }) {
             {notifications.length === 0 ? (
                 <p className="text-isi text-teks-3">Belum ada notifikasi.</p>
             ) : (
-                <ul className="flex flex-col gap-4">
-                    {notifications.map((notification) => (
+                <ul id="daftar-notifikasi" className="flex flex-col gap-4">
+                    {shown.map((notification) => (
                         <li key={notification.id} className="flex gap-3 text-isi leading-normal">
                             <span className={`mt-[7px] size-2 shrink-0 rounded-full ${notification.is_read ? 'bg-garis-kontrol' : 'bg-aksen'}`} />
                             <div className="flex min-w-0 flex-1 flex-col">
@@ -388,6 +394,17 @@ function Notifications({ notifications, unreadCount }) {
                         </li>
                     ))}
                 </ul>
+            )}
+            {notifications.length > VisibleNotificationCount && (
+                <button
+                    type="button"
+                    aria-expanded={isShowingAll}
+                    aria-controls="daftar-notifikasi"
+                    onClick={() => setIsShowingAll((current) => !current)}
+                    className="tautan min-h-8 cursor-pointer self-start text-isi font-medium"
+                >
+                    {isShowingAll ? 'Tampilkan 5 terbaru saja' : 'Lihat semua notifikasi'}
+                </button>
             )}
         </div>
     );

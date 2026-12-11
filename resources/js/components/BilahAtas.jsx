@@ -83,7 +83,7 @@ function MoreMenu({ items, url }) {
                 aria-expanded={isOpen}
                 aria-haspopup="true"
                 onClick={() => setIsOpen((current) => !current)}
-                className={`flex cursor-pointer items-center gap-1 border-b-2 px-2.5 font-medium ${hasActive ? 'border-aksen text-teks' : 'border-transparent text-teks-2 hover:text-teks'}`}
+                className={`flex cursor-pointer items-center gap-1 border-b-2 px-2.5 font-medium lg:max-xl:px-2 ${hasActive ? 'border-aksen text-teks' : 'border-transparent text-teks-2 hover:text-teks'}`}
             >
                 Lainnya
                 <Ikon name="chevron" size={14} />
@@ -224,11 +224,11 @@ export default function BilahAtas() {
 
     return (
         <header className="border-b border-garis bg-permukaan">
-            <div className="wadah flex min-h-16 items-center gap-x-8 gap-y-4">
+            <div className="wadah flex min-h-16 items-center gap-x-8 gap-y-4 lg:max-xl:gap-x-5">
                 <Link href={user ? '/dasbor' : '/'} className="flex shrink-0 items-center gap-2.5 text-isi-besar font-semibold text-teks">
                     <Logo />
-                    {/* Di 1024–1279px nama aplikasi disembunyikan agar lima item navigasi dan "Lainnya" muat. */}
-                    <span className={items.length > 0 ? 'lg:max-xl:sr-only' : ''}>Folder Kerja SPI</span>
+                    {/* Di 1024–1279px jarak dan padding item dirapatkan agar nama aplikasi, lima item navigasi, dan "Lainnya" muat; di bawah 480px nama disembunyikan. */}
+                    <span className="max-[479px]:sr-only">Folder Kerja SPI</span>
                 </Link>
 
                 {items.length > 0 && (
@@ -238,7 +238,7 @@ export default function BilahAtas() {
                                 key={item.href}
                                 href={item.href}
                                 aria-current={isActive(url, item.href) ? 'page' : undefined}
-                                className={`flex items-center border-b-2 px-2.5 font-medium whitespace-nowrap ${
+                                className={`flex items-center border-b-2 px-2.5 font-medium whitespace-nowrap lg:max-xl:px-2 ${
                                     isActive(url, item.href) ? 'border-aksen text-teks' : 'border-transparent text-teks-2 hover:text-teks'
                                 }`}
                             >
