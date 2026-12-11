@@ -24,6 +24,7 @@ enum AuditAction: string
     case UserLoggedIn = 'akun.masuk';
     case ConfidentialityStatementAccepted = 'akun.kerahasiaan_disetujui';
     case AccountRolesChanged = 'akun.peran_diubah';
+    case InitialAccountsImported = 'akun.impor_awal';
     case TwoFactorReset = 'akun.2fa_direset';
     case AccountDeactivated = 'akun.dinonaktifkan';
     case SessionRevoked = 'akun.sesi_dicabut';
@@ -112,6 +113,7 @@ enum AuditAction: string
             self::UserLoggedIn => 'Masuk',
             self::ConfidentialityStatementAccepted => 'Menyetujui pernyataan kerahasiaan',
             self::AccountRolesChanged => 'Mengubah peran akun',
+            self::InitialAccountsImported => 'Mengimpor akun awal peluncuran',
             self::TwoFactorReset => 'Mereset 2FA',
             self::AccountDeactivated => 'Menonaktifkan akun',
             self::SessionRevoked => 'Mencabut sesi',
