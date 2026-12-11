@@ -3,7 +3,7 @@
  * antarisi; tanpa `padded`, isi seperti CardHeader dan DataTable mengatur paddingnya sendiri.
  */
 export default function Card({ as: Tag = 'section', padded = false, className = '', children, ...props }) {
-    const padding = padded ? 'flex flex-col gap-3.5 px-6 py-5 max-md:p-4' : '';
+    const padding = padded ? 'flex flex-col gap-4 px-6 py-5 max-md:p-4' : '';
 
     return (
         <Tag className={`min-w-0 rounded-kartu border border-garis bg-permukaan ${padding} ${className}`} {...props}>
