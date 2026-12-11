@@ -7,7 +7,6 @@ use App\Http\Middleware\EnsureAccountHasAccess;
 use App\Http\Middleware\EnsureConfidentialityStatementAccepted;
 use App\Http\Middleware\EnsureTwoFactorIsVerified;
 use App\Http\Middleware\UseIndonesianLocale;
-use Filament\FontProviders\LocalFontProvider;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
@@ -17,6 +16,7 @@ use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
 use Filament\View\PanelsRenderHook;
 use Filament\Widgets\AccountWidget;
+use Illuminate\Contracts\View\View;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
@@ -41,11 +41,14 @@ class PanelPanelProvider extends PanelProvider
             ->path('panel')
             ->viteTheme('resources/css/filament/panel/theme.css')
             ->brandName('Folder Kerja SPI')
-            ->brandLogo(asset('images/logo-vidatra.png'))
+            // Logo bergambar saja menyembunyikan brandName, jadi logo dan nama dirender bersama.
+            ->brandLogo(fn (): View => view('filament.brand'))
             ->brandLogoHeight('2.25rem')
             ->favicon(asset('images/logo-vidatra.png'))
-            // Tanpa permintaan ke layanan luar (keputusan Langkah 6a): font sistem dan avatar inisial.
-            ->font('Inter', provider: LocalFontProvider::class)
+            // Token tampilan hanya untuk mode terang.
+            ->darkMode(false)
+            // Tanpa permintaan ke layanan luar (keputusan Langkah 6a): font Inter bawaan Filament yang
+            // dilayani lokal (public/fonts/filament) dan avatar inisial.
             ->defaultAvatarProvider(InitialsAvatarProvider::class)
             // Pengganti dialog 419 bawaan Livewire yang berbahasa Inggris ("This page has expired").
             ->renderHook(PanelsRenderHook::SCRIPTS_AFTER, fn (): HtmlString => new HtmlString('<script nonce="'.Vite::cspNonce().'">'

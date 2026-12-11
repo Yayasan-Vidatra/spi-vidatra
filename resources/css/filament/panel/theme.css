@@ -8,7 +8,7 @@ html:not(.dark) .fi-body {
     background-color: #f7f8fa;
 }
 
-html:not(.dark) :is(.fi-section, .fi-ta-ctn, .fi-wi-stats-overview-stat, .fi-fo-tabs, .fi-sc-tabs, .fi-topbar nav, .fi-sidebar-header) {
+html:not(.dark) :is(.fi-section, .fi-ta-ctn, .fi-wi-stats-overview-stat, .fi-fo-tabs, .fi-sc-tabs, .fi-topbar,.fi-sidebar-header) {
     box-shadow: 0 0 0 1px #e5e7eb;
 }
 
