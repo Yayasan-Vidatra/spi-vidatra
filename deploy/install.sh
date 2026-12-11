@@ -83,6 +83,13 @@ if [[ -z $node_major || $node_major -lt 20 ]]; then
 fi
 
 step 'Memeriksa konfigurasi bersama (tidak diubah)'
+# cadangan:jalankan memakai mysqldump --set-gtid-purged=OFF, yang hanya ada di klien MySQL, bukan MariaDB.
+mysql_version=$(mysqld --version 2> /dev/null || true)
+if grep -qi mariadb <<< "$mysql_version"; then
+    fail "Server memakai MariaDB (${mysql_version}). Folder Kerja SPI membutuhkan MySQL 8 karena cadangan memakai mysqldump --set-gtid-purged=OFF."
+fi
+grep -Eq 'Ver 8\.' <<< "$mysql_version" \
+    || fail "MySQL 8 dibutuhkan (terdeteksi: ${mysql_version:-tidak ada}); cadangan memakai mysqldump --set-gtid-purged=OFF."
 clamd_conf=/etc/clamav/clamd.conf
 for setting in 'StreamMaxLength 105M' 'MaxFileSize 105M' 'MaxScanSize 105M' 'AlertEncryptedArchive yes'; do
     grep -Eqi "^${setting// /[[:space:]]+}" "$clamd_conf" 2> /dev/null \
