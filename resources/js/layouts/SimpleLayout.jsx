@@ -44,9 +44,9 @@ export default function SimpleLayout({ children, headerEnd, lebar = false }) {
 }
 
 /**
- * Kartu tengah 440px untuk halaman sederhana: ikon 48px, judul 22px, keterangan, lalu isi.
+ * Kartu tengah 440px untuk halaman sederhana: ikon 48px, judul 22px (dengan teks kecil di atasnya), keterangan, lalu isi.
  */
-export function SimpleCard({ as: Tag = 'section', icon, title, description, children, className = '', ...props }) {
+export function SimpleCard({ as: Tag = 'section', icon, eyebrow, title, description, children, className = '', ...props }) {
     return (
         <Tag
             className={`flex w-full max-w-kartu-sempit flex-col gap-5 rounded-kartu border border-garis bg-permukaan p-8 max-md:px-5 max-md:py-6 ${className}`}
@@ -54,6 +54,7 @@ export function SimpleCard({ as: Tag = 'section', icon, title, description, chil
         >
             {icon && <span className="flex size-12 items-center justify-center rounded-kartu bg-aksen-tint text-aksen">{icon}</span>}
             <div className="flex flex-col gap-1.5">
+                {eyebrow && <span className="text-ket text-teks-3">{eyebrow}</span>}
                 <h1 className="text-h2 font-semibold">{title}</h1>
                 {description && <div className="text-isi leading-normal text-teks-2">{description}</div>}
             </div>

@@ -1,5 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
-import PublicLayout from '../layouts/PublicLayout';
+import { buttonClass } from '../components/Button';
+import Ikon from '../components/Ikon';
+import SimpleLayout, { SimpleCard } from '../layouts/SimpleLayout';
 
 /**
  * Halaman galat (Langkah 6a): judul dan keterangan dari server (ErrorPages), tanpa detail teknis. Tidak memakai props
@@ -7,33 +9,26 @@ import PublicLayout from '../layouts/PublicLayout';
  */
 export default function Galat({ status, title, description }) {
     return (
-        <PublicLayout>
+        <SimpleLayout>
             <Head title={title} />
-            <p className="text-sm text-gray-500">Galat {status}</p>
-            <h1 className="mt-1 text-2xl font-semibold">{title}</h1>
-            <p className="mt-2 max-w-2xl text-gray-700">{description}</p>
-            <div className="mt-6 flex gap-3">
+            <SimpleCard icon={<Ikon name="peringatan" size={24} />} eyebrow={`Galat ${status}`} title={title} description={description}>
                 {status === 419 ? (
-                    <>
-                        <button
-                            type="button"
-                            onClick={() => window.location.reload()}
-                            className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white"
-                        >
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => window.location.reload()} className={buttonClass({ className: 'flex-1' })}>
                             Muat ulang
                         </button>
-                        <a href="/login" className="rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium">
+                        <a href="/login" className={buttonClass({ variant: 'secondary', className: 'flex-1' })}>
                             Masuk lagi
                         </a>
-                    </>
+                    </div>
                 ) : (
                     status !== 503 && (
-                        <Link href="/" className="rounded-md bg-gray-900 px-4 py-2 text-sm font-medium text-white">
+                        <Link href="/" className={buttonClass()}>
                             Kembali ke beranda
                         </Link>
                     )
                 )}
-            </div>
-        </PublicLayout>
+            </SimpleCard>
+        </SimpleLayout>
     );
 }
