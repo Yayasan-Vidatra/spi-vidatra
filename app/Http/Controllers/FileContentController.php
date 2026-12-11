@@ -71,7 +71,6 @@ class FileContentController extends Controller
             'Content-Length' => $version->size,
             'Content-Disposition' => $this->contentDisposition($isPreview ? HeaderUtils::DISPOSITION_INLINE : HeaderUtils::DISPOSITION_ATTACHMENT, $file->original_name),
             'X-Content-Type-Options' => 'nosniff',
-            'X-Frame-Options' => 'SAMEORIGIN',
             'Cache-Control' => 'private, no-store, max-age=0',
         ]);
     }
