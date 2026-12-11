@@ -41,10 +41,11 @@ Schedule::command('log:ingatkan-tinjauan-google')->cron('0 8 1 1,4,7,10 *')->tim
 Schedule::command('tindak-lanjut:eskalasi')->weekdays()->dailyAt('07:00')->timezone(config('app.business_timezone'))->withoutOverlapping();
 
 // Cadangan harian basis data dan berkas ke Shared Drive cadangan lewat restic, retensi P4 (NF-04, Langkah 6b).
-Schedule::command('cadangan:jalankan')->dailyAt('01:30')->timezone(config('app.business_timezone'))->withoutOverlapping();
+// Berjalan di latar agar tugas lain di menit yang sama tidak menunggu restic selesai.
+Schedule::command('cadangan:jalankan')->dailyAt('01:30')->timezone(config('app.business_timezone'))->withoutOverlapping()->runInBackground();
 
 // Uji pulihkan cadangan tiap 3 bulan, di luar jam cadangan; hasilnya dikirim ke Dewan Pengawas dan Super Admin (Langkah 6b).
-Schedule::command('cadangan:uji-pulihkan')->cron('0 3 1 1,4,7,10 *')->timezone(config('app.business_timezone'))->withoutOverlapping();
+Schedule::command('cadangan:uji-pulihkan')->cron('0 3 1 1,4,7,10 *')->timezone(config('app.business_timezone'))->withoutOverlapping()->runInBackground();
 
 // Detak scheduler dan queue worker untuk sistem:cek-produksi (Langkah 6a).
 Schedule::call(function (): void {
