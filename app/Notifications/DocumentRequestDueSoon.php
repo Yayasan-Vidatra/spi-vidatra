@@ -9,8 +9,8 @@ use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 
 /**
- * Pengingat H-3 ke PIC unit: tenggat permintaan tinggal 3 hari kerja dan masih ada slot yang belum diunggah
- * atau perlu diperbaiki (US-18). Juga dikirim lewat surel (US-30).
+ * Pengingat H-3 ke PIC unit: tenggat permintaan tinggal 3 hari kerja dan masih ada dokumen yang belum
+ * diunggah atau perlu diperbaiki (US-18). Tanpa dokumen tertunggak di daftarnya (0), unitnya belum ditandai selesai (US-47). Juga dikirim lewat surel (US-30).
  */
 class DocumentRequestDueSoon extends Notification implements ShouldQueueAfterCommit
 {
@@ -42,10 +42,12 @@ class DocumentRequestDueSoon extends Notification implements ShouldQueueAfterCom
             'due_date' => $this->documentRequest->due_date->toDateString(),
             'pending_item_count' => $this->pendingItemCount,
             'message' => sprintf(
-                'Pengingat: tenggat permintaan "%s" dari SPI jatuh pada %s. Masih ada %d dokumen yang belum diunggah atau perlu diperbaiki.',
+                'Pengingat: tenggat permintaan "%s" dari SPI jatuh pada %s. %s.',
                 $this->documentRequest->batch->unitFacingName(),
                 $this->documentRequest->due_date->locale('id')->translatedFormat('l, j F Y'),
-                $this->pendingItemCount,
+                $this->pendingItemCount === 0
+                    ? 'Lengkapi unggahan unit Anda'
+                    : "Masih ada {$this->pendingItemCount} dokumen yang belum diunggah atau perlu diperbaiki",
             ),
         ];
     }

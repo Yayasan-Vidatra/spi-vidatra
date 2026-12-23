@@ -24,7 +24,7 @@ class FolderPolicy
      */
     public function before(User $user, string $ability, mixed $folder = null): ?Response
     {
-        return $folder instanceof Folder && $folder->isRequestFolder() && ! $this->view($user, $folder)
+        return $folder instanceof Folder && $folder->isRequestFolder() && ! $this->browse($user, $folder)
             ? Response::denyAsNotFound()
             : null;
     }
@@ -36,6 +36,18 @@ class FolderPolicy
     public function view(User $user, Folder $folder): bool
     {
         return $this->viewsDirectly($user, $folder) || $this->sharedPermission($user, $folder) !== null;
+    }
+
+    /**
+     * Melihat daftar isi folder. Lebih luas dari view, yang juga membuka isi berkasnya: Pengurus Yayasan hanya melihat nama dan
+     * status di ruang permintaan yang tidak Rahasia (US-48).
+     */
+    public function browse(User $user, Folder $folder): bool
+    {
+        return $this->view($user, $folder)
+            || ($folder->isRequestFolder()
+                && Gate::forUser($user)->allows('viewAsReader', $folder->documentRequest)
+                && ! $folder->isWithinConfidential());
     }
 
     /**

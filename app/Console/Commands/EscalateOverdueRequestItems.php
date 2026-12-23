@@ -15,94 +15,81 @@ use App\Services\AuditLogger;
 use App\Services\EscalationRecipients;
 use App\Services\WorkingCalendar;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Notification;
 
 /**
- * Eskalasi tenggat Piagam (F-21, KF-12, UC-17): slot yang belum Diterima setelah hari kerja ke-10 sesudah
- * tenggat berakhir diteruskan ke Dewan Pengawas, dan Kepala SPI diberi tahu. Slot Diunggah ikut, dengan
- * keterangan tertahan di SPI. Slot dari penugasan yang sudah ditutup tidak dieskalasi. Setiap slot dieskalasi
- * sekali saja (dijaga indeks unik), tercatat di log audit, dan satu notifikasi dikirim per permintaan. Hanya
- * berjalan di hari kerja; dijalankan scheduler setiap pagi.
+ * Eskalasi tenggat Piagam (F-21, KF-12, UC-17): dokumen yang belum Diterima setelah hari kerja ke-10 sesudah
+ * tenggatnya berakhir diteruskan ke Dewan Pengawas, dan Kepala SPI diberi tahu. Dokumen Diunggah ikut, dengan
+ * keterangan tertahan di SPI. Dokumen yang dibuka lagi memakai tenggat perbaikannya (US-45). Ruang unit yang tidak
+ * punya dokumen tertunggak di daftarnya dieskalasi sebagai satu ruang selama belum ditandai selesai (US-47).
+ * Permintaan dari penugasan yang sudah ditutup tidak dieskalasi. Yang eskalasinya masih Diteruskan tidak dieskalasi
+ * lagi; yang sudah selesai lalu terlambat lagi mendapat eskalasi baru. Hanya berjalan di hari kerja; dijalankan
+ * scheduler setiap pagi.
  */
 #[Signature('permintaan:eskalasi')]
-#[Description('Meneruskan slot permintaan yang melewati tenggat Piagam ke Dewan Pengawas')]
+#[Description('Meneruskan permintaan dokumen yang melewati tenggat Piagam ke Dewan Pengawas')]
 class EscalateOverdueRequestItems extends Command
 {
+    public function __construct(private WorkingCalendar $calendar, private EscalationRecipients $recipients, private AuditLogger $auditLogger)
+    {
+        parent::__construct();
+    }
+
     /**
      * Execute the console command.
      */
-    public function handle(WorkingCalendar $calendar, EscalationRecipients $recipients, AuditLogger $auditLogger): int
+    public function handle(): int
     {
         $today = CarbonImmutable::now(config('app.business_timezone'))->startOfDay();
 
-        if (! $calendar->isWorkingDay($today)) {
+        if (! $this->calendar->isWorkingDay($today)) {
             $this->info('Hari ini bukan hari kerja; eskalasi tidak dijalankan.');
 
             return self::SUCCESS;
         }
 
-        $escalatedCount = 0;
+        // Batas kasar: sepuluh hari kerja selalu lebih dari sepuluh hari kalender. Batas Piagam yang tepat dicek di forward().
+        $dueBefore = $today->subDays(DocumentRequest::CharterEscalationWorkingDays)->toDateString();
+        $itemCount = 0;
+        $roomCount = 0;
 
-        $this->candidates($today)
-            ->groupBy('document_request_id')
-            ->each(function (Collection $items) use ($calendar, $recipients, $auditLogger, $today, &$escalatedCount): void {
-                /** @var DocumentRequest $documentRequest */
-                $documentRequest = $items->first()->documentRequest;
-                $charterDeadline = $documentRequest->charterDeadline($calendar);
-
-                if ($today->lessThanOrEqualTo($charterDeadline)) {
-                    return;
-                }
-
-                $users = $recipients->all();
-                $escalated = $items->filter(fn (RequestItem $item): bool => $this->escalate($item, $charterDeadline, $users->modelKeys(), $auditLogger))->values();
-
-                if ($escalated->isEmpty()) {
-                    return;
-                }
-
-                if ($users->isEmpty()) {
-                    Log::warning('Eskalasi tenggat Piagam tercatat tetapi tidak ada Dewan Pengawas aktif yang menerimanya.', [
-                        'document_request_id' => $documentRequest->id,
-                        'request_item_ids' => $escalated->modelKeys(),
-                    ]);
-                }
-
-                Notification::send($users, new RequestItemsEscalated($documentRequest, $escalated, $charterDeadline));
-                $escalatedCount += $escalated->count();
+        $this->overdueItems($dueBefore)
+            ->groupBy(fn (RequestItem $item): string => "{$item->document_request_id} {$item->dueDate()->toDateString()}")
+            ->each(function (Collection $items) use ($today, &$itemCount): void {
+                $itemCount += $this->forward($items->first()->documentRequest, $items, $items->first()->dueDate(), $today);
             });
 
-        $this->info("{$escalatedCount} slot diteruskan ke Dewan Pengawas.");
+        $this->overdueRooms($dueBefore)->each(function (DocumentRequest $documentRequest) use ($today, &$roomCount): void {
+            $roomCount += $this->forward($documentRequest, collect(), $documentRequest->lastDueDate(), $today);
+        });
+
+        $this->info("{$itemCount} slot diteruskan ke Dewan Pengawas, dan {$roomCount} unit yang belum ditandai selesai.");
 
         return self::SUCCESS;
     }
 
     /**
-     * Slots not yet Diterima and never escalated, of open requests in assignments that are still open. The due
-     * date filter is a coarse bound (ten working days span more than ten calendar days); the exact Piagam
-     * deadline is checked per request.
+     * Dokumen bertenggat yang belum Diterima, belum tereskalasi, di ruang yang masih terbuka.
      *
      * @return EloquentCollection<int, RequestItem>
      */
-    private function candidates(CarbonImmutable $today): EloquentCollection
+    private function overdueItems(string $dueBefore): EloquentCollection
     {
         return RequestItem::query()
-            ->where('is_requested', true)
+            ->withDeadline()
             ->where('status', '!=', RequestItemStatus::Diterima)
-            ->whereDoesntHave('escalation')
-            ->whereHas('documentRequest', fn (Builder $query) => $query
-                ->where('status', DocumentRequestStatus::Terbuka)
-                ->whereDate('due_date', '<', $today->subDays(DocumentRequest::CharterEscalationWorkingDays)->toDateString())
-                ->inOpenAssignment())
+            ->dueBefore($dueBefore)
+            ->whereDoesntHave('escalations', fn (Builder $escalations) => $escalations->where('status', EscalationStatus::Diteruskan))
+            ->whereHas('documentRequest', fn (Builder $query) => $query->where('status', DocumentRequestStatus::Terbuka)->inOpenAssignment())
             ->with(['documentRequest.batch.assignment', 'documentRequest.unit'])
             ->orderBy('document_request_id')
             ->orderBy('sort_order')
@@ -110,40 +97,99 @@ class EscalateOverdueRequestItems extends Command
     }
 
     /**
-     * Record the escalation and its audit log row; false when another run escalated the slot first.
+     * Ruang yang masih terbuka tanpa dokumen bertenggat yang tertunggak: tidak punya daftar dokumen, atau semua dokumennya
+     * sudah Diterima tetapi unitnya belum ditandai selesai.
+     *
+     * @return EloquentCollection<int, DocumentRequest>
+     */
+    private function overdueRooms(string $dueBefore): EloquentCollection
+    {
+        return DocumentRequest::query()
+            ->where('status', DocumentRequestStatus::Terbuka)
+            ->inOpenAssignment()
+            ->whereDate('due_date', '<', $dueBefore)
+            ->whereDoesntHave('items', fn (Builder $items) => $items->withDeadline()->where('status', '!=', RequestItemStatus::Diterima))
+            ->whereDoesntHave('escalations', fn (Builder $escalations) => $escalations->where('status', EscalationStatus::Diteruskan))
+            ->with(['batch.assignment', 'unit', 'items'])
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * Meneruskan dokumen-dokumen itu, atau seluruh ruangnya bila tidak ada, dalam satu pemberitahuan. Mengembalikan jumlah
+     * yang dieskalasi.
+     *
+     * @param  Collection<int, RequestItem>  $items
+     */
+    private function forward(DocumentRequest $documentRequest, Collection $items, CarbonInterface $dueDate, CarbonImmutable $today): int
+    {
+        $charterDeadline = $this->calendar->addWorkingDays($dueDate, DocumentRequest::CharterEscalationWorkingDays);
+
+        if ($today->lessThanOrEqualTo($charterDeadline)) {
+            return 0;
+        }
+
+        $users = $this->recipients->all();
+        $escalated = ($items->isEmpty() ? collect([$documentRequest]) : $items)
+            ->filter(fn (RequestItem|DocumentRequest $subject): bool => $this->escalate($subject, $documentRequest, $dueDate, $charterDeadline, $users->modelKeys()))
+            ->values();
+
+        if ($escalated->isEmpty()) {
+            return 0;
+        }
+
+        if ($users->isEmpty()) {
+            Log::warning('Eskalasi tenggat Piagam tercatat tetapi tidak ada Dewan Pengawas aktif yang menerimanya.', [
+                'document_request_id' => $documentRequest->id,
+                'request_item_ids' => $items->isEmpty() ? [] : $escalated->pluck('id')->all(),
+            ]);
+        }
+
+        Notification::send($users, new RequestItemsEscalated($documentRequest, $items->isEmpty() ? $items : $escalated, $dueDate, $charterDeadline));
+
+        return $escalated->count();
+    }
+
+    /**
+     * Record the escalation and its audit log row; false when another run escalated the subject first, or it was finished in
+     * the meantime.
      *
      * @param  list<int>  $recipientIds
      */
-    private function escalate(RequestItem $item, CarbonImmutable $charterDeadline, array $recipientIds, AuditLogger $auditLogger): bool
+    private function escalate(RequestItem|DocumentRequest $subject, DocumentRequest $documentRequest, CarbonInterface $dueDate, CarbonImmutable $charterDeadline, array $recipientIds): bool
     {
-        try {
-            DB::transaction(function () use ($item, $charterDeadline, $recipientIds, $auditLogger): void {
-                $escalation = (new Escalation)->forceFill([
-                    'type' => EscalationType::PermintaanDokumen,
-                    'subject_type' => $item->getMorphClass(),
-                    'subject_id' => $item->id,
-                    'charter_deadline' => $charterDeadline->toDateString(),
-                    'escalated_at' => now(),
-                    'status' => EscalationStatus::Diteruskan,
-                ]);
-                $escalation->save();
+        return DB::transaction(function () use ($subject, $documentRequest, $dueDate, $charterDeadline, $recipientIds): bool {
+            $status = $subject->newQuery()->lockForUpdate()->findOrFail($subject->id)->status;
 
-                $auditLogger->record(AuditAction::RequestItemEscalated, $item, [
-                    'escalation_id' => $escalation->id,
-                    'document_request_id' => $item->document_request_id,
-                    'request' => $item->documentRequest->batch->name,
-                    'name' => $item->name,
-                    'status' => $item->status->value,
-                    'hold' => $item->status->holdLabel(),
-                    'due_date' => $item->documentRequest->due_date->toDateString(),
-                    'charter_deadline' => $charterDeadline->toDateString(),
-                    'forwarded_to' => $recipientIds,
-                ]);
-            });
-        } catch (UniqueConstraintViolationException) {
-            return false;
-        }
+            if (in_array($status, [RequestItemStatus::Diterima, DocumentRequestStatus::Selesai], true)
+                || $subject->escalations()->where('status', EscalationStatus::Diteruskan)->exists()) {
+                return false;
+            }
 
-        return true;
+            $escalation = (new Escalation)->forceFill([
+                'type' => EscalationType::PermintaanDokumen,
+                'subject_type' => $subject->getMorphClass(),
+                'subject_id' => $subject->id,
+                'occurrence' => (int) $subject->escalations()->max('occurrence') + 1,
+                'charter_deadline' => $charterDeadline->toDateString(),
+                'escalated_at' => now(),
+                'status' => EscalationStatus::Diteruskan,
+            ]);
+            $escalation->save();
+
+            $this->auditLogger->record($subject instanceof RequestItem ? AuditAction::RequestItemEscalated : AuditAction::DocumentRequestEscalated, $subject, [
+                'escalation_id' => $escalation->id,
+                'document_request_id' => $documentRequest->id,
+                'request' => $documentRequest->batch->name,
+                'name' => $subject instanceof RequestItem ? $subject->name : $documentRequest->unit->name,
+                'status' => $status->value,
+                'hold' => $subject instanceof RequestItem ? $status->holdLabel() : $subject->holdLabel(),
+                'due_date' => $dueDate->toDateString(),
+                'charter_deadline' => $charterDeadline->toDateString(),
+                'forwarded_to' => $recipientIds,
+            ]);
+
+            return true;
+        });
     }
 }

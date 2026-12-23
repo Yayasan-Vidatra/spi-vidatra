@@ -3,6 +3,8 @@
 namespace App\Policies;
 
 use App\Enums\Classification;
+use App\Enums\DocumentRequestStatus;
+use App\Enums\RequestItemStatus;
 use App\Models\DocumentRequest;
 use App\Models\User;
 use Illuminate\Auth\Access\Response;
@@ -20,6 +22,7 @@ class DocumentRequestPolicy
     public function view(User $user, DocumentRequest $documentRequest): Response
     {
         $canView = $this->viewAsTeam($user, $documentRequest)
+            || $this->viewAsReader($user, $documentRequest)
             || $documentRequest->divisions->contains(fn ($division): bool => $this->representDivision($user, $documentRequest, $division->id));
 
         return $canView ? Response::allow() : Response::denyAsNotFound();
@@ -33,6 +36,15 @@ class DocumentRequestPolicy
         return Gate::forUser($user)->allows('viewAsTeam', $documentRequest->batch)
             && ($documentRequest->folder->classification !== Classification::Rahasia
                 || Gate::forUser($user)->allows('accessConfidential', $documentRequest->batch));
+    }
+
+    /**
+     * Pengurus Yayasan memantau semua bidang, kecuali ruang Rahasia (US-48). Nama dan status saja; isi berkasnya hanya lewat
+     * FilePolicy::readShared.
+     */
+    public function viewAsReader(User $user, DocumentRequest $documentRequest): bool
+    {
+        return $user->isRequestReader() && $documentRequest->folder->classification !== Classification::Rahasia;
     }
 
     /**
@@ -60,5 +72,15 @@ class DocumentRequestPolicy
     public function conduct(User $user, DocumentRequest $documentRequest): bool
     {
         return Gate::forUser($user)->allows('conduct', $documentRequest->batch) && $this->viewAsTeam($user, $documentRequest);
+    }
+
+    /**
+     * Menandai unit selesai: ruang yang punya dokumen tertunggak di daftarnya selesai sendiri saat semuanya Diterima.
+     */
+    public function complete(User $user, DocumentRequest $documentRequest): bool
+    {
+        return $documentRequest->status === DocumentRequestStatus::Terbuka
+            && $this->conduct($user, $documentRequest)
+            && ! $documentRequest->requestedItems()->where('status', '!=', RequestItemStatus::Diterima)->exists();
     }
 }

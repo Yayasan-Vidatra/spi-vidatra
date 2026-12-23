@@ -52,6 +52,7 @@ function renderViewer() {
             file={{ name: 'Laporan.pdf', classification: 'internal', classification_label: 'Internal', version_number: 1 }}
             pageUrls={pageUrls}
             unavailable={null}
+            back={{ href: '/dibagikan', label: 'Kembali ke Dibagikan kepada Saya' }}
             downloadUrl={null}
         />,
     );

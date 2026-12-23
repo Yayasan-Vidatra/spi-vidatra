@@ -89,10 +89,12 @@ enum AuditAction: string
     case RequestItemUploaded = 'permintaan.slot_diunggah';
     case RequestItemInfected = 'permintaan.slot_terinfeksi';
     case RequestItemReviewed = 'permintaan.slot_diperiksa';
+    case RequestItemReopened = 'permintaan.slot_dibuka_lagi';
     case RequestItemCopiedToEvidence = 'permintaan.slot_disalin_ke_bukti';
     case DocumentRequestCompleted = 'permintaan.selesai';
     case DocumentRequestDueDateChanged = 'permintaan.tenggat_diubah';
     case RequestItemEscalated = 'permintaan.slot_dieskalasi';
+    case DocumentRequestEscalated = 'permintaan.ruang_dieskalasi';
     case RequestItemEscalationResolved = 'permintaan.eskalasi_selesai';
     case ShareCreated = 'berbagi.dibuat';
     case ShareApproved = 'berbagi.disetujui';
@@ -172,11 +174,13 @@ enum AuditAction: string
             self::RequestItemUploaded => 'Mengunggah ke slot permintaan',
             self::RequestItemInfected => 'Unggahan slot terinfeksi',
             self::RequestItemReviewed => 'Memeriksa slot permintaan',
+            self::RequestItemReopened => 'Membuka lagi dokumen yang diterima',
             self::RequestItemCopiedToEvidence => 'Menyalin slot ke folder bukti',
             self::DocumentRequestCompleted => 'Permintaan dokumen selesai',
             self::DocumentRequestDueDateChanged => 'Mengubah tenggat permintaan',
             self::RequestItemEscalated => 'Mengeskalasi slot permintaan',
-            self::RequestItemEscalationResolved => 'Eskalasi slot selesai',
+            self::DocumentRequestEscalated => 'Mengeskalasi unit yang belum selesai',
+            self::RequestItemEscalationResolved => 'Eskalasi permintaan selesai',
             self::ShareCreated => 'Membagikan',
             self::ShareApproved => 'Menyetujui berbagi',
             self::ShareRejected => 'Menolak berbagi',

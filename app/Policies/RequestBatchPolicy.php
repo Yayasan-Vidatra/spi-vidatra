@@ -11,14 +11,14 @@ use Illuminate\Support\Facades\Gate;
 
 /**
  * Hak atas permintaan dokumen secara keseluruhan (PRD r3 Bagian 5). Kepala SPI dan Auditor SPI membuat dan mengurusnya;
- * Dewan Pengawas hanya melihat, juga saat config('peran.dewan_pengawas_operasional') aktif. Super Admin dan Peninjau Tamu
- * tidak punya akses. Yang tidak berhak mendapat 404.
+ * Dewan Pengawas hanya melihat, juga saat config('peran.dewan_pengawas_operasional') aktif. Pengurus Yayasan membaca yang
+ * tidak Rahasia bila config('peran.pengurus_baca_permintaan') aktif. Super Admin dan Peninjau Tamu tidak punya akses. Yang tidak berhak mendapat 404.
  */
 class RequestBatchPolicy
 {
     public function viewAny(User $user): Response
     {
-        return $user->seesAllAssignments() || $user->hasRole(RoleSlug::AuditorSpi) || $user->isUnitPic()
+        return $user->seesAllAssignments() || $user->hasRole(RoleSlug::AuditorSpi) || $user->isUnitPic() || $user->isRequestReader()
             ? Response::allow()
             : Response::denyAsNotFound();
     }

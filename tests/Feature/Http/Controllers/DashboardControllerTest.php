@@ -339,7 +339,7 @@ class DashboardControllerTest extends TestCase
     {
         $overseer = $this->userWithRole(RoleSlug::DewanPengawas);
         $item = $this->slot(Assignment::factory()->create(), '2027-04-05');
-        $overseer->notify(new RequestItemsEscalated($item->documentRequest, collect([$item]), CarbonImmutable::parse('2027-04-19')));
+        $overseer->notify(new RequestItemsEscalated($item->documentRequest, collect([$item]), $item->documentRequest->due_date, CarbonImmutable::parse('2027-04-19')));
 
         $this->actingAsVerified($overseer)->get(route('dasbor'))->assertInertia(fn (AssertableInertia $page) => $page
             ->where('notifications.0.url', route('notifikasi.buka', $overseer->notifications()->sole()->id))

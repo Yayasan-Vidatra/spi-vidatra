@@ -34,6 +34,7 @@ class RequestBatchController extends Controller
         $user = $request->user();
         $isArchiveTab = $request->query('tab') === 'arsip';
         $isUnitView = $this->isUnitView($user);
+        $isTeam = $this->isTeam($user);
         $assignment = $isUnitView ? null : $this->filteredAssignment($request, $user);
 
         $batches = RequestBatch::query()
@@ -43,7 +44,7 @@ class RequestBatchController extends Controller
             ->with([
                 'assignment',
                 'documentRequests' => fn ($rooms) => $rooms
-                    ->when($isUnitView, fn (Builder $own) => $own->visibleTo($user))
+                    ->unless($isTeam, fn (Builder $visible) => $visible->visibleTo($user))
                     ->with($this->progress->itemsFor($user)),
             ])
             ->orderBy('due_date', $isArchiveTab ? 'desc' : 'asc')
@@ -98,6 +99,7 @@ class RequestBatchController extends Controller
         }
 
         $batch->load(['assignment', 'creator', 'documentRequests' => fn ($rooms) => $rooms
+            ->unless($this->isTeam($user), fn (Builder $visible) => $visible->visibleTo($user))
             ->orderBy('unit_id')
             ->with(['unit', 'divisions', 'folder', ...$this->progress->itemsFor($user)])]);
         $batch->documentRequests->each->setRelation('batch', $batch);
@@ -153,6 +155,14 @@ class RequestBatchController extends Controller
         $assignment = Assignment::query()->find($request->integer('penugasan'));
 
         return $assignment !== null && $user->can('view', $assignment) ? $assignment : null;
+    }
+
+    /**
+     * Tim SPI dan Dewan Pengawas melihat kartu semua unit, termasuk jumlah di ruang Rahasia yang tidak bisa mereka buka.
+     */
+    private function isTeam(User $user): bool
+    {
+        return $user->isSpiTeamMember() || $user->seesAllAssignments();
     }
 
     private function isUnitView(User $user): bool

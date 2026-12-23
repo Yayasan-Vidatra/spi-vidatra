@@ -74,7 +74,7 @@ function LazyPage({ url, number, total, aspectRatio, onLoad, onError }) {
  * tombol unduh atau cetak; saat dicetak, isi disembunyikan. Tangkapan layar tidak bisa dicegah sepenuhnya, tetapi
  * watermark membuat sumbernya bisa ditelusuri.
  */
-export default function Baca({ file, pageUrls, unavailable, downloadUrl }) {
+export default function Baca({ file, pageUrls, unavailable, back, downloadUrl }) {
     const [hasFailedPage, setHasFailedPage] = useState(false);
     // Halaman PDF biasanya seukuran; rasio halaman pertama yang termuat dipakai untuk placeholder berikutnya.
     const [aspectRatio, setAspectRatio] = useState(A4_ASPECT_RATIO);
@@ -87,7 +87,7 @@ export default function Baca({ file, pageUrls, unavailable, downloadUrl }) {
             <Head title={file.name} />
             <div className="print:hidden">
                 <PageHeader
-                    back={{ href: '/dibagikan', label: 'Kembali ke Dibagikan kepada Saya' }}
+                    back={back}
                     title={<span className="break-all">{file.name}</span>}
                     badge={<ClassificationBadge value={file.classification} label={file.classification_label} />}
                 />

@@ -31,6 +31,7 @@ class FilePolicy
         return $file instanceof File
             && $file->folder->isRequestFolder()
             && ! $this->canSee($user, $file)
+            && ! $this->isListedForReader($user, $file)
             && $this->shareAccess->sharesCoveringFile($user, $file)->isEmpty()
                 ? Response::denyAsNotFound()
                 : null;
@@ -55,12 +56,23 @@ class FilePolicy
     }
 
     /**
-     * Mode baca saja ber-watermark di H-10 (US-21) untuk penerima share di luar tim SPI: Pengurus Yayasan, PIC Unit,
-     * dan Peninjau Tamu. Hanya versi terkini yang lolos pemindaian, dan hanya PDF atau gambar.
+     * Melihat nama dan status berkas di daftar. Lebih luas dari view: Pengurus Yayasan tidak membuka H-06 dan tidak mengunduh
+     * (US-48).
+     */
+    public function browse(User $user, File $file): bool
+    {
+        return $this->view($user, $file) || $this->isListedForReader($user, $file);
+    }
+
+    /**
+     * Mode baca saja ber-watermark (US-21) untuk penerima share di luar tim SPI, yaitu Pengurus Yayasan, PIC Unit, dan
+     * Peninjau Tamu, serta Pengurus Yayasan yang memantau Permintaan Dokumen (US-48). Hanya versi terkini yang lolos pemindaian, dan hanya PDF atau gambar.
      */
     public function readShared(User $user, File $file): Response
     {
-        if ($user->isSpiTeamMember() || $user->seesAllAssignments() || $this->shareAccess->sharesCoveringFile($user, $file)->isEmpty()) {
+        $isReader = $this->isListedForReader($user, $file) || $this->shareAccess->sharesCoveringFile($user, $file)->isNotEmpty();
+
+        if ($user->isSpiTeamMember() || $user->seesAllAssignments() || ! $isReader) {
             return Response::deny();
         }
 
@@ -254,6 +266,18 @@ class FilePolicy
     private function receivesDownloadableShare(User $user, File $file): bool
     {
         return $this->shareAccess->sharesCoveringFile($user, $file)->contains('allow_download', true);
+    }
+
+    /**
+     * Berkas yang namanya tampil bagi Pengurus Yayasan di Permintaan Dokumen; yang Rahasia tidak tampil sama sekali.
+     */
+    private function isListedForReader(User $user, File $file): bool
+    {
+        return $user->isRequestReader()
+            && ! $file->trashed()
+            && $file->folder->isRequestFolder()
+            && $file->classification !== Classification::Rahasia
+            && Gate::forUser($user)->allows('browse', $file->folder);
     }
 
     private function canSee(User $user, File $file): bool

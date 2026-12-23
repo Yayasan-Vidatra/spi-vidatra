@@ -38,6 +38,7 @@ const item = {
 const file = {
     id: 30,
     name: 'Nota.pdf',
+    url: '/berkas/30',
     classification: 'internal',
     classification_label: 'Internal',
     size: 2048,
@@ -55,7 +56,9 @@ function renderRoom(props = {}) {
         <Ruang
             batch={{ id: 1, name: 'Pemeriksaan kas', description: null, due_date: '2027-02-10', is_past_due: false, is_read_only: false }}
             room={{ id: 3, unit: 'SMP YPVDP', status: 'terbuka', status_label: 'Terbuka' }}
-            isTeam={false}
+            isUnitView
+            today="2027-02-01"
+            holidays={{}}
             items={[item]}
             folder={bendahara}
             breadcrumb={[{ id: 5, name: 'Bendahara' }]}
@@ -113,5 +116,37 @@ describe('Ruang permintaan dokumen', () => {
         expect(screen.getByText('Permintaan ini sudah ditutup dan hanya bisa dibaca.')).toBeTruthy();
         expect(screen.getByText('Dokumen sudah diterima SPI dan tidak bisa diganti.')).toBeTruthy();
         expect(screen.queryByRole('button', { name: /Unggah|Folder baru|Ubah nama|Pindahkan|Hapus/ })).toBeNull();
+    });
+
+    it('dokumen yang diterima bisa dibuka lagi, dengan tenggat perbaikan hanya bila tenggat sudah lewat', () => {
+        const accepted = { ...item, status: 'diterima', status_label: 'Diterima', is_locked: true, can_upload: false, can_reopen: true };
+        const batch = { id: 1, name: 'Pemeriksaan kas', description: null, due_date: '2027-01-10', is_past_due: true, is_read_only: false };
+        renderRoom({ items: [accepted], batch });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Buka lagi Laporan kas' }));
+        expect(screen.getByLabelText(/Alasan/).closest('form').dataset.action).toBe('post /permintaan-dokumen/1/ruang/3/dokumen/9/buka-lagi');
+        expect(screen.getByLabelText(/Tenggat perbaikan/)).toBeTruthy();
+
+        cleanup();
+        renderRoom({ items: [accepted] });
+        fireEvent.click(screen.getByRole('button', { name: 'Buka lagi Laporan kas' }));
+        expect(screen.queryByLabelText(/Tenggat perbaikan/)).toBeNull();
+    });
+
+    it('tandai unit selesai hanya tampil bagi yang berhak dan meminta konfirmasi', () => {
+        renderRoom();
+        expect(screen.queryByRole('button', { name: 'Tandai unit selesai' })).toBeNull();
+        cleanup();
+
+        renderRoom({ room: { id: 3, unit: 'SMP YPVDP', status: 'terbuka', status_label: 'Terbuka', can_complete: true } });
+        fireEvent.click(screen.getByRole('button', { name: 'Tandai unit selesai' }));
+        expect(screen.getByRole('button', { name: 'Ya, tandai selesai', hidden: true }).closest('form').dataset.action).toBe('post /permintaan-dokumen/1/ruang/3/selesai');
+    });
+
+    it('berkas yang isinya tidak boleh dibuka hanya tampil namanya', () => {
+        renderRoom({ files: [{ ...file, name: 'Rekap.xlsx', url: null }] });
+
+        expect(screen.getByText('Rekap.xlsx')).toBeTruthy();
+        expect(screen.queryByRole('link', { name: 'Rekap.xlsx' })).toBeNull();
     });
 });

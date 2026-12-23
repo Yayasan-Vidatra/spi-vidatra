@@ -11,7 +11,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 /**
  * Eskalasi tenggat Piagam ke Dewan Pengawas (F-21, UC-17). Dibuat dan diselesaikan oleh aplikasi, bukan dari
- * input pengguna, sehingga tidak ada mass assignment.
+ * input pengguna, sehingga tidak ada mass assignment. Objek yang terlambat lagi setelah eskalasinya selesai mendapat baris baru
+ * (occurrence), sehingga riwayatnya tetap ada.
  */
 class Escalation extends Model
 {
@@ -28,6 +29,7 @@ class Escalation extends Model
         return [
             'type' => EscalationType::class,
             'status' => EscalationStatus::class,
+            'occurrence' => 'integer',
             'charter_deadline' => 'date',
             'escalated_at' => 'datetime',
             'resolved_at' => 'datetime',

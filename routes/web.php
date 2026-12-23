@@ -26,8 +26,10 @@ use App\Http\Controllers\RequestBatchController;
 use App\Http\Controllers\RequestBatchDueDateController;
 use App\Http\Controllers\RequestFileController;
 use App\Http\Controllers\RequestFolderController;
+use App\Http\Controllers\RequestItemReopenController;
 use App\Http\Controllers\RequestItemReviewController;
 use App\Http\Controllers\RequestItemUploadController;
+use App\Http\Controllers\RequestRoomCompletionController;
 use App\Http\Controllers\RequestRoomController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ShareApprovalController;
@@ -159,6 +161,8 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                             ->middleware('throttle:berkas-unggah')
                             ->name('dokumen.unggah');
                         Route::post('/dokumen/{item}/periksa', [RequestItemReviewController::class, 'store'])->name('dokumen.periksa');
+                        Route::post('/dokumen/{item}/buka-lagi', [RequestItemReopenController::class, 'store'])->name('dokumen.buka-lagi');
+                        Route::post('/selesai', [RequestRoomCompletionController::class, 'store'])->name('selesai');
                     });
                 });
 

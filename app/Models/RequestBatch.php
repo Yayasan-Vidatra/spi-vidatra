@@ -101,7 +101,7 @@ class RequestBatch extends Model
 
     public function nameFor(User $user): string
     {
-        return $user->isSpiTeamMember() || $user->seesAllAssignments() ? $this->name : $this->unitFacingName();
+        return $user->isSpiTeamMember() || $user->seesAllAssignments() || $user->isRequestReader() ? $this->name : $this->unitFacingName();
     }
 
     /**

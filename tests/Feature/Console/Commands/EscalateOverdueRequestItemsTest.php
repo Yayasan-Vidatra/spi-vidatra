@@ -3,6 +3,7 @@
 namespace Tests\Feature\Console\Commands;
 
 use App\Enums\AuditAction;
+use App\Enums\DocumentRequestStatus;
 use App\Enums\EscalationStatus;
 use App\Enums\EscalationType;
 use App\Enums\RequestItemStatus;
@@ -10,10 +11,12 @@ use App\Enums\RoleSlug;
 use App\Models\Assignment;
 use App\Models\DocumentRequest;
 use App\Models\Escalation;
+use App\Models\File;
 use App\Models\RequestItem;
 use App\Models\User;
 use App\Notifications\RequestItemsEscalated;
 use App\Services\EscalationRecipients;
+use App\Services\WorkingCalendar;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -79,7 +82,7 @@ class EscalateOverdueRequestItemsTest extends TestCase
         $items = $documentRequest->items()->get()->keyBy(fn (RequestItem $item): string => $item->status->value);
         foreach (['menunggu' => 'tertahan di unit', 'perlu_perbaikan' => 'tertahan di unit', 'diunggah' => 'tertahan di SPI'] as $status => $hold) {
             $item = $items[$status];
-            $escalation = $item->escalation;
+            $escalation = $item->escalations()->sole();
             $this->assertSame(EscalationType::PermintaanDokumen, $escalation->type);
             $this->assertSame(EscalationStatus::Diteruskan, $escalation->status);
             $this->assertSame('2027-04-19', $escalation->charter_deadline->toDateString());
@@ -97,7 +100,7 @@ class EscalateOverdueRequestItemsTest extends TestCase
             ]);
             $this->assertNull($log->user_id);
         }
-        $this->assertNull($items['diterima']->escalation);
+        $this->assertNull($items['diterima']->escalations()->first());
 
         Notification::assertSentToTimes($this->overseer, RequestItemsEscalated::class, 1);
         Notification::assertSentTo($secondOverseer, RequestItemsEscalated::class);
@@ -122,11 +125,11 @@ class EscalateOverdueRequestItemsTest extends TestCase
 
         $this->travelToMorning('2027-03-31');
         $this->artisan('permintaan:eskalasi')->assertSuccessful();
-        $this->assertNull($documentRequest->items()->first()->escalation);
+        $this->assertNull($documentRequest->items()->first()->escalations()->first());
 
         $this->travelToMorning('2027-04-01');
         $this->artisan('permintaan:eskalasi')->assertSuccessful();
-        $this->assertSame('2027-03-31', $documentRequest->items()->first()->escalation->charter_deadline->toDateString());
+        $this->assertSame('2027-03-31', $documentRequest->items()->first()->escalations()->sole()->charter_deadline->toDateString());
     }
 
     public function test_does_not_run_on_weekends_or_holidays(): void
@@ -168,14 +171,14 @@ class EscalateOverdueRequestItemsTest extends TestCase
         $this->travelToMorning('2027-04-21');
         $this->artisan('permintaan:eskalasi')->assertSuccessful()->expectsOutputToContain('1 slot diteruskan');
 
-        $this->assertNotNull($lateSlot->escalation);
+        $this->assertNotNull($lateSlot->escalations()->first());
         Notification::assertSentToTimes($this->overseer, RequestItemsEscalated::class, 2);
     }
 
     public function test_slots_of_closed_assignments_or_resolved_slots_are_not_escalated(): void
     {
         $this->requestDueOn('2027-04-05', assignment: Assignment::factory()->closed()->create());
-        $this->requestDueOn('2027-04-05', [RequestItemStatus::Diterima]);
+        $this->requestDueOn('2027-04-05', [RequestItemStatus::Diterima])->forceFill(['status' => DocumentRequestStatus::Selesai])->save();
         $this->requestDueOn('2027-04-07');
 
         $this->travelToMorning('2027-04-20');
@@ -183,6 +186,92 @@ class EscalateOverdueRequestItemsTest extends TestCase
 
         $this->assertSame(0, Escalation::query()->count());
         Notification::assertNothingSent();
+    }
+
+    private function acceptedThenReopened(DocumentRequest $documentRequest, string $correctionDueDate): RequestItem
+    {
+        $item = $documentRequest->items()->sole();
+        $item->escalations()->update(['status' => EscalationStatus::Selesai, 'resolved_at' => now()]);
+        $item->forceFill(['status' => RequestItemStatus::PerluPerbaikan, 'correction_due_date' => $correctionDueDate, 'correction_due_date_set_at' => now()])->save();
+
+        return $item;
+    }
+
+    public function test_a_reopened_document_is_escalated_again_after_its_own_deadline_and_keeps_the_first_escalation(): void
+    {
+        $documentRequest = $this->requestDueOn('2027-04-05');
+        $this->travelToMorning('2027-04-20');
+        $this->artisan('permintaan:eskalasi')->assertSuccessful();
+        // Diterima, lalu dibuka lagi 21 April dengan tenggat perbaikan Senin 26 April; hari kerja ke-10 sesudahnya 11 Mei.
+        $this->travelToMorning('2027-04-21');
+        $item = $this->acceptedThenReopened($documentRequest, '2027-04-26');
+        $charterDeadline = app(WorkingCalendar::class)->addWorkingDays(CarbonImmutable::parse('2027-04-26'), 10);
+
+        foreach (['2027-04-22', $charterDeadline->toDateString()] as $morning) {
+            $this->travelToMorning($morning);
+            $this->artisan('permintaan:eskalasi')->assertSuccessful()->expectsOutputToContain('0 slot diteruskan ke Dewan Pengawas, dan 0 unit');
+        }
+
+        $this->travelToMorning(app(WorkingCalendar::class)->addWorkingDays($charterDeadline, 1)->toDateString());
+        $this->artisan('permintaan:eskalasi')->assertSuccessful()->expectsOutputToContain('1 slot diteruskan');
+        $this->artisan('permintaan:eskalasi')->assertSuccessful()->expectsOutputToContain('0 slot diteruskan');
+
+        $escalations = $item->escalations()->orderBy('occurrence')->get();
+        $this->assertSame([1, 2], $escalations->pluck('occurrence')->all());
+        $this->assertSame([EscalationStatus::Selesai, EscalationStatus::Diteruskan], $escalations->pluck('status')->all());
+        $this->assertSame(['2027-04-19', $charterDeadline->toDateString()], $escalations->map(fn (Escalation $escalation): string => $escalation->charter_deadline->toDateString())->all());
+        Notification::assertSentTo($this->overseer, RequestItemsEscalated::class, fn (RequestItemsEscalated $notification): bool => str_contains($notification->toArray($this->overseer)['message'], 'setelah tenggat 26 April 2027'));
+    }
+
+    public function test_a_unit_without_a_document_list_is_escalated_once_until_it_is_marked_complete(): void
+    {
+        $documentRequest = $this->requestDueOn('2027-04-05', []);
+        $completed = $this->requestDueOn('2027-04-05', []);
+        $completed->forceFill(['status' => DocumentRequestStatus::Selesai])->save();
+        // Unggahan bebas tidak membuat unitnya selesai, tetapi yang ditunggu menjadi SPI.
+        $uploaded = $this->requestDueOn('2027-04-05', []);
+        RequestItem::factory()->for($uploaded)->unrequested()->create([
+            'file_id' => File::factory()->create(['folder_id' => $uploaded->folder_id])->id,
+            'status' => RequestItemStatus::Diunggah,
+        ]);
+
+        $this->travelToMorning('2027-04-19');
+        $this->artisan('permintaan:eskalasi')->assertSuccessful()->expectsOutputToContain('dan 0 unit');
+        $this->travelToMorning('2027-04-20');
+        $this->artisan('permintaan:eskalasi')->assertSuccessful()->expectsOutputToContain('0 slot diteruskan ke Dewan Pengawas, dan 2 unit');
+        $this->artisan('permintaan:eskalasi')->assertSuccessful()->expectsOutputToContain('dan 0 unit');
+
+        $escalation = $documentRequest->escalations()->sole();
+        $this->assertSame('2027-04-19', $escalation->charter_deadline->toDateString());
+        $this->assertSame(0, $completed->escalations()->count());
+        $this->assertAuditLogged(AuditAction::DocumentRequestEscalated, $documentRequest, [
+            'escalation_id' => $escalation->id,
+            'document_request_id' => $documentRequest->id,
+            'request' => $documentRequest->batch->name,
+            'name' => $documentRequest->unit->name,
+            'status' => 'terbuka',
+            'hold' => 'tertahan di unit',
+            'due_date' => '2027-04-05',
+            'charter_deadline' => '2027-04-19',
+            'forwarded_to' => [$this->overseer->id],
+        ]);
+        $messages = Notification::sent($this->overseer, RequestItemsEscalated::class)->map(fn (RequestItemsEscalated $notification): string => $notification->toArray($this->overseer)['message']);
+        $this->assertStringEndsWith('Unit ini belum ditandai selesai (tertahan di unit).', $messages[0]);
+        $this->assertStringEndsWith('Unit ini belum ditandai selesai (tertahan di SPI).', $messages[1]);
+    }
+
+    public function test_a_unit_with_a_list_is_not_escalated_twice_as_document_and_as_unit(): void
+    {
+        $documentRequest = $this->requestDueOn('2027-04-05');
+        // Unggahan bebas yang dibuka lagi punya tenggat sendiri, jadi unitnya tidak diteruskan atas tenggat lama.
+        $free = $this->requestDueOn('2027-04-05', []);
+        RequestItem::factory()->for($free)->unrequested()->create(['status' => RequestItemStatus::PerluPerbaikan, 'correction_due_date' => '2027-04-26']);
+
+        $this->travelToMorning('2027-04-20');
+        $this->artisan('permintaan:eskalasi')->assertSuccessful()->expectsOutputToContain('1 slot diteruskan ke Dewan Pengawas, dan 0 unit');
+
+        $this->assertSame(0, $documentRequest->escalations()->count());
+        $this->assertSame(0, $free->escalations()->count());
     }
 
     public function test_heads_of_spi_are_notified_alongside_dewan_pengawas_once_each(): void

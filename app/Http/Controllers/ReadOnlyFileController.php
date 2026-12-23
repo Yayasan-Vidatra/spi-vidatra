@@ -9,6 +9,7 @@ use App\Services\AuditLogger;
 use App\Services\Encryption\ConfidentialFileEncryption;
 use App\Services\Encryption\FileCipher;
 use App\Services\FileContentUrl;
+use App\Services\FolderFileList;
 use App\Services\Watermark\PageRenderFailedException;
 use App\Services\Watermark\WatermarkedPageRenderer;
 use Illuminate\Http\Request;
@@ -18,7 +19,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Mode baca saja untuk Pengurus Yayasan, PIC Unit, dan Peninjau Tamu (US-21, UC-11, KF-11): setiap halaman disajikan
+ * Mode baca saja untuk Pengurus Yayasan, PIC Unit, dan Peninjau Tamu (US-21, UC-11, KF-11), termasuk Pengurus Yayasan yang
+ * membaca Permintaan Dokumen (US-48): setiap halaman disajikan
  * sebagai gambar ber-watermark nama, surel, dan waktu baca, lewat signed URL milik pengguna dan sesinya. PDF asli tidak
  * pernah dikirim; rute unduh dan pratinjau biasa menolak penerima ini kecuali Peninjau Tamu yang diizinkan mengunduh.
  */
@@ -26,7 +28,7 @@ class ReadOnlyFileController extends Controller
 {
     private const string LoggedSessionKey = 'baca-saja.dicatat';
 
-    public function show(Request $request, File $file, WatermarkedPageRenderer $renderer, FileContentUrl $contentUrl, FileCipher $cipher): Response
+    public function show(Request $request, File $file, WatermarkedPageRenderer $renderer, FileContentUrl $contentUrl, FileCipher $cipher, FolderFileList $folderFileList): Response
     {
         Gate::authorize('readShared', $file);
 
@@ -55,6 +57,9 @@ class ReadOnlyFileController extends Controller
             ],
             'pageUrls' => $pageUrls,
             'unavailable' => $unavailable,
+            'back' => $file->folder->isRequestFolder() && $user->can('browse', $file->folder)
+                ? ['href' => $folderFileList->folderUrl($file->folder), 'label' => "Kembali ke {$file->folder->name}"]
+                : ['href' => route('dibagikan.index'), 'label' => 'Kembali ke Dibagikan kepada Saya'],
             'downloadUrl' => $user->can('download', [$file, $version]) ? route('berkas.versi.unduh', [$file, $version]) : null,
         ]);
     }

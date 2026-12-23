@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\RequestItemStatus;
 use App\Models\RequestItem;
 use App\Notifications\Concerns\MailsInAppMessage;
 use Illuminate\Bus\Queueable;
@@ -43,11 +44,14 @@ class RequestItemEscalationResolved extends Notification implements ShouldQueueA
             'document_request_id' => $documentRequest->id,
             'request_item_id' => $this->item->id,
             'message' => sprintf(
-                'Eskalasi slot selesai. "%s" (permintaan "%s", %s) diterima SPI pada %s.',
+                'Eskalasi slot selesai. "%s" (permintaan "%s", %s) %s.',
                 $this->item->name,
                 $documentRequest->batch->name,
                 $documentRequest->unit->name,
-                $this->item->reviewed_at->setTimezone(config('app.business_timezone'))->locale('id')->translatedFormat('j F Y'),
+                // Unggahan bebas tidak menghalangi unitnya ditandai selesai.
+                $this->item->status === RequestItemStatus::Diterima
+                    ? 'diterima SPI pada '.$this->item->reviewed_at->setTimezone(config('app.business_timezone'))->locale('id')->translatedFormat('j F Y')
+                    : 'ditutup karena unitnya sudah selesai',
             ),
         ];
     }

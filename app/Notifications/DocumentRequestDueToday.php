@@ -42,9 +42,11 @@ class DocumentRequestDueToday extends Notification implements ShouldQueueAfterCo
             'due_date' => $this->documentRequest->due_date->toDateString(),
             'pending_item_count' => $this->pendingItemCount,
             'message' => sprintf(
-                'Hari ini tenggat permintaan "%s" dari SPI. Masih ada %d dokumen yang belum diunggah atau perlu diperbaiki; unggah paling lambat pukul 23.59 WITA.',
+                'Hari ini tenggat permintaan "%s" dari SPI. %s; unggah paling lambat pukul 23.59 WITA.',
                 $this->documentRequest->batch->unitFacingName(),
-                $this->pendingItemCount,
+                $this->pendingItemCount === 0
+                    ? 'Lengkapi unggahan unit Anda'
+                    : "Masih ada {$this->pendingItemCount} dokumen yang belum diunggah atau perlu diperbaiki",
             ),
         ];
     }

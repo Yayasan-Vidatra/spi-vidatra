@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Enums\Classification;
 use App\Enums\DocumentRequestStatus;
 use App\Enums\RequestItemStatus;
 use App\Models\DocumentRequest;
@@ -38,7 +39,8 @@ class RequestProgress
     }
 
     /**
-     * Relasi items untuk of(): di luar berkas di Tempat Sampah, dan untuk PIC hanya bidangnya.
+     * Relasi items untuk of(): di luar berkas di Tempat Sampah, untuk PIC hanya bidangnya, dan untuk Pengurus Yayasan tanpa
+     * yang berkasnya Rahasia.
      *
      * @return array{items: callable(Builder<RequestItem>): mixed}
      */
@@ -47,7 +49,9 @@ class RequestProgress
         return ['items' => fn ($items) => $items
             ->current()
             ->when($user->isUnitPic() && ! $user->representsWholeUnit(), fn (Builder $own) => $own
-                ->whereIn('unit_division_id', $user->divisions->modelKeys()))];
+                ->whereIn('unit_division_id', $user->divisions->modelKeys()))
+            ->when($user->isRequestReader(), fn (Builder $readable) => $readable
+                ->whereDoesntHave('file', fn (Builder $files) => $files->where('classification', Classification::Rahasia)))];
     }
 
     /**

@@ -257,9 +257,10 @@ function FollowUps({ followUps }) {
  * Permintaan dokumen terbuka untuk PIC, tenggat terdekat dulu (H-15).
  */
 function UnitRequests({ requests }) {
+    const countOf = (request) => (request.item_count > 0 ? `${request.item_count} dokumen` : 'tanpa daftar dokumen');
     const pendingOf = (request) => (
         <>
-            {request.pending_count}
+            {request.item_count > 0 || request.pending_count > 0 ? request.pending_count : '-'}
             {request.overdue_count > 0 && <span className="text-bahaya"> · {request.overdue_count} terlambat</span>}
         </>
     );
@@ -284,7 +285,7 @@ function UnitRequests({ requests }) {
                                 <Link href={request.url} className="tautan break-words">
                                     {request.name}
                                 </Link>{' '}
-                                <span className="font-normal text-teks-2">({request.item_count} dokumen)</span>
+                                <span className="font-normal text-teks-2">({countOf(request)})</span>
                             </>
                         ),
                     },
@@ -292,7 +293,7 @@ function UnitRequests({ requests }) {
                     { header: 'Tenggat', className: 'whitespace-nowrap', cell: dueOf },
                 ]}
                 card={(request) => (
-                    <CardRow href={request.url} title={`${request.name} (${request.item_count} dokumen)`}>
+                    <CardRow href={request.url} title={`${request.name} (${countOf(request)})`}>
                         <span className="text-ket text-teks-3">Belum diunggah {pendingOf(request)}</span>
                         <span className="text-ket text-teks-3">Tenggat {dueOf(request)}</span>
                     </CardRow>

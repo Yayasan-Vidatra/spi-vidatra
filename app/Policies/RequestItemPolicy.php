@@ -52,4 +52,14 @@ class RequestItemPolicy
             && Gate::forUser($user)->allows('conduct', $item->documentRequest)
             && Gate::forUser($user)->allows('view', $item->file);
     }
+
+    /**
+     * Membuka lagi dokumen yang sudah Diterima (US-45), oleh yang boleh memeriksa isinya.
+     */
+    public function reopen(User $user, RequestItem $item): bool
+    {
+        return $item->status === RequestItemStatus::Diterima
+            && Gate::forUser($user)->allows('conduct', $item->documentRequest)
+            && Gate::forUser($user)->allows('view', $item->file);
+    }
 }

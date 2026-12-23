@@ -80,7 +80,7 @@ class RequestRoomControllerTest extends TestCase
     {
         $this->actingAsVerified($this->treasurer)->get($this->roomUrl('show'))->assertInertia(fn (AssertableInertia $page) => $page
             ->component('PermintaanDokumen/Ruang')
-            ->where('isTeam', false)
+            ->where('isUnitView', true)
             ->has('items', 1)
             ->where('items.0.name', 'Laporan kas')
             ->where('items.0.can_upload', true)
@@ -89,7 +89,7 @@ class RequestRoomControllerTest extends TestCase
         $this->actingAsVerified($this->picOf('SMP', 'Kepala Sekolah'))->get($this->roomUrl('show'))
             ->assertInertia(fn (AssertableInertia $page) => $page->has('items', 2)->has('subfolders', 2));
         $this->actingAsVerified($this->auditor)->get($this->roomUrl('show'))
-            ->assertInertia(fn (AssertableInertia $page) => $page->where('isTeam', true)->has('items', 2)->has('subfolders', 2));
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('isUnitView', false)->has('items', 2)->has('subfolders', 2));
     }
 
     public function test_folder_page_shows_its_path_contents_and_what_the_user_may_do(): void

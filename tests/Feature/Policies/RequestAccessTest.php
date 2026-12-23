@@ -261,4 +261,53 @@ class RequestAccessTest extends TestCase
         $this->assertFalse($auditor->can('review', RequestItem::query()->findOrFail($item->id)));
         $this->assertTrue($this->userWithRole(RoleSlug::KepalaSpi)->can('review', RequestItem::query()->findOrFail($item->id)));
     }
+
+    public function test_pengurus_yayasan_only_lists_and_reads_requests_that_are_not_rahasia(): void
+    {
+        config(['peran.pengurus_baca_permintaan' => true]);
+        $creator = $this->userWithRole(RoleSlug::AuditorSpi);
+        $pengurus = $this->userWithRole(RoleSlug::PengurusYayasan);
+        $room = $this->room($this->requestBatch($creator, ['SMP' => ['Bendahara']]));
+        $file = $this->requestedFile($room);
+
+        // Melihat ruangnya, tetapi folder dan berkasnya tidak terbuka lewat hak yang juga memberi unduh.
+        $this->assertAccess([...self::None, 'view' => true], $pengurus, $room, $file);
+        $this->assertTrue($pengurus->can('browse', $file->folder));
+        $this->assertTrue($pengurus->can('browse', $file));
+        $this->assertTrue($pengurus->can('readShared', $file->fresh()));
+
+        $file->forceFill(['classification' => Classification::Rahasia])->save();
+        $this->assertFalse($pengurus->can('browse', $file->fresh()));
+        $this->assertFalse($pengurus->can('readShared', $file->fresh()));
+
+        $assignment = Assignment::factory()->create();
+        Folder::factory()->for($assignment)->forPurpose(FolderPurpose::PermintaanDokumen)->confidential()->create();
+        $confidentialRoom = $this->room($this->requestBatch($creator, ['SMP' => ['Bendahara']], assignment: $assignment));
+        $confidentialFile = $this->requestedFile($confidentialRoom);
+        $this->assertAccess(self::None, $pengurus, $confidentialRoom, $confidentialFile);
+        $this->assertFalse($pengurus->can('browse', $confidentialFile->folder));
+        $this->assertFalse($pengurus->can('readShared', $confidentialFile->fresh()));
+    }
+
+    public function test_only_who_conducts_the_request_reopens_documents_and_marks_a_unit_complete(): void
+    {
+        config(['peran.auditor_lihat_semua_permintaan' => false, 'peran.pengurus_baca_permintaan' => true, 'peran.dewan_pengawas_operasional' => true]);
+        $creator = $this->userWithRole(RoleSlug::AuditorSpi);
+        $assignment = Assignment::factory()->withAuditor($this->userWithRole(RoleSlug::AuditorSpi))->create();
+        $room = $this->room($this->requestBatch($creator, ['SMP' => ['Kepala Sekolah', 'Sarpras', 'Bendahara'], 'SD' => ['Sarpras']], assignment: $assignment));
+        $item = $this->requestedFile($room)->requestItem;
+        $item->forceFill(['status' => 'diterima', 'accepted_version_id' => $item->file->current_version_id])->save();
+
+        foreach (array_unique(array_column(self::accessTable(), 0)) as $actor) {
+            $user = $this->actor($actor, $creator, $assignment);
+            $conducts = in_array($actor, ['kepala spi', 'auditor pembuat', 'auditor ditunjuk'], true);
+
+            $this->assertSame($conducts, $user->can('reopen', $item->fresh()), $actor);
+            $this->assertSame($conducts, $user->can('complete', $room->fresh()), $actor);
+        }
+
+        $assignment->forceFill(['status' => 'ditutup', 'closed_at' => now()])->save();
+        $this->assertFalse($creator->can('reopen', $item->fresh()));
+        $this->assertFalse($creator->can('complete', $room->fresh()));
+    }
 }

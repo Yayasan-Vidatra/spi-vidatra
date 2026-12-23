@@ -147,7 +147,7 @@ class DashboardSections
     public function overdueItems(User $user, CarbonImmutable $today): array
     {
         return $this->itemList($this->whereOverdue($this->visibleItems($user), $today), fn (RequestItem $item): array => [
-            'days_late' => (int) CarbonImmutable::parse($item->documentRequest->due_date->toDateString(), config('app.business_timezone'))->diffInDays($today),
+            'days_late' => (int) CarbonImmutable::parse($item->dueDate()->toDateString(), config('app.business_timezone'))->diffInDays($today),
         ]);
     }
 
@@ -205,6 +205,7 @@ class DashboardSections
         $escalations = (clone $query)
             ->with(['subject' => fn (MorphTo $subject) => $subject->morphWith([
                 RequestItem::class => ['documentRequest.batch.assignment', 'documentRequest.unit'],
+                DocumentRequest::class => ['batch.assignment', 'unit'],
                 FollowUp::class => ['assignment.unit'],
             ])])
             ->orderBy('escalated_at')
@@ -216,7 +217,7 @@ class DashboardSections
             'total' => $query->count(),
             'items' => $escalations->map(fn (Escalation $escalation): array => $escalation->type === EscalationType::TindakLanjut
                 ? $this->followUpEscalation($escalation)
-                : $this->requestItemEscalation($escalation))->values()->all(),
+                : $this->requestEscalation($escalation))->values()->all(),
         ];
     }
 
@@ -323,7 +324,8 @@ class DashboardSections
     }
 
     /**
-     * Terlambat (KF-08): unit masih berutang unggahan dan tenggat permintaan terbuka sudah lewat.
+     * Terlambat (KF-08): unit masih berutang unggahan dan tenggat dokumennya di permintaan terbuka sudah lewat. Counterpart:
+     * RequestItem::isOverdue().
      *
      * @param  Builder<RequestItem>  $items
      * @return Builder<RequestItem>
@@ -331,11 +333,10 @@ class DashboardSections
     private function whereOverdue(Builder $items, CarbonImmutable $today): Builder
     {
         return $items
-            ->where('request_items.is_requested', true)
+            ->withDeadline()
             ->whereIn('request_items.status', [RequestItemStatus::Menunggu, RequestItemStatus::PerluPerbaikan])
-            ->whereHas('documentRequest', fn (Builder $requests) => $requests
-                ->where('status', DocumentRequestStatus::Terbuka)
-                ->whereDate('due_date', '<', $today->toDateString()));
+            ->dueBefore($today->toDateString())
+            ->whereHas('documentRequest', fn (Builder $requests) => $requests->where('status', DocumentRequestStatus::Terbuka));
     }
 
     /**
@@ -357,7 +358,7 @@ class DashboardSections
         $items = (clone $query)
             ->with(['documentRequest.batch.assignment', 'documentRequest.unit'])
             ->join('document_requests', 'document_requests.id', '=', 'request_items.document_request_id')
-            ->orderBy('document_requests.due_date')
+            ->orderByRaw('coalesce(request_items.correction_due_date, document_requests.due_date)')
             ->orderBy('request_items.document_request_id')
             ->orderBy('request_items.sort_order')
             ->select('request_items.*')
@@ -373,7 +374,7 @@ class DashboardSections
                 'assignment_code' => $item->documentRequest->batch->assignment?->code,
                 'request' => $item->documentRequest->batch->name,
                 'unit' => $item->documentRequest->unit->name,
-                'due_date' => $item->documentRequest->due_date->toDateString(),
+                'due_date' => $item->dueDate()->toDateString(),
                 'url' => route('permintaan-dokumen.ruang.show', [$item->documentRequest->request_batch_id, $item->document_request_id]),
                 ...$extra($item),
             ])->values()->all(),
@@ -381,24 +382,27 @@ class DashboardSections
     }
 
     /**
+     * Dokumen yang belum Diterima, atau unit tanpa dokumen tertunggak yang belum ditandai selesai (US-47).
+     *
      * @return array<string, mixed>
      */
-    private function requestItemEscalation(Escalation $escalation): array
+    private function requestEscalation(Escalation $escalation): array
     {
-        /** @var RequestItem $item */
-        $item = $escalation->subject;
-        $documentRequest = $item->documentRequest;
+        /** @var RequestItem|DocumentRequest $subject */
+        $subject = $escalation->subject;
+        $item = $subject instanceof RequestItem ? $subject : null;
+        $documentRequest = $item === null ? $subject : $item->documentRequest;
 
         return [
             'id' => $escalation->id,
             'type_label' => $escalation->type->label(),
-            'name' => $item->name,
-            'status_label' => $item->status->label(),
-            'hold_label' => $item->status->holdLabel(),
+            'name' => $item->name ?? 'Unit belum ditandai selesai',
+            'status_label' => $subject->status->label(),
+            'hold_label' => $item === null ? $documentRequest->holdLabel() : $item->status->holdLabel(),
             'assignment_code' => $documentRequest->batch->assignment?->code,
             'request' => $documentRequest->batch->name,
             'unit' => $documentRequest->unit->name,
-            'due_date' => $documentRequest->due_date->toDateString(),
+            'due_date' => ($item === null ? $documentRequest->lastDueDate() : $item->dueDate())->toDateString(),
             'charter_deadline' => $escalation->charter_deadline->toDateString(),
             'escalated_at' => $escalation->escalated_at->toIso8601String(),
             'url' => route('permintaan-dokumen.ruang.show', [$documentRequest->request_batch_id, $documentRequest]),

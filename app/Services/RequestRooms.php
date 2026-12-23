@@ -23,7 +23,18 @@ use App\Models\User;
  */
 class RequestRooms
 {
-    public function __construct(private AuditLogger $auditLogger) {}
+    public function __construct(private AuditLogger $auditLogger, private RequestEscalations $escalations) {}
+
+    /**
+     * Mengunci induk lalu ruangnya, dengan urutan yang sama seperti saat isi ditambah atau tenggat diubah, sehingga dua orang
+     * yang bertindak bersamaan saling menunggu dan bukan deadlock. Kunci ini sebelum mengunci dokumen atau menulis log.
+     */
+    public function lock(DocumentRequest $documentRequest): DocumentRequest
+    {
+        $batch = RequestBatch::query()->lockForUpdate()->findOrFail($documentRequest->request_batch_id);
+
+        return DocumentRequest::query()->lockForUpdate()->findOrFail($documentRequest->id)->setRelation('batch', $batch);
+    }
 
     /**
      * Label isi permintaan mengikuti folder 02 penugasan terkait, sehingga isi Rahasia tetap terenkripsi (US-12). Tanpa
@@ -99,12 +110,11 @@ class RequestRooms
 
     /**
      * Ruang yang punya daftar dokumen selesai saat semua dokumen di daftar Diterima; unggahan bebas tidak menghalangi.
+     * Ruangnya sudah harus dikunci (lock), agar dua dokumen terakhir yang diterima bersamaan menghasilkan satu "Selesai".
      */
     public function completeWhenAllAccepted(DocumentRequest $documentRequest, User $actor): void
     {
-        // Kunci ruang agar dua dokumen terakhir yang diterima bersamaan tetap menghasilkan satu "Selesai"; dokumen dibaca
-        // dengan locking read supaya status yang baru di-commit transaksi lain ikut terlihat.
-        $documentRequest = DocumentRequest::query()->lockForUpdate()->findOrFail($documentRequest->id);
+        // Locking read supaya status yang baru di-commit transaksi lain ikut terlihat.
         $statuses = $documentRequest->requestedItems()->sharedLock()->get()->pluck('status');
 
         if ($documentRequest->status === DocumentRequestStatus::Terbuka
@@ -122,6 +132,11 @@ class RequestRooms
             'unit' => $documentRequest->unit->code,
             'item_count' => $documentRequest->requestedItems()->count(),
         ], $actor);
+
+        // Unggahan bebas yang dibuka lagi bisa masih tereskalasi, dan tidak menghalangi selesai.
+        $documentRequest->items()->where('status', '!=', RequestItemStatus::Diterima)->get()
+            ->each(fn (RequestItem $item) => $this->escalations->resolve($item->setRelation('documentRequest', $documentRequest), $actor));
+        $this->escalations->resolve($documentRequest, $actor);
 
         $this->syncBatchStatus($documentRequest->request_batch_id);
     }

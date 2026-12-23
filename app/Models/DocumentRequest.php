@@ -5,8 +5,9 @@ namespace App\Models;
 use App\Enums\AssignmentStatus;
 use App\Enums\Classification;
 use App\Enums\DocumentRequestStatus;
+use App\Enums\EscalationType;
+use App\Enums\RequestItemStatus;
 use App\Enums\RoleSlug;
-use App\Services\WorkingCalendar;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\DocumentRequestFactory;
@@ -20,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 use Illuminate\Database\Eloquent\Relations\HasOneThrough;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * Ruang satu unit di dalam permintaan dokumen (US-38). due_date adalah salinan tenggat induknya (RequestBatch), agar
@@ -218,6 +220,10 @@ class DocumentRequest extends Model
                     ->unless($user->representsWholeUnit(), fn (Builder $own) => $own
                         ->whereHas('divisions', fn (Builder $divisions) => $divisions->whereKey($user->divisions->modelKeys()))));
             }
+
+            if ($user->isRequestReader()) {
+                $query->orWhereRelation('folder', 'classification', '!=', Classification::Rahasia);
+            }
         });
     }
 
@@ -230,12 +236,35 @@ class DocumentRequest extends Model
     }
 
     /**
-     * The last day of the Piagam period: the tenth working day after the due date. Slots not yet Diterima once
-     * this day has ended are escalated to Dewan Pengawas (F-21).
+     * Eskalasi ruang yang belum ditandai selesai ke Dewan Pengawas (US-47), untuk ruang yang tidak punya dokumen tertunggak
+     * di daftarnya.
+     *
+     * @return MorphMany<Escalation, $this>
      */
-    public function charterDeadline(WorkingCalendar $calendar): CarbonImmutable
+    public function escalations(): MorphMany
     {
-        return $calendar->addWorkingDays($this->due_date, self::CharterEscalationWorkingDays);
+        return $this->morphMany(Escalation::class, 'subject')->where('type', EscalationType::PermintaanDokumen);
+    }
+
+    /**
+     * Tenggat terakhir di ruang ini: tenggat permintaan, atau tenggat perbaikan dokumennya bila lebih lambat (US-45).
+     */
+    public function lastDueDate(): CarbonInterface
+    {
+        return $this->items->pluck('correction_due_date')->push($this->due_date)->filter()->max();
+    }
+
+    /**
+     * Pihak yang menahan ruang yang belum selesai (UC-17): SPI bila unitnya sudah mengunggah dan tidak ada yang perlu
+     * diperbaiki.
+     */
+    public function holdLabel(): string
+    {
+        $statuses = $this->items()->current()->get()->pluck('status');
+
+        return ($statuses->isEmpty() || $statuses->contains(fn (RequestItemStatus $status): bool => $status->awaitsUpload())
+            ? RequestItemStatus::Menunggu
+            : RequestItemStatus::Diunggah)->holdLabel();
     }
 
     /**

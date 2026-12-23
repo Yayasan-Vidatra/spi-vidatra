@@ -10,7 +10,8 @@ use Illuminate\Contracts\Queue\ShouldQueueAfterCommit;
 use Illuminate\Notifications\Notification;
 
 /**
- * Hasil periksa slot oleh auditor (US-17); dikirim ke PIC unit tujuan (tambahan F-10). Juga dikirim lewat surel (US-30).
+ * Hasil periksa dokumen oleh auditor, termasuk dokumen Diterima yang dibuka lagi (US-44, US-45); dikirim ke pengunggahnya dan
+ * kepala unit. Juga dikirim lewat surel (US-30).
  */
 class RequestItemReviewed extends Notification implements ShouldQueueAfterCommit
 {
@@ -43,7 +44,11 @@ class RequestItemReviewed extends Notification implements ShouldQueueAfterCommit
             'result' => $this->item->status->value,
             'message' => $this->item->status === RequestItemStatus::Diterima
                 ? sprintf('SPI menerima "%s".', $this->item->name)
-                : sprintf('SPI meminta perbaikan untuk "%s". Lihat catatan auditor, lalu unggah ulang.', $this->item->name),
+                : sprintf(
+                    'SPI meminta perbaikan untuk "%s". Lihat catatan auditor, lalu unggah ulang%s.',
+                    $this->item->name,
+                    $this->item->correction_due_date === null ? '' : ' paling lambat '.$this->item->correction_due_date->locale('id')->translatedFormat('j F Y'),
+                ),
         ];
     }
 }

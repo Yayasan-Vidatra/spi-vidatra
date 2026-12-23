@@ -14,12 +14,14 @@ use App\Notifications\AuditHeadHashReport;
 use App\Notifications\DocumentRequestDueDateChanged;
 use App\Notifications\DocumentRequestDueSoon;
 use App\Notifications\DocumentRequestDueToday;
+use App\Notifications\DocumentRequestEscalationResolved;
 use App\Notifications\DocumentRequestReceived;
 use App\Notifications\FollowUpEscalated;
 use App\Notifications\FollowUpEscalationResolved;
 use App\Notifications\GoogleAdminLogReviewDue;
 use App\Notifications\LogHashRecipientsChangeNotice;
 use App\Notifications\PicWithoutDivision;
+use App\Notifications\RequestItemCorrectionDue;
 use App\Notifications\RequestItemEscalationResolved;
 use App\Notifications\RequestItemInfected;
 use App\Notifications\RequestItemReviewed;
@@ -51,12 +53,14 @@ class StaleNotifications
         DocumentRequestDueDateChanged::class => [RoleSlug::PicUnit],
         DocumentRequestDueSoon::class => [RoleSlug::PicUnit],
         DocumentRequestDueToday::class => [RoleSlug::PicUnit],
+        DocumentRequestEscalationResolved::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi, RoleSlug::AuditorSpi],
         DocumentRequestReceived::class => [RoleSlug::PicUnit],
         FollowUpEscalated::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi],
         FollowUpEscalationResolved::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi, RoleSlug::AuditorSpi],
         GoogleAdminLogReviewDue::class => [RoleSlug::DewanPengawas],
         LogHashRecipientsChangeNotice::class => null,
         PicWithoutDivision::class => [RoleSlug::KepalaSpi],
+        RequestItemCorrectionDue::class => [RoleSlug::PicUnit],
         RequestItemEscalationResolved::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi, RoleSlug::AuditorSpi],
         RequestItemInfected::class => [RoleSlug::PicUnit],
         RequestItemReviewed::class => [RoleSlug::PicUnit],
@@ -77,6 +81,7 @@ class StaleNotifications
         DocumentRequestDueSoon::class,
         DocumentRequestDueToday::class,
         DocumentRequestReceived::class,
+        RequestItemCorrectionDue::class,
         RequestItemInfected::class,
         RequestItemReviewed::class,
     ];

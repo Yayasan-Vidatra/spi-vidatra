@@ -15,7 +15,7 @@ import Modal from '../../components/Modal';
 import PageHeader from '../../components/PageHeader';
 import RequestItemCard from '../../components/RequestItemCard';
 import RequestItemStatusBadge from '../../components/RequestItemStatusBadge';
-import { ReviewForm, ReviewNotes } from '../../components/RequestReview';
+import { ReopenForm, ReviewForm, ReviewNotes } from '../../components/RequestReview';
 import ScanStatusBadge from '../../components/ScanStatusBadge';
 import AppLayout from '../../layouts/AppLayout';
 
@@ -26,6 +26,19 @@ function RowAction({ children, danger = false, ...props }) {
         <button type="button" className={`min-h-8 cursor-pointer text-isi font-medium hover:underline ${danger ? 'text-bahaya' : 'text-aksen-tua'}`} {...props}>
             {children}
         </button>
+    );
+}
+
+/**
+ * Nama berkas dengan tautan ke halamannya; tanpa tautan bila isinya tidak boleh dibuka.
+ */
+function FileName({ file, className = '' }) {
+    return file.url ? (
+        <Link href={file.url} className={`tautan font-medium break-all ${className}`}>
+            {file.name}
+        </Link>
+    ) : (
+        <span className={`font-medium break-all ${className}`}>{file.name}</span>
     );
 }
 
@@ -60,7 +73,7 @@ function ItemUpload({ roomUrl, item, maxSizeMb }) {
 /**
  * Daftar dokumen yang diminta dengan status dan tombol unggah masing-masing (US-43).
  */
-function RequestedItems({ items, isInFolder, roomUrl, maxSizeMb, onReview }) {
+function RequestedItems({ items, isInFolder, roomUrl, maxSizeMb, onAction }) {
     return (
         <section aria-labelledby="dokumen-diminta" className="flex flex-col gap-4">
             <h2 id="dokumen-diminta" className="text-judul font-semibold">
@@ -76,9 +89,7 @@ function RequestedItems({ items, isInFolder, roomUrl, maxSizeMb, onReview }) {
                     >
                         {item.file && (
                             <div className="flex flex-wrap items-center gap-2 text-isi">
-                                <Link href={`/berkas/${item.file.id}`} className="tautan font-medium break-all">
-                                    {item.file.name}
-                                </Link>
+                                <FileName file={item.file} />
                                 <span className="text-teks-2">
                                     v{item.file.version_number} · {item.file.uploader} · {formatDateTime(item.submitted_at)}
                                 </span>
@@ -97,8 +108,13 @@ function RequestedItems({ items, isInFolder, roomUrl, maxSizeMb, onReview }) {
                         {item.evidence_copy_pending && <p className="text-isi text-peringatan">Salinan ke 04 tertunda. Sistem mencoba ulang secara otomatis.</p>}
                         {item.is_locked && <p className="text-isi text-teks-2">Dokumen sudah diterima SPI dan tidak bisa diganti.</p>}
                         {item.can_review && (
-                            <Button size="sm" className="self-start" onClick={() => onReview(item)}>
+                            <Button size="sm" className="self-start" onClick={() => onAction('review', item)}>
                                 Periksa
+                            </Button>
+                        )}
+                        {item.can_reopen && (
+                            <Button size="sm" variant="secondary" className="self-start" aria-label={`Buka lagi ${item.name}`} onClick={() => onAction('reopen', item)}>
+                                Buka lagi
                             </Button>
                         )}
                         {item.can_upload && <ItemUpload roomUrl={roomUrl} item={item} maxSizeMb={maxSizeMb} />}
@@ -146,9 +162,7 @@ function FileRow({ file, onAction }) {
         <li className="flex flex-col gap-2 px-6 py-3.5 max-md:px-4">
             <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
                 <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
-                    <Link href={`/berkas/${file.id}`} className="tautan text-isi font-medium break-all">
-                        {file.name}
-                    </Link>
+                    <FileName file={file} className="text-isi" />
                     <span className="text-ket text-teks-3">
                         v{file.version_number} · {formatBytes(file.size)} · {file.uploader} · {formatDateTime(file.uploaded_at)}
                     </span>
@@ -164,6 +178,11 @@ function FileRow({ file, onAction }) {
                 {item?.can_review && (
                     <RowAction aria-label={`Periksa ${file.name}`} onClick={() => onAction('review', item)}>
                         Periksa
+                    </RowAction>
+                )}
+                {item?.can_reopen && (
+                    <RowAction aria-label={`Buka lagi ${file.name}`} onClick={() => onAction('reopen', item)}>
+                        Buka lagi
                     </RowAction>
                 )}
                 {file.can.tidy && (
@@ -229,7 +248,7 @@ const stemOf = (name) => name.replace(/\.[^.]+$/, '');
 /**
  * Satu dialog untuk semua tindakan folder dan berkas; `dialog` berisi `{ type, target }`.
  */
-function ActionDialog({ dialog, folder, roomUrl, divisionFolders, maxNoteLength, onDone }) {
+function ActionDialog({ dialog, folder, room, roomUrl, divisionFolders, reopenRules, maxNoteLength, onDone }) {
     const { type, target } = dialog ?? {};
     const { childrenByParent, ordered } = folderTree(divisionFolders);
     const allTargets = ordered.map((entry) => entry.folder).filter((entry) => entry.id !== folder?.id);
@@ -308,6 +327,20 @@ function ActionDialog({ dialog, folder, roomUrl, divisionFolders, maxNoteLength,
             title: `Periksa ${target?.name}`,
             body: <ReviewForm roomUrl={roomUrl} item={target} maxNoteLength={maxNoteLength} onDone={onDone} />,
         }),
+        reopen: () => ({
+            title: `Buka lagi ${target?.name}`,
+            body: <ReopenForm roomUrl={roomUrl} item={target} {...reopenRules} maxNoteLength={maxNoteLength} onDone={onDone} />,
+        }),
+        complete: () => ({
+            title: 'Tandai unit selesai?',
+            body: (
+                <DialogForm action={`${roomUrl}/selesai`} method="post" submitLabel="Ya, tandai selesai" onDone={onDone}>
+                    <p className="text-isi text-teks-2">
+                        {room.unit} dianggap sudah memenuhi permintaan ini. Pengingat dan eskalasinya berhenti. Tandai hanya bila unggahannya sudah lengkap.
+                    </p>
+                </DialogForm>
+            ),
+        }),
     };
     const current = dialog ? dialogs[type]() : null;
 
@@ -321,7 +354,7 @@ function ActionDialog({ dialog, folder, roomUrl, divisionFolders, maxNoteLength,
 /**
  * H-17 ruang satu unit (US-39 sampai US-44): daftar dokumen yang diminta, folder bidang, lalu isi folder.
  */
-export default function Ruang({ batch, room, isTeam, items, folder, breadcrumb, subfolders, files, divisionFolders, uploadRules, maxNoteLength }) {
+export default function Ruang({ batch, room, isUnitView, items, folder, breadcrumb, subfolders, files, divisionFolders, uploadRules, maxNoteLength, today, holidays }) {
     const [dialog, setDialog] = useState(null);
     const roomUrl = `/permintaan-dokumen/${batch.id}/ruang/${room.id}`;
     const openDialog = (type, target = null) => setDialog({ type, target });
@@ -330,7 +363,7 @@ export default function Ruang({ batch, room, isTeam, items, folder, breadcrumb, 
 
     const trail = [
         { label: 'Permintaan Dokumen', href: '/permintaan-dokumen' },
-        { label: batch.name, href: isTeam ? `/permintaan-dokumen/${batch.id}` : undefined },
+        { label: batch.name, href: isUnitView ? undefined : `/permintaan-dokumen/${batch.id}` },
         { label: room.unit, href: folder ? roomUrl : undefined },
         ...breadcrumb.map((entry, index) => ({ label: entry.name, href: index < breadcrumb.length - 1 ? `${roomUrl}/folder/${entry.id}` : undefined })),
     ];
@@ -370,6 +403,13 @@ export default function Ruang({ batch, room, isTeam, items, folder, breadcrumb, 
                         {!folder && batch.description && <span className="mt-1 block whitespace-pre-line">{batch.description}</span>}
                     </>
                 }
+                actions={
+                    room.can_complete && (
+                        <Button variant="secondary" onClick={() => openDialog('complete')}>
+                            Tandai unit selesai
+                        </Button>
+                    )
+                }
             />
 
             {batch.is_read_only && (
@@ -379,7 +419,7 @@ export default function Ruang({ batch, room, isTeam, items, folder, breadcrumb, 
             )}
 
             {items.length > 0 && (
-                <RequestedItems items={items} isInFolder={folder !== null} roomUrl={roomUrl} maxSizeMb={uploadRules.max_size_mb} onReview={(item) => openDialog('review', item)} />
+                <RequestedItems items={items} isInFolder={folder !== null} roomUrl={roomUrl} maxSizeMb={uploadRules.max_size_mb} onAction={openDialog} />
             )}
 
             <Card>
@@ -407,7 +447,16 @@ export default function Ruang({ batch, room, isTeam, items, folder, breadcrumb, 
                 )}
             </Card>
 
-            <ActionDialog dialog={dialog} folder={folder} roomUrl={roomUrl} divisionFolders={divisionFolders} maxNoteLength={maxNoteLength} onDone={() => setDialog(null)} />
+            <ActionDialog
+                dialog={dialog}
+                folder={folder}
+                room={room}
+                roomUrl={roomUrl}
+                divisionFolders={divisionFolders}
+                reopenRules={{ needsDueDate: batch.is_past_due, today, holidays }}
+                maxNoteLength={maxNoteLength}
+                onDone={() => setDialog(null)}
+            />
         </AppLayout>
     );
 }

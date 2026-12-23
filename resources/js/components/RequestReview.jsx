@@ -1,7 +1,9 @@
 import { Form } from '@inertiajs/react';
+import { useState } from 'react';
 import Alert from './Alert';
 import Button from './Button';
-import Field, { Radio, Textarea } from './Field';
+import DueDateWarning from './DueDateWarning';
+import Field, { Input, Radio, Textarea } from './Field';
 import { formatDateTime } from './fileFormat';
 
 /**
@@ -44,11 +46,55 @@ export function ReviewForm({ roomUrl, item, maxNoteLength, onDone }) {
 }
 
 /**
- * Catatan sistem dan catatan auditor satu dokumen.
+ * Membuka lagi dokumen yang sudah Diterima (US-45). Bila tenggat permintaan sudah lewat, dokumennya butuh tenggat perbaikan.
+ */
+export function ReopenForm({ roomUrl, item, needsDueDate, today, holidays, maxNoteLength, onDone }) {
+    const [dueDate, setDueDate] = useState('');
+
+    return (
+        <Form action={`${roomUrl}/dokumen/${item.id}/buka-lagi`} method="post" options={{ preserveScroll: true }} onSuccess={onDone}>
+            {({ errors, processing }) => (
+                <fieldset disabled={processing} className="flex min-w-0 flex-col gap-3">
+                    <legend className="sr-only">Buka lagi</legend>
+                    <p className="text-isi text-teks-2">
+                        Statusnya menjadi Perlu Perbaikan dan unit bisa mengunggah versi baru. Versi yang sudah diterima tetap tersimpan.
+                    </p>
+                    <Field label="Alasan (wajib, dikirim ke unit)" error={errors.reason}>
+                        <Textarea name="reason" rows={3} maxLength={maxNoteLength} />
+                    </Field>
+                    {needsDueDate && (
+                        <>
+                            <Field label="Tenggat perbaikan" hint="Tenggat permintaan sudah lewat, jadi dokumen ini butuh tenggat sendiri." error={errors.correction_due_date}>
+                                <Input name="correction_due_date" type="date" min={today} onChange={(event) => setDueDate(event.target.value)} />
+                            </Field>
+                            <DueDateWarning date={dueDate} holidays={holidays} />
+                        </>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                        <Button type="submit" size="sm">
+                            Buka lagi
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={onDone}>
+                            Batal
+                        </Button>
+                    </div>
+                </fieldset>
+            )}
+        </Form>
+    );
+}
+
+/**
+ * Catatan sistem dan catatan auditor satu dokumen, beserta tenggat perbaikannya bila dibuka lagi.
  */
 export function ReviewNotes({ item }) {
     return (
         <>
+            {item.correction_due_date && !item.is_locked && (
+                <p className="text-isi text-teks-2">
+                    Tenggat perbaikan <span className="font-medium">{item.correction_due_date}</span>
+                </p>
+            )}
             {item.system_note && (
                 <Alert role="note" className="text-isi">
                     <span className="font-medium">Catatan sistem:</span> {item.system_note}

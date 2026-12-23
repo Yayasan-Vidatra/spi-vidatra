@@ -6,6 +6,7 @@ use App\Enums\AuditAction;
 use App\Enums\DocumentRequestStatus;
 use App\Models\DocumentRequest;
 use App\Models\RequestBatch;
+use App\Models\RequestItem;
 use App\Models\User;
 use App\Notifications\DocumentRequestDueDateChanged;
 use App\Services\AuditLogger;
@@ -16,8 +17,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Mengubah tenggat permintaan untuk semua unitnya (US-18). Penanda pengingat H-3 dan hari-H dikosongkan agar pengingat
- * untuk tenggat baru bisa terkirim, dan waktu perubahan dicatat untuk aturan H-3. Eskalasi yang sudah terkirim tidak
- * disentuh. Perubahan dan alasannya dicatat di log; unit yang belum selesai diberi tahu setelah commit.
+ * untuk tenggat baru bisa terkirim, dan waktu perubahan dicatat untuk aturan H-3. Tenggat perbaikan (US-45) yang tidak lebih
+ * lambat dari tenggat baru tidak berlaku lagi. Eskalasi yang sudah terkirim tidak disentuh. Perubahan dan alasannya dicatat di log; unit yang belum selesai diberi tahu setelah commit.
  */
 class ChangeRequestBatchDueDate
 {
@@ -42,6 +43,10 @@ class ChangeRequestBatchDueDate
                 'due_soon_reminded_at' => null,
                 'due_today_reminded_at' => null,
             ]);
+            RequestItem::query()
+                ->whereIn('document_request_id', $locked->documentRequests()->select('id'))
+                ->whereDate('correction_due_date', '<=', $dueDate)
+                ->update(['correction_due_date' => null]);
 
             $this->auditLogger->record(AuditAction::DocumentRequestDueDateChanged, $locked, [
                 'request' => $locked->name,

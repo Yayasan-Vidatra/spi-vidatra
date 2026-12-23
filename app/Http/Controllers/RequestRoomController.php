@@ -2,16 +2,19 @@
 
 namespace App\Http\Controllers;
 
+use App\Enums\Classification;
 use App\Enums\RequestItemStatus;
 use App\Http\Requests\ReviewRequestItemRequest;
 use App\Models\DocumentRequest;
 use App\Models\File;
 use App\Models\Folder;
+use App\Models\Holiday;
 use App\Models\RequestBatch;
 use App\Models\RequestItem;
 use App\Models\UnitDivision;
 use App\Models\User;
 use App\Services\FolderFileList;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -38,7 +41,7 @@ class RequestRoomController extends Controller
     {
         $documentRequest->setRelation('batch', $batch);
         $folder->setRelation('documentRequest', $documentRequest);
-        Gate::authorize('view', $folder);
+        Gate::authorize('browse', $folder);
         abort_if($folder->isArchived() || $folder->unit_division_id === null, 404);
 
         return $this->render($request->user(), $documentRequest, $folder);
@@ -49,8 +52,9 @@ class RequestRoomController extends Controller
         $batch = $documentRequest->batch;
         $documentRequest->load(['unit', 'folder', 'divisions']);
         $isTeam = $user->can('viewAsTeam', $documentRequest);
+        $isReader = ! $isTeam && $user->can('viewAsReader', $documentRequest);
         $folders = $this->visibleFolders($documentRequest, $user);
-        $divisions = $documentRequest->divisions->filter(fn (UnitDivision $division): bool => $isTeam
+        $divisions = $documentRequest->divisions->filter(fn (UnitDivision $division): bool => $isTeam || $isReader
             || Gate::forUser($user)->allows('representDivision', [$documentRequest, $division->id]));
         $itemDivisionIds = $currentFolder === null ? $divisions->modelKeys() : [$currentFolder->unit_division_id];
 
@@ -68,15 +72,21 @@ class RequestRoomController extends Controller
                 'unit' => $documentRequest->unit->name,
                 'status' => $documentRequest->status->value,
                 'status_label' => $documentRequest->status->label(),
+                'can_complete' => $user->can('complete', $documentRequest),
             ],
-            'isTeam' => $isTeam,
+            'isUnitView' => $user->isUnitPic(),
             'items' => $documentRequest->requestedItems()
                 ->whereIn('unit_division_id', $itemDivisionIds)
                 ->with(['division', 'file.currentVersion.uploader', 'reviewer', 'evidenceFile'])
                 ->orderBy('sort_order')
                 ->orderBy('id')
                 ->get()
-                ->map(fn (RequestItem $item): array => $this->itemData($item->setRelation('documentRequest', $documentRequest), $user, $isTeam, $folders)),
+                ->each(fn (RequestItem $item) => $item->setRelation('documentRequest', $documentRequest)
+                    ->file?->setRelation('folder', $folders->get($item->file->folder_id) ?? $item->file->folder))
+                // Nama berkas dokumen yang diminta sama dengan nama dokumennya, jadi yang Rahasia tidak ditampilkan ke pembaca.
+                ->reject(fn (RequestItem $item): bool => $isReader && $item->file !== null && $user->cannot('browse', $item->file))
+                ->map(fn (RequestItem $item): array => $this->itemData($item, $user, $isTeam))
+                ->values(),
             'folder' => $currentFolder === null ? null : $this->folderData($folders->get($currentFolder->id), $user),
             'breadcrumb' => $currentFolder === null ? [] : $this->breadcrumb($folders, $currentFolder),
             'subfolders' => $folders
@@ -91,6 +101,8 @@ class RequestRoomController extends Controller
                 ->values(),
             'uploadRules' => $this->folderFileList->uploadRules(),
             'maxNoteLength' => ReviewRequestItemRequest::MaxNoteLength,
+            'today' => now(config('app.business_timezone'))->toDateString(),
+            'holidays' => $isTeam ? Holiday::upcomingDescriptions() : [],
         ]);
     }
 
@@ -102,14 +114,20 @@ class RequestRoomController extends Controller
      */
     private function visibleFolders(DocumentRequest $documentRequest, User $user): Collection
     {
-        $folders = $documentRequest->folders()->whereNull('archived_at')->withCount('files')->orderBy('name')->get()->keyBy('id');
+        $folders = $documentRequest->folders()
+            ->whereNull('archived_at')
+            ->withCount(['files' => fn (Builder $files) => $files
+                ->when($user->isRequestReader(), fn (Builder $readable) => $readable->where('classification', '!=', Classification::Rahasia))])
+            ->orderBy('name')
+            ->get()
+            ->keyBy('id');
 
         foreach ($folders as $folder) {
             $folder->setRelation('documentRequest', $documentRequest);
             $folder->setRelation('parent', $folders->get($folder->parent_id));
         }
 
-        return $folders->filter(fn (Folder $folder): bool => $user->can('view', $folder));
+        return $folders->filter(fn (Folder $folder): bool => $user->can('browse', $folder));
     }
 
     /**
@@ -159,10 +177,11 @@ class RequestRoomController extends Controller
             ->orderBy('original_name')
             ->get()
             ->each(fn (File $file) => $file->setRelation('folder', $folder))
-            ->filter(fn (File $file): bool => $user->can('view', $file))
+            ->filter(fn (File $file): bool => $user->can('browse', $file))
             ->map(fn (File $file): array => [
                 'id' => $file->id,
                 'name' => $file->original_name,
+                'url' => $this->fileUrl($file, $user),
                 'classification' => $file->classification->value,
                 'classification_label' => $file->classification->label(),
                 'size' => $file->currentVersion->size,
@@ -186,13 +205,24 @@ class RequestRoomController extends Controller
     }
 
     /**
-     * @param  Collection<int, Folder>  $folders
+     * Halaman berkasnya: detail berkas, atau pembaca ber-watermark bagi Pengurus Yayasan. Kosong bila berkasnya hanya boleh
+     * dilihat namanya, misalnya berkas Office.
+     */
+    private function fileUrl(File $file, User $user): ?string
+    {
+        return match (true) {
+            $user->can('view', $file) => route('berkas.show', $file),
+            $user->can('readShared', $file) => route('dibagikan.baca', $file),
+            default => null,
+        };
+    }
+
+    /**
      * @return array<string, mixed>
      */
-    private function itemData(RequestItem $item, User $user, bool $isTeam, Collection $folders): array
+    private function itemData(RequestItem $item, User $user, bool $isTeam): array
     {
         $file = $item->file;
-        $file?->setRelation('folder', $folders->get($file->folder_id) ?? $file->folder);
 
         return [
             ...$this->reviewData($item, $user, $isTeam),
@@ -205,6 +235,7 @@ class RequestRoomController extends Controller
             'file' => $file === null ? null : [
                 'id' => $file->id,
                 'name' => $file->original_name,
+                'url' => $this->fileUrl($file, $user),
                 'version_number' => $file->currentVersion->version_number,
                 'uploader' => $file->currentVersion->uploader->name,
                 'scan_status' => $file->currentVersion->scan_status->value,
@@ -218,13 +249,15 @@ class RequestRoomController extends Controller
     }
 
     /**
-     * Status dan hasil periksa satu dokumen, untuk daftar dokumen dan daftar berkas. Nama pemeriksa hanya untuk tim SPI.
+     * Status dan hasil periksa satu dokumen, untuk daftar dokumen dan daftar berkas. Nama pemeriksa hanya untuk tim SPI, dan
+     * catatan hanya untuk tim SPI dan unitnya.
      *
      * @return array<string, mixed>
      */
     private function reviewData(RequestItem $item, User $user, bool $isTeam): array
     {
         $version = $item->file?->currentVersion;
+        $seesNotes = $isTeam || $user->isUnitPic();
 
         return [
             'id' => $item->id,
@@ -234,12 +267,14 @@ class RequestRoomController extends Controller
             'is_locked' => $item->status === RequestItemStatus::Diterima,
             'is_submitted_late' => $item->file !== null && $item->isSubmittedLate(),
             'submitted_at' => $item->submitted_at?->toIso8601String(),
-            'system_note' => $item->system_note,
-            'reviewer_note' => $item->reviewer_note,
+            'correction_due_date' => $item->correction_due_date?->toDateString(),
+            'system_note' => $seesNotes ? $item->system_note : null,
+            'reviewer_note' => $seesNotes ? $item->reviewer_note : null,
             'reviewer' => $isTeam ? $item->reviewer?->name : null,
             'reviewed_at' => $item->reviewed_at?->toIso8601String(),
             'version_id' => $version?->id,
             'can_review' => $user->can('review', $item),
+            'can_reopen' => $user->can('reopen', $item),
             'review_waits_for_scan' => $version !== null && ! $version->hasPassedScan(),
         ];
     }

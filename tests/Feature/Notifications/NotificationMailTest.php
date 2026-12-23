@@ -90,7 +90,9 @@ class NotificationMailTest extends TestCase
         $this->assertContains('FollowUpEscalationResolved', $checked);
         $this->assertContains('DocumentRequestDueSoon', $checked);
         $this->assertContains('DocumentRequestDueToday', $checked);
-        $this->assertCount(18, $checked);
+        $this->assertContains('DocumentRequestEscalationResolved', $checked);
+        $this->assertContains('RequestItemCorrectionDue', $checked);
+        $this->assertCount(20, $checked);
     }
 
     public function test_mail_repeats_the_in_app_message_with_a_link_in_an_indonesian_layout(): void
