@@ -206,6 +206,6 @@ class ReadOnlyFileControllerTest extends TestCase
         $this->assertCount(2, $pageUrls);
         $response->assertOk();
         $response->assertHeader('Content-Type', 'image/png');
-        $this->assertSame([], glob(storage_path('app/baca-saja/*')));
+        $this->assertSame([], glob(config('berkas.read_only.temporary_directory').'/*'));
     }
 }

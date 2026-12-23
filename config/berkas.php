@@ -150,6 +150,8 @@ return [
         // Gambar yang lebih lebar dari ini diperkecil sebelum diberi watermark.
         'max_image_width' => 2000,
         'font_path' => resource_path('fonts/DejaVuSans.ttf'),
+        // Salinan sementara yang sudah didekripsi; hanya ada selama halaman dirender.
+        'temporary_directory' => storage_path('app/baca-saja'),
     ],
 
 ];

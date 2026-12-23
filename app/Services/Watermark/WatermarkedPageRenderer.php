@@ -98,7 +98,7 @@ class WatermarkedPageRenderer
      */
     private function withTemporaryCopy(FileVersion $version, callable $callback): mixed
     {
-        $directory = storage_path('app/baca-saja');
+        $directory = config('berkas.read_only.temporary_directory');
 
         if (! is_dir($directory)) {
             mkdir($directory, 0700, true);
