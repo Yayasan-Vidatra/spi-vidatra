@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\DB;
  */
 class AccountChanges
 {
-    public function __construct(private AuditLogger $auditLogger, private StaleNotifications $staleNotifications) {}
+    public function __construct(private AuditLogger $auditLogger, private StaleNotifications $staleNotifications, private DivisionHolders $divisionHolders) {}
 
     /**
      * @param  list<RoleSlug>  $roleSlugs
@@ -62,7 +62,8 @@ class AccountChanges
 
     /**
      * Mengganti semua peran akun. Penanda Ketua dipindah: Ketua lama kehilangan penandanya, sehingga Ketua selalu satu.
-     * Akun yang tidak aktif diaktifkan kembali. Notifikasi yang tidak lagi berhak diterima peran barunya dihapus.
+     * Akun yang tidak aktif diaktifkan kembali. Notifikasi yang tidak lagi berhak diterima peran barunya dihapus,
+     * dan bidang PIC disesuaikan dengan unit barunya.
      *
      * @param  list<RoleSlug>  $roleSlugs
      */
@@ -89,6 +90,7 @@ class AccountChanges
                 'unit_id' => $user->unit_id,
                 'removed_notifications' => $this->staleNotifications->remove($user),
             ], $actor);
+            $this->divisionHolders->syncWithAccount($user, $actor);
         });
     }
 
@@ -111,7 +113,8 @@ class AccountChanges
     }
 
     /**
-     * Akun ditandai tidak aktif, semua perannya dicabut, semua sesinya dikeluarkan, dan semua notifikasinya dihapus.
+     * Akun ditandai tidak aktif, semua perannya dicabut, semua sesinya dikeluarkan, semua
+     * notifikasinya dihapus, dan semua bidangnya dilepas.
      */
     public function deactivate(User $user, ?User $actor = null, array $auditProperties = []): void
     {
@@ -124,6 +127,7 @@ class AccountChanges
             $removedNotifications = $this->staleNotifications->remove($user);
 
             $this->auditLogger->record(AuditAction::AccountDeactivated, $user, ['roles' => $before, 'ended_sessions' => $endedSessions, 'removed_notifications' => $removedNotifications, ...$auditProperties], $actor);
+            $this->divisionHolders->syncWithAccount($user, $actor);
         });
     }
 

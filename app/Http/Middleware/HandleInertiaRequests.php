@@ -11,6 +11,7 @@ use App\Models\File;
 use App\Models\Folder;
 use App\Models\Role;
 use App\Models\Share;
+use App\Models\UnitDivision;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -73,6 +74,7 @@ class HandleInertiaRequests extends Middleware
                     'viewSharedWithMe' => $user->can('viewSharedWithMe', Share::class),
                     'viewApprovals' => $user->can('viewApprovals', Share::class),
                     'viewAuditLog' => $user->can('viewAny', AuditLog::class),
+                    'manageDivisions' => $user->can('manage', UnitDivision::class),
                     'viewActiveSessions' => $user->can('viewAny', ActiveSession::class),
                 ],
             ],

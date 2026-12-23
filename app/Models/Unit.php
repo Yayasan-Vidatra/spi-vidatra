@@ -8,9 +8,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
- * Unit yayasan (SD YPVDP, SMP YPVDP, SMA YPVDP, Pelaksana Harian, Yayasan). Diisi UnitSeeder.
+ * Unit yayasan (SD YPVDP, SMP YPVDP, SMA YPVDP, Pelaksana Harian (Yayasan)). Diisi UnitSeeder.
  */
 #[Fillable(['code', 'name'])]
 class Unit extends Model
@@ -54,5 +55,40 @@ class Unit extends Model
     public function documentRequests(): HasMany
     {
         return $this->hasMany(DocumentRequest::class);
+    }
+
+    /**
+     * @return HasMany<UnitDivision, $this>
+     */
+    public function divisions(): HasMany
+    {
+        return $this->hasMany(UnitDivision::class);
+    }
+
+    /**
+     * Bidang bawaan yang pemegangnya kepala unit (US-37).
+     *
+     * @return HasOne<UnitDivision, $this>
+     */
+    public function headDivision(): HasOne
+    {
+        return $this->hasOne(UnitDivision::class)->where('is_head', true);
+    }
+
+    /**
+     * Bidang bawaan unit baru (PRD r3 M8); bidang pertama milik kepala unit. Unit yang ditambah di panel hanya mendapat
+     * bidang kepala unit.
+     */
+    public function addDefaultDivisions(): void
+    {
+        $names = match ($this->code) {
+            'SD', 'SMP', 'SMA' => ['Kepala Sekolah', 'Sarpras', 'Pendidikan', 'Bendahara'],
+            'PH' => ['Ketua Harian', 'Sarpras', 'Pendidikan', 'Keuangan'],
+            default => ['Kepala Unit'],
+        };
+
+        foreach ($names as $index => $name) {
+            $this->divisions()->create(['name' => $name, 'is_head' => $index === 0]);
+        }
     }
 }

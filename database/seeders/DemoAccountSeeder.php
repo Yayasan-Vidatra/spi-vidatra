@@ -8,6 +8,7 @@ use App\Models\Role;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\AuditLogger;
+use App\Services\DivisionHolders;
 use App\Services\StaleNotifications;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -28,7 +29,7 @@ use RuntimeException;
  */
 class DemoAccountSeeder extends Seeder
 {
-    public function __construct(private AuditLogger $auditLogger, private StaleNotifications $staleNotifications) {}
+    public function __construct(private AuditLogger $auditLogger, private StaleNotifications $staleNotifications, private DivisionHolders $divisionHolders) {}
 
     /**
      * Run the database seeds.
@@ -245,6 +246,8 @@ class DemoAccountSeeder extends Seeder
                     ...$context,
                 ]);
             }
+
+            $this->divisionHolders->syncWithAccount($user);
 
             $this->command?->info("{$email} ditetapkan sebagai {$roleLabel}{$unitLabel}.");
         });

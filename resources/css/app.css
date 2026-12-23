@@ -75,6 +75,11 @@
         font-family: var(--font-sans);
         line-height: normal;
     }
+
+    /* Elemen yang mendapat fokus keyboard tidak tergulir ke balik pesan yang menempel di atas (AppLayout). */
+    html:has([data-pesan-flash]) {
+        scroll-padding-top: 96px;
+    }
 }
 
 /* Tautan di dalam isi halaman. Navigasi dan tombol memakai gayanya sendiri. */

@@ -24,4 +24,21 @@ return [
 
     'dewan_pengawas_operasional' => true,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Kepala SPI mengatur bidang PIC
+    |--------------------------------------------------------------------------
+    |
+    | Menunggu persetujuan pimpinan (PRD r3 A-7); tetap false di server sampai
+    | disetujui.
+    |
+    | true:  halaman Bidang PIC terbuka untuk Kepala SPI. PIC baru tidak
+    |        mendapat bidang otomatis, dan Kepala SPI diberi tahu.
+    | false: halaman dan menunya tertutup. PIC baru otomatis memegang bidang
+    |        kepala unit di unitnya.
+    |
+    */
+
+    'kepala_spi_atur_bidang' => (bool) env('KEPALA_SPI_ATUR_BIDANG', false),
+
 ];

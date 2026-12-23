@@ -10,6 +10,7 @@ use App\Models\Unit;
 use App\Models\User;
 use App\Services\AccountChanges;
 use App\Services\AuditLogger;
+use App\Services\DivisionHolders;
 use App\Services\SensitiveActionAlerts;
 use App\Services\StaleNotifications;
 use Illuminate\Console\Attributes\Description;
@@ -223,6 +224,7 @@ class ImportInitialAccounts extends Command
             'unit_id' => $user->unit_id,
             'removed_notifications' => $staleNotifications->remove($user),
         ]);
+        app(DivisionHolders::class)->syncWithAccount($user);
 
         return "{$user->name} ({$user->email}, {$account['role']->value}".($account['unit'] === null ? '' : ", {$account['unit']->code}").')';
     }

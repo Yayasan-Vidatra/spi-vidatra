@@ -1,6 +1,6 @@
 # Folder Kerja SPI Vidatra
 
-Ruang kerja dokumen tertutup untuk Satuan Pengawas Internal (SPI) Yayasan Vidatra, di `spi.vidatra.sch.id`. Dipakai untuk menyimpan dokumen penugasan audit, meminta dokumen ke unit (SD YPVDP, SMP YPVDP, SMA YPVDP, Pelaksana Harian), membagikan laporan sesuai peran, dan mencatat setiap akses di log audit.
+Ruang kerja dokumen tertutup untuk Satuan Pengawas Internal (SPI) Yayasan Vidatra, di `spi.vidatra.sch.id`. Dipakai untuk menyimpan dokumen penugasan audit, meminta dokumen ke unit (SD YPVDP, SMP YPVDP, SMA YPVDP, Pelaksana Harian (Yayasan)), membagikan laporan sesuai peran, dan mencatat setiap akses di log audit.
 
 Login hanya dengan akun Google Workspace `@vidatra.sch.id`.
 
@@ -849,6 +849,7 @@ Skrip berjalan sebagai `spi` tanpa sudo dan tanpa reload PHP-FPM: mode pemelihar
 
 - Peran: `updateOrCreate` per slug. Peran dan kewajiban 2FA-nya hanya diatur di seeder, tidak bisa diubah dari panel.
 - Unit, templat subfolder, dan pernyataan kerahasiaan: hanya diisi bila tabelnya masih kosong, karena ketiganya diubah (dan unit serta templat bisa dihapus) di H-13.
+- Bidang bawaan per unit: hanya dibuat untuk unit yang belum punya bidang, karena bidang diganti nama dan dihapus di halaman Bidang PIC (H-18).
 - Hari libur: hanya diisi untuk tahun yang belum punya satu pun hari libur. Tahun baru yang ditambahkan ke `HolidaySeeder` ikut masuk, tetapi hari libur tahun berjalan yang diubah atau dihapus di H-13 tidak dimunculkan lagi.
 - Folder umum ("Regulasi dan Pedoman", "Templat"): dibuat bila folder tingkat atas bernama itu belum ada.
 
@@ -1174,6 +1175,13 @@ Laporan uji coba (sebelum) dan laporan akhir (sesudah) dicetak dan **ditandatang
   - **Sekali per instalasi, sebelum peluncuran:** ditolak bila log audit sudah memuat ringkasan `akun.impor_awal`, atau sudah ada pengguna aktif dengan peran selain Super Admin, Ketua Dewan Pengawas, dan Kepala SPI (dengan atau tanpa Auditor SPI). Log audit hanya bisa ditambah dan berantai hash, jadi penanda ini tidak bisa dihapus tanpa terdeteksi.
   - Setiap akun tercatat di log audit (pelaku Sistem, sumber `akun:impor-awal`, penyetuju, dokumen) beserta satu baris ringkasan, dan satu peringatan berisi daftar akun dikirim ke Dewan Pengawas dan tim SPI (US-23).
   - Setelah impor, semua perubahan peran kembali lewat Super Admin dan persetujuan Dewan Pengawas di H-09.
+
+### Bidang PIC (US-35, PRD r3 A-7)
+
+`KEPALA_SPI_ATUR_BIDANG` di `.env` membuka halaman Bidang PIC untuk Kepala SPI. `.env.example` mengisinya `true` untuk lokal; di server nilainya `false` (diisi `install.sh`, dan juga bawaan bila barisnya tidak ada) **sampai pimpinan menyetujuinya**.
+
+- `false`: halaman dan menunya tertutup, dan PIC baru otomatis memegang bidang kepala unit di unitnya.
+- `true`: PIC baru tidak mendapat bidang otomatis, dan Kepala SPI diberi tahu untuk memilihkannya.
 
 ### Urutan peluncuran
 

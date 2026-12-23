@@ -19,6 +19,7 @@ use App\Notifications\FollowUpEscalated;
 use App\Notifications\FollowUpEscalationResolved;
 use App\Notifications\GoogleAdminLogReviewDue;
 use App\Notifications\LogHashRecipientsChangeNotice;
+use App\Notifications\PicWithoutDivision;
 use App\Notifications\RequestItemEscalationResolved;
 use App\Notifications\RequestItemInfected;
 use App\Notifications\RequestItemReviewed;
@@ -55,6 +56,7 @@ class StaleNotifications
         FollowUpEscalationResolved::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi, RoleSlug::AuditorSpi],
         GoogleAdminLogReviewDue::class => [RoleSlug::DewanPengawas],
         LogHashRecipientsChangeNotice::class => null,
+        PicWithoutDivision::class => [RoleSlug::KepalaSpi],
         RequestItemEscalationResolved::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi, RoleSlug::AuditorSpi],
         RequestItemInfected::class => [RoleSlug::PicUnit],
         RequestItemReviewed::class => [RoleSlug::PicUnit],

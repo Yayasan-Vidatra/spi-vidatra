@@ -24,7 +24,7 @@ class DatabaseSeederTest extends TestCase
     {
         $this->seed();
         Unit::query()->where('code', 'SD')->update(['name' => 'SD Vidatra']);
-        Unit::query()->where('code', 'YYS')->delete();
+        Unit::query()->where('code', 'PH')->delete();
         FolderTemplate::query()->where('sort_order', 7)->delete();
         FolderTemplate::query()->where('sort_order', 1)->update(['name' => '01 Persiapan']);
         Holiday::query()->whereDate('date', '2027-12-24')->delete();
@@ -34,7 +34,7 @@ class DatabaseSeederTest extends TestCase
         $this->seed();
 
         $this->assertSame('SD Vidatra', Unit::query()->where('code', 'SD')->value('name'));
-        $this->assertFalse(Unit::query()->where('code', 'YYS')->exists());
+        $this->assertFalse(Unit::query()->where('code', 'PH')->exists());
         $this->assertSame(6, FolderTemplate::query()->count());
         $this->assertSame('01 Persiapan', FolderTemplate::query()->where('sort_order', 1)->value('name'));
         $this->assertFalse(Holiday::query()->whereDate('date', '2027-12-24')->exists());
@@ -43,6 +43,26 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame(2, ConfidentialityStatement::query()->count());
         $this->assertSame(7, Role::query()->count());
         $this->assertSame(2, Folder::query()->whereNull('assignment_id')->whereNull('parent_id')->count());
+    }
+
+    public function test_fills_default_divisions_once_and_keeps_changes_made_by_kepala_spi(): void
+    {
+        $this->seed();
+        $unit = Unit::query()->where('code', 'PH')->sole();
+        $this->assertSame(['Ketua Harian', 'Sarpras', 'Pendidikan', 'Keuangan'], $unit->divisions()->orderBy('id')->pluck('name')->all());
+        $this->assertSame(['Ketua Harian'], $unit->divisions()->where('is_head', true)->pluck('name')->all());
+        $unit->divisions()->where('name', 'Sarpras')->update(['name' => 'Sarana']);
+        $unit->divisions()->where('name', 'Keuangan')->delete();
+
+        $this->seed();
+
+        $this->assertSame(['Ketua Harian', 'Sarana', 'Pendidikan'], $unit->divisions()->orderBy('id')->pluck('name')->all());
+        foreach (['SD', 'SMP', 'SMA'] as $code) {
+            $this->assertSame(
+                ['Kepala Sekolah', 'Sarpras', 'Pendidikan', 'Bendahara'],
+                Unit::query()->where('code', $code)->sole()->divisions()->orderBy('id')->pluck('name')->all(),
+            );
+        }
     }
 
     public function test_fills_holidays_for_a_year_that_has_none(): void

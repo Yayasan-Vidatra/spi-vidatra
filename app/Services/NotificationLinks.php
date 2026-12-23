@@ -6,6 +6,7 @@ use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\DocumentRequest;
 use App\Models\Share;
+use App\Models\UnitDivision;
 use App\Models\User;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
@@ -36,6 +37,7 @@ class NotificationLinks
                 $notification->id => match (true) {
                     isset($notification->data['share_id']), isset($notification->data['approval_request_id']) => $this->approvalOrSharingUrl($user),
                     isset($notification->data['audit_log_page']) => $user->can('viewAny', AuditLog::class) ? route('log-audit.index') : null,
+                    isset($notification->data['division_page']) => $user->can('manage', UnitDivision::class) ? route('bidang-pic.index') : null,
                     isset($notification->data['document_request_id']) => $this->requestUrl($user, $documentRequests->get($notification->data['document_request_id'])),
                     default => $this->assignmentUrl($user, $assignments->get($notification->data['assignment_id'] ?? null)),
                 },

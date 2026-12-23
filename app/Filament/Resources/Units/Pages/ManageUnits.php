@@ -8,6 +8,7 @@ use App\Models\Unit;
 use App\Services\AuditLogger;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
+use Illuminate\Support\Facades\DB;
 
 class ManageUnits extends ManageRecords
 {
@@ -18,12 +19,13 @@ class ManageUnits extends ManageRecords
         return [
             CreateAction::make()
                 ->label('Tambah unit')
-                ->using(function (array $data): Unit {
+                ->using(fn (array $data): Unit => DB::transaction(function () use ($data): Unit {
                     $unit = Unit::query()->create($data);
+                    $unit->addDefaultDivisions();
                     app(AuditLogger::class)->record(AuditAction::UnitCreated, $unit, $unit->only(['code', 'name']));
 
                     return $unit;
-                }),
+                })),
         ];
     }
 }

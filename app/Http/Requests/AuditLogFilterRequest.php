@@ -30,6 +30,7 @@ class AuditLogFilterRequest extends FormRequest
         'pengajuan' => 'Pengajuan',
         'pengguna' => 'Pengguna',
         'unit' => 'Unit',
+        'bidang' => 'Bidang PIC',
         'hari-libur' => 'Hari libur',
         'tindak-lanjut' => 'Tindak lanjut',
     ];

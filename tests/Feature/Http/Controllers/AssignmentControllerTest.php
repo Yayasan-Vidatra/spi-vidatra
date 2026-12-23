@@ -281,7 +281,7 @@ class AssignmentControllerTest extends TestCase
         $response->assertOk();
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Penugasan/Buat')
-            ->has('units', 5)
+            ->has('units', 4)
             ->has('auditors', 1)
             ->where('auditors.0.id', $auditor->id));
     }

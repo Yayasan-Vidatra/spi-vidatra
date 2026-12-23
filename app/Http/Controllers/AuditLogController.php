@@ -21,6 +21,7 @@ use App\Models\Holiday;
 use App\Models\RequestItem;
 use App\Models\Share;
 use App\Models\Unit;
+use App\Models\UnitDivision;
 use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\AuditLogStatus;
@@ -206,7 +207,7 @@ class AuditLogController extends Controller
             $subject instanceof RequestItem => $subject->name,
             $subject instanceof Share => $subject->shareable === null ? null : $subject->shareableName(),
             $subject instanceof ApprovalRequest => $subject->type->label(),
-            $subject instanceof Unit => $subject->name,
+            $subject instanceof Unit, $subject instanceof UnitDivision => $subject->name,
             $subject instanceof Holiday => $subject->label(),
             $subject instanceof FollowUp => $subject->label(),
             default => null,
@@ -214,11 +215,11 @@ class AuditLogController extends Controller
     }
 
     /**
-     * Nama dari rincian log untuk objek yang barisnya sudah dihapus (hari libur dan unit dihapus dari H-13).
+     * Nama dari rincian log untuk objek yang barisnya sudah dihapus (hari libur dan unit dihapus dari H-13, bidang dari H-18).
      */
     private static function deletedSubjectName(AuditLog $log): ?string
     {
-        return $log->properties['holiday'] ?? ($log->subject_type === 'unit' ? $log->properties['name'] ?? null : null);
+        return $log->properties['holiday'] ?? (in_array($log->subject_type, ['unit', 'bidang'], true) ? $log->properties['name'] ?? null : null);
     }
 
     /**

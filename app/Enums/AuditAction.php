@@ -37,6 +37,14 @@ enum AuditAction: string
     case UnitCreated = 'pengaturan.unit_dibuat';
     case UnitUpdated = 'pengaturan.unit_diubah';
     case UnitDeleted = 'pengaturan.unit_dihapus';
+    case UnitMerged = 'pengaturan.unit_digabung';
+    case DivisionCreated = 'bidang.dibuat';
+    case DivisionRenamed = 'bidang.diubah_nama';
+    case DivisionDeactivated = 'bidang.dinonaktifkan';
+    case DivisionActivated = 'bidang.diaktifkan';
+    case DivisionDeleted = 'bidang.dihapus';
+    case DivisionHolderAdded = 'bidang.pemegang_ditambah';
+    case DivisionHolderRemoved = 'bidang.pemegang_dilepas';
     case HolidayCreated = 'pengaturan.libur_ditambah';
     case HolidayUpdated = 'pengaturan.libur_diubah';
     case HolidayDeleted = 'pengaturan.libur_dihapus';
@@ -126,6 +134,14 @@ enum AuditAction: string
             self::UnitCreated => 'Menambah unit',
             self::UnitUpdated => 'Mengubah unit',
             self::UnitDeleted => 'Menghapus unit',
+            self::UnitMerged => 'Menggabungkan unit',
+            self::DivisionCreated => 'Menambah bidang',
+            self::DivisionRenamed => 'Mengganti nama bidang',
+            self::DivisionDeactivated => 'Menonaktifkan bidang',
+            self::DivisionActivated => 'Mengaktifkan bidang',
+            self::DivisionDeleted => 'Menghapus bidang',
+            self::DivisionHolderAdded => 'Menambah pemegang bidang',
+            self::DivisionHolderRemoved => 'Melepas pemegang bidang',
             self::HolidayCreated => 'Menambah hari libur',
             self::HolidayUpdated => 'Mengubah hari libur',
             self::HolidayDeleted => 'Menghapus hari libur',
@@ -191,6 +207,7 @@ enum AuditAction: string
             'akun' => 'Akun',
             'persetujuan' => 'Persetujuan',
             'pengaturan' => 'Pengaturan',
+            'bidang' => 'Bidang PIC',
             'penugasan' => 'Penugasan',
             'folder' => 'Folder',
             'berkas' => 'Berkas',
