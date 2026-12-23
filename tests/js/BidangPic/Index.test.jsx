@@ -61,4 +61,58 @@ describe('Bidang PIC', () => {
 
         expect(screen.getAllByRole('option', { hidden: true }).map((option) => option.textContent)).toEqual(['Pilih PIC', 'Budi (budi@vidatra.sch.id)']);
     });
+
+    const unitWithHolders = (headHolders, sarprasHolders, sarprasIsActive = true) =>
+        unitWith({
+            has_head: headHolders.length > 0,
+            divisions: [
+                { id: 10, name: 'Kepala Sekolah', is_head: true, is_active: true, holders: headHolders },
+                { id: 11, name: 'Sarpras', is_head: false, is_active: sarprasIsActive, holders: sarprasHolders },
+            ],
+        });
+    const openRelease = (unit, holder, division) => {
+        render(<Index units={[unit]} />);
+        fireEvent.click(screen.getByRole('button', { name: `Lepas ${holder} dari ${division}` }));
+    };
+    const noHeadWarning = 'SMP YPVDP tidak akan punya kepala unit.';
+    const noDivisionWarning = 'Rina tidak akan punya bidang aktif.';
+
+    it('Lepas meminta konfirmasi dulu, menyebut nama PIC, bidang, dan unitnya', () => {
+        openRelease(unitWithHolders([rina, budi], [rina]), 'Rina', 'Sarpras');
+
+        expect(screen.getByText('Rina tidak lagi memegang bidang Sarpras di SMP YPVDP.')).toBeTruthy();
+        expect(screen.getByText('Ya, lepas').closest('form').dataset.action).toBe('delete /bidang-pic/11/pemegang/7');
+        expect(screen.queryByText(noHeadWarning)).toBeNull();
+        expect(screen.queryByText(noDivisionWarning)).toBeNull();
+    });
+
+    it('memilih Batal menutup konfirmasi tanpa melepas', () => {
+        openRelease(unitWithHolders([rina], [rina]), 'Rina', 'Sarpras');
+
+        fireEvent.click(screen.getByText('Batal'));
+
+        expect(screen.queryByText('Ya, lepas')).toBeNull();
+        expect(within(rowOf('Sarpras')).getByText('Rina')).toBeTruthy();
+    });
+
+    it('memperingatkan bila satu-satunya kepala unit dilepas', () => {
+        openRelease(unitWithHolders([rina], [rina]), 'Rina', 'Kepala Sekolah');
+
+        expect(screen.getByText(noHeadWarning)).toBeTruthy();
+        expect(screen.queryByText(noDivisionWarning)).toBeNull();
+    });
+
+    it('memperingatkan bila satu-satunya bidang aktif PIC dilepas; bidang nonaktif tidak dihitung', () => {
+        openRelease(unitWithHolders([rina, budi], [rina], false), 'Rina', 'Kepala Sekolah');
+
+        expect(screen.getByText(noDivisionWarning)).toBeTruthy();
+        expect(screen.queryByText(noHeadWarning)).toBeNull();
+    });
+
+    it('menampilkan kedua peringatan bila keduanya berlaku', () => {
+        openRelease(unitWithHolders([rina], []), 'Rina', 'Kepala Sekolah');
+
+        expect(screen.getByText(noHeadWarning)).toBeTruthy();
+        expect(screen.getByText(noDivisionWarning)).toBeTruthy();
+    });
 });

@@ -36,7 +36,7 @@ function DialogForm({ action, method, submitLabel, danger = false, onClose, chil
     );
 }
 
-function DialogContent({ type, unit, division, onClose }) {
+function DialogContent({ type, unit, division, holder, onClose }) {
     if (type === 'tambah-bidang') {
         return (
             <DialogForm action="/bidang-pic" method="post" submitLabel="Tambah bidang" onClose={onClose}>
@@ -105,6 +105,22 @@ function DialogContent({ type, unit, division, onClose }) {
         );
     }
 
+    if (type === 'lepas') {
+        const isLastHead = division.is_head && division.holders.length === 1;
+        const activeDivisions = unit.divisions.filter((item) => item.is_active && item.holders.some((person) => person.id === holder.id));
+        const isLastActiveDivision = division.is_active && activeDivisions.length === 1;
+
+        return (
+            <DialogForm action={`${url}/pemegang/${holder.id}`} method="delete" submitLabel="Ya, lepas" danger onClose={onClose}>
+                <p className="text-isi leading-normal break-words text-teks-2">
+                    {holder.name} tidak lagi memegang bidang {division.name} di {unit.name}.
+                </p>
+                {isLastHead && <Alert tone="peringatan">{unit.name} tidak akan punya kepala unit.</Alert>}
+                {isLastActiveDivision && <Alert tone="peringatan">{holder.name} tidak akan punya bidang aktif.</Alert>}
+            </DialogForm>
+        );
+    }
+
     return (
         <DialogForm action={url} method="delete" submitLabel="Ya, hapus" danger onClose={onClose}>
             <p className="text-isi leading-normal text-teks-2">Bidang {division.name} dihapus dari {unit.name}. Tindakan ini tidak bisa dibatalkan.</p>
@@ -118,6 +134,7 @@ const dialogTitles = {
     'ganti-nama': (unit, division) => `Ganti nama ${division.name}`,
     nonaktifkan: (unit, division) => `Nonaktifkan ${division.name}`,
     hapus: (unit, division) => `Hapus ${division.name}`,
+    lepas: (unit, division, holder) => `Lepas ${holder.name}`,
 };
 
 function DivisionRow({ unit, division, onOpen }) {
@@ -141,13 +158,14 @@ function DivisionRow({ unit, division, onOpen }) {
                                 <span className="break-words">{holder.name}</span>
                                 <span className="text-ket break-all text-teks-3">{holder.email}</span>
                             </span>
-                            <Form action={`/bidang-pic/${division.id}/pemegang/${holder.id}`} method="delete" options={{ preserveScroll: true }}>
-                                {({ processing }) => (
-                                    <button type="submit" disabled={processing} aria-label={`Lepas ${holder.name} dari ${division.name}`} className={`${rowAction} text-bahaya`}>
-                                        Lepas
-                                    </button>
-                                )}
-                            </Form>
+                            <button
+                                type="button"
+                                aria-label={`Lepas ${holder.name} dari ${division.name}`}
+                                onClick={() => onOpen('lepas', unit, division, holder)}
+                                className={`${rowAction} text-bahaya`}
+                            >
+                                Lepas
+                            </button>
                         </li>
                     ))}
                 </ul>
@@ -217,7 +235,7 @@ function UnitWarnings({ unit }) {
  */
 export default function Index({ units }) {
     const [dialog, setDialog] = useState(null);
-    const open = (type, unit, division = null) => setDialog({ type, unit, division });
+    const open = (type, unit, division = null, holder = null) => setDialog({ type, unit, division, holder });
     const close = () => setDialog(null);
 
     return (
@@ -251,7 +269,7 @@ export default function Index({ units }) {
                 ))}
             </div>
 
-            <Modal open={dialog !== null} onClose={close} title={dialog ? dialogTitles[dialog.type](dialog.unit, dialog.division) : ''}>
+            <Modal open={dialog !== null} onClose={close} title={dialog ? dialogTitles[dialog.type](dialog.unit, dialog.division, dialog.holder) : ''}>
                 {dialog && <DialogContent {...dialog} onClose={close} />}
             </Modal>
         </AppLayout>
