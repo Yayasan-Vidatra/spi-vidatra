@@ -45,6 +45,26 @@ class DatabaseSeederTest extends TestCase
         $this->assertSame(2, Folder::query()->whereNull('assignment_id')->whereNull('parent_id')->count());
     }
 
+    public function test_fills_default_divisions_once_and_keeps_changes_made_by_kepala_spi(): void
+    {
+        $this->seed();
+        $unit = Unit::query()->where('code', 'PH')->sole();
+        $this->assertSame(['Ketua Harian', 'Sarpras', 'Pendidikan', 'Keuangan'], $unit->divisions()->orderBy('id')->pluck('name')->all());
+        $this->assertSame(['Ketua Harian'], $unit->divisions()->where('is_head', true)->pluck('name')->all());
+        $unit->divisions()->where('name', 'Sarpras')->update(['name' => 'Sarana']);
+        $unit->divisions()->where('name', 'Keuangan')->delete();
+
+        $this->seed();
+
+        $this->assertSame(['Ketua Harian', 'Sarana', 'Pendidikan'], $unit->divisions()->orderBy('id')->pluck('name')->all());
+        foreach (['SD', 'SMP', 'SMA'] as $code) {
+            $this->assertSame(
+                ['Kepala Sekolah', 'Sarpras', 'Pendidikan', 'Bendahara'],
+                Unit::query()->where('code', $code)->sole()->divisions()->orderBy('id')->pluck('name')->all(),
+            );
+        }
+    }
+
     public function test_fills_holidays_for_a_year_that_has_none(): void
     {
         Holiday::query()->delete();

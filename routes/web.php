@@ -32,6 +32,8 @@ use App\Http\Controllers\TrashController;
 use App\Http\Controllers\TwoFactorChallengeController;
 use App\Http\Controllers\TwoFactorRecoveryCodeController;
 use App\Http\Controllers\TwoFactorSetupController;
+use App\Http\Controllers\UnitDivisionController;
+use App\Http\Controllers\UnitDivisionHolderController;
 use App\Http\Controllers\UnitDocumentRequestController;
 use App\Http\Middleware\EnsureAccountHasAccess;
 use App\Http\Middleware\EnsureConfidentialityStatementAccepted;
@@ -157,6 +159,20 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
             Route::get('/log-audit/ekspor', [AuditLogController::class, 'export'])->middleware('throttle:berkas-unduh')->name('log-audit.ekspor');
             Route::post('/log-audit/verifikasi', [AuditLogController::class, 'verify'])->middleware('throttle:berkas-unduh')->name('log-audit.verifikasi');
             Route::post('/log-audit/tinjauan-google', [AuditLogController::class, 'storeGoogleReview'])->name('log-audit.tinjauan-google');
+
+            // H-18 Bidang PIC (US-35, US-36). Scoped binding: pengguna yang bukan pemegang bidang itu menghasilkan 404.
+            Route::prefix('bidang-pic')
+                ->whereNumber(['division', 'user'])
+                ->name('bidang-pic.')
+                ->scopeBindings()
+                ->group(function () {
+                    Route::get('/', [UnitDivisionController::class, 'index'])->name('index');
+                    Route::post('/', [UnitDivisionController::class, 'store'])->name('store');
+                    Route::patch('/{division}', [UnitDivisionController::class, 'update'])->name('update');
+                    Route::delete('/{division}', [UnitDivisionController::class, 'destroy'])->name('destroy');
+                    Route::post('/{division}/pemegang', [UnitDivisionHolderController::class, 'store'])->name('pemegang.store');
+                    Route::delete('/{division}/pemegang/{user}', [UnitDivisionHolderController::class, 'destroy'])->name('pemegang.destroy');
+                });
 
             // US-19: berbagi folder atau berkas dan H-10 Dibagikan kepada Saya.
             Route::post('/folder/{folder}/bagikan', [ShareController::class, 'storeForFolder'])->whereNumber('folder')->name('folder.bagikan');

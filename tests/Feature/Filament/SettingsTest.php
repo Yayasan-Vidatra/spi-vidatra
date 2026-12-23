@@ -74,6 +74,7 @@ class SettingsTest extends TestCase
             ->assertHasNoActionErrors();
 
         $this->assertSame('TK Vidatra', $unit->fresh()->name);
+        $this->assertSame(['Kepala Unit'], $unit->divisions()->where('is_head', true)->pluck('name')->all());
         $this->assertDatabaseHas('audit_logs', ['action' => AuditAction::UnitCreated->value, 'subject_type' => 'unit', 'subject_id' => $unit->id]);
         $this->assertEquals(['code' => 'TK', 'from' => 'TK YPVDP', 'to' => 'TK Vidatra'], AuditLog::query()->where('action', AuditAction::UnitUpdated)->sole()->properties);
     }

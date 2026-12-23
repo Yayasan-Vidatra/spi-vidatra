@@ -64,6 +64,25 @@ describe('BilahAtas', () => {
         expect(within(desktopNav).getAllByRole('link').map((link) => link.textContent)).toContain('Tempat Sampah');
     });
 
+    it('menampilkan Bidang PIC di menu Lainnya hanya bagi yang boleh mengaturnya', () => {
+        const kepalaSpi = { viewAssignments: true, viewAuditLog: true, viewGeneralFolders: true, searchFiles: true };
+        signIn({ ...kepalaSpi, manageDivisions: true });
+        render(<BilahAtas />);
+
+        const desktopNav = screen.getByRole('navigation', { name: 'Navigasi utama' });
+
+        expect(within(desktopNav).queryByRole('link', { name: 'Bidang PIC' })).toBeNull();
+        fireEvent.click(within(desktopNav).getByRole('button', { name: /Lainnya/ }));
+        expect(within(desktopNav).getByRole('link', { name: 'Bidang PIC' }).getAttribute('href')).toBe('/bidang-pic');
+
+        cleanup();
+        signIn({ ...kepalaSpi, manageDivisions: false });
+        render(<BilahAtas />);
+
+        expect(screen.queryByRole('button', { name: /Lainnya/ })).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Bidang PIC' })).toBeNull();
+    });
+
     it('tombol menu (di bawah 1024px) membuka drawer berisi semua item dan kolom cari, lalu Escape menutupnya', () => {
         render(<BilahAtas />);
 

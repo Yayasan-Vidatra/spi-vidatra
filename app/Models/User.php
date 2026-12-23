@@ -83,6 +83,16 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Bidang yang dipegang PIC di unitnya, termasuk yang nonaktif (US-35). Diubah lewat DivisionHolders.
+     *
+     * @return BelongsToMany<UnitDivision, $this>
+     */
+    public function divisions(): BelongsToMany
+    {
+        return $this->belongsToMany(UnitDivision::class)->withTimestamps();
+    }
+
+    /**
      * Pengajuan terakhir atas akun ini, untuk kolom status di H-12 (US-22).
      *
      * @return MorphOne<ApprovalRequest, $this>
@@ -156,6 +166,14 @@ class User extends Authenticatable implements FilamentUser
     public function isOversightChair(): bool
     {
         return $this->roles->contains(fn (Role $role): bool => $role->slug === RoleSlug::DewanPengawas && (bool) $role->pivot->is_chair);
+    }
+
+    /**
+     * Kepala unit, misalnya Kepala Sekolah atau Ketua Harian, mewakili semua bidang di unitnya (US-37).
+     */
+    public function isUnitHead(): bool
+    {
+        return $this->divisions->contains('is_head', true);
     }
 
     /**

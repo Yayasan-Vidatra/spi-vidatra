@@ -16,6 +16,7 @@ const navigation = [
     { label: 'Dibagikan kepada Saya', href: '/dibagikan', isAllowed: (can) => can.viewSharedWithMe },
     { label: 'Sesi Aktif', href: '/sesi-aktif', isAllowed: (can) => can.viewActiveSessions },
     { label: 'Tempat Sampah', href: '/tempat-sampah', isAllowed: (can) => can.searchFiles },
+    { label: 'Bidang PIC', href: '/bidang-pic', isAllowed: (can) => can.manageDivisions },
 ];
 
 /** Jumlah item yang muat di bilah; sisanya masuk menu "Lainnya". */

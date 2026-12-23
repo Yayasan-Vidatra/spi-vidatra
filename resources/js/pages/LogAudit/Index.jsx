@@ -86,6 +86,8 @@ const propertyLabels = {
     ip_addresses: 'Alamat IP',
     statement_id: 'ID teks pernyataan',
     is_new_version: 'Versi baru',
+    holder_count: 'Jumlah pemegang',
+    automatic: 'Otomatis',
     previous_code: 'Kode sebelumnya',
     merged_code: 'Kode unit yang digabung',
     merged_name: 'Nama unit yang digabung',

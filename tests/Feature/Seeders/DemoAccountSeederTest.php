@@ -166,7 +166,7 @@ class DemoAccountSeederTest extends TestCase
 
         $this->runSeederIn('local', 'auditor@vidatra.sch.id:auditor-spi,tu@vidatra.sch.id:pic-unit:SD');
 
-        $this->assertAuditLogCount(2);
+        $this->assertAuditLogCount(3); // Dua peran dan satu bidang kepala unit untuk PIC.
     }
 
     /**
@@ -259,7 +259,7 @@ class DemoAccountSeederTest extends TestCase
 
         $this->runSeederIn('local', 'salsa@vidatra.sch.id:dewan-pengawas:ketua,adminyayasan2@vidatra.sch.id:kepala-spi+auditor-spi');
 
-        $this->assertAuditLogCount(4);
+        $this->assertAuditLogCount(5); // Empat peran dan satu bidang kepala unit untuk PIC.
     }
 
     public function test_changing_from_one_role_to_the_dual_role_replaces_the_roles_and_logs_both(): void

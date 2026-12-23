@@ -10,6 +10,7 @@ use App\Models\FollowUp;
 use App\Models\Holiday;
 use App\Models\Share;
 use App\Models\Unit;
+use App\Models\UnitDivision;
 use App\Models\User;
 use App\Services\Encryption\FileCipher;
 use App\Services\Scanning\ClamAvScanner;
@@ -53,6 +54,7 @@ class AppServiceProvider extends ServiceProvider
             'berbagi' => Share::class,
             'pengajuan' => ApprovalRequest::class,
             'unit' => Unit::class,
+            'bidang' => UnitDivision::class,
             'hari-libur' => Holiday::class,
             'tindak-lanjut' => FollowUp::class,
         ]);
