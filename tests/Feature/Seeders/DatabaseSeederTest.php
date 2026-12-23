@@ -24,7 +24,7 @@ class DatabaseSeederTest extends TestCase
     {
         $this->seed();
         Unit::query()->where('code', 'SD')->update(['name' => 'SD Vidatra']);
-        Unit::query()->where('code', 'YYS')->delete();
+        Unit::query()->where('code', 'PH')->delete();
         FolderTemplate::query()->where('sort_order', 7)->delete();
         FolderTemplate::query()->where('sort_order', 1)->update(['name' => '01 Persiapan']);
         Holiday::query()->whereDate('date', '2027-12-24')->delete();
@@ -34,7 +34,7 @@ class DatabaseSeederTest extends TestCase
         $this->seed();
 
         $this->assertSame('SD Vidatra', Unit::query()->where('code', 'SD')->value('name'));
-        $this->assertFalse(Unit::query()->where('code', 'YYS')->exists());
+        $this->assertFalse(Unit::query()->where('code', 'PH')->exists());
         $this->assertSame(6, FolderTemplate::query()->count());
         $this->assertSame('01 Persiapan', FolderTemplate::query()->where('sort_order', 1)->value('name'));
         $this->assertFalse(Holiday::query()->whereDate('date', '2027-12-24')->exists());

@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
- * Unit yayasan (SD YPVDP, SMP YPVDP, SMA YPVDP, Pelaksana Harian, Yayasan). Diisi UnitSeeder.
+ * Unit yayasan (SD YPVDP, SMP YPVDP, SMA YPVDP, Pelaksana Harian (Yayasan)). Diisi UnitSeeder.
  */
 #[Fillable(['code', 'name'])]
 class Unit extends Model

@@ -16,7 +16,7 @@ return [
     |   adminyayasan3@vidatra.sch.id:pic-unit:SMP
     |
     | Satu-satunya peran ganda adalah kepala-spi+auditor-spi (Auditor Internal).
-    | PIC Unit wajib memakai kode unit dari tabel units (SD, SMP, SMA, PH, YYS);
+    | PIC Unit wajib memakai kode unit dari tabel units (SD, SMP, SMA, PH);
     | "ketua" menandai Ketua Dewan Pengawas. Jalur sementara sampai alur
     | persetujuan peran (US-22) selesai; seeder hanya berjalan di APP_ENV local
     | atau staging. Di produksi, Kepala SPI ditetapkan lewat US-22.

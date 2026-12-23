@@ -37,6 +37,7 @@ enum AuditAction: string
     case UnitCreated = 'pengaturan.unit_dibuat';
     case UnitUpdated = 'pengaturan.unit_diubah';
     case UnitDeleted = 'pengaturan.unit_dihapus';
+    case UnitMerged = 'pengaturan.unit_digabung';
     case HolidayCreated = 'pengaturan.libur_ditambah';
     case HolidayUpdated = 'pengaturan.libur_diubah';
     case HolidayDeleted = 'pengaturan.libur_dihapus';
@@ -126,6 +127,7 @@ enum AuditAction: string
             self::UnitCreated => 'Menambah unit',
             self::UnitUpdated => 'Mengubah unit',
             self::UnitDeleted => 'Menghapus unit',
+            self::UnitMerged => 'Menggabungkan unit',
             self::HolidayCreated => 'Menambah hari libur',
             self::HolidayUpdated => 'Mengubah hari libur',
             self::HolidayDeleted => 'Menghapus hari libur',

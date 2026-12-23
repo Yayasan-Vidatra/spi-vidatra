@@ -179,7 +179,7 @@ class DemoAccountSeederTest extends TestCase
             'email outside the foundation domain' => ['luar@gmail.com:auditor-spi', 'Email harus akun @vidatra.sch.id'],
             'entry without a role' => ['auditor@vidatra.sch.id', 'Peran harus salah satu dari'],
             'pic unit without a unit' => ['auditor@vidatra.sch.id:auditor-spi,tu@vidatra.sch.id:pic-unit', 'wajib memakai format email:pic-unit:kode-unit'],
-            'pic unit with an unknown unit' => ['tu@vidatra.sch.id:pic-unit:SMK', 'kode unit salah satu dari: SD, SMP, SMA, PH, YYS'],
+            'pic unit with an unknown unit' => ['tu@vidatra.sch.id:pic-unit:SMK', 'kode unit salah satu dari: SD, SMP, SMA, PH'],
             'unit for a role other than pic unit' => ['auditor@vidatra.sch.id:auditor-spi:SD', 'Kode unit hanya untuk peran pic-unit'],
             'unknown role in a combination' => ['kepala@vidatra.sch.id:kepala-spi+root', 'Peran harus salah satu dari'],
             'dewan pengawas with kepala spi' => ['dp@vidatra.sch.id:dewan-pengawas+kepala-spi', 'Kombinasi peran dewan-pengawas+kepala-spi tidak diizinkan. Satu akun hanya memegang satu peran, kecuali kepala-spi+auditor-spi'],

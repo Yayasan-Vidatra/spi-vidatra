@@ -86,6 +86,15 @@ const propertyLabels = {
     ip_addresses: 'Alamat IP',
     statement_id: 'ID teks pernyataan',
     is_new_version: 'Versi baru',
+    previous_code: 'Kode sebelumnya',
+    merged_code: 'Kode unit yang digabung',
+    merged_name: 'Nama unit yang digabung',
+    moved_users: 'Akun dipindah',
+    moved_assignments: 'Penugasan dipindah',
+    moved_document_requests: 'Permintaan dipindah',
+    moved_shares: 'Berbagi dipindah',
+    moved_approval_requests: 'Pengajuan dipindah',
+    revoked_confidential_shares: 'Berbagi Rahasia dicabut',
 };
 
 const hashPattern = /^[0-9a-f]{40,}$/i;

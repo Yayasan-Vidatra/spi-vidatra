@@ -1,6 +1,6 @@
 # Folder Kerja SPI Vidatra
 
-Ruang kerja dokumen tertutup untuk Satuan Pengawas Internal (SPI) Yayasan Vidatra, di `spi.vidatra.sch.id`. Dipakai untuk menyimpan dokumen penugasan audit, meminta dokumen ke unit (SD YPVDP, SMP YPVDP, SMA YPVDP, Pelaksana Harian), membagikan laporan sesuai peran, dan mencatat setiap akses di log audit.
+Ruang kerja dokumen tertutup untuk Satuan Pengawas Internal (SPI) Yayasan Vidatra, di `spi.vidatra.sch.id`. Dipakai untuk menyimpan dokumen penugasan audit, meminta dokumen ke unit (SD YPVDP, SMP YPVDP, SMA YPVDP, Pelaksana Harian (Yayasan)), membagikan laporan sesuai peran, dan mencatat setiap akses di log audit.
 
 Login hanya dengan akun Google Workspace `@vidatra.sch.id`.
 

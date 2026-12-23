@@ -26,8 +26,7 @@ class UnitSeeder extends Seeder
             'SD' => 'SD YPVDP',
             'SMP' => 'SMP YPVDP',
             'SMA' => 'SMA YPVDP',
-            'PH' => 'Pelaksana Harian',
-            'YYS' => 'Yayasan',
+            'PH' => 'Pelaksana Harian (Yayasan)',
         ];
 
         foreach ($units as $code => $name) {
