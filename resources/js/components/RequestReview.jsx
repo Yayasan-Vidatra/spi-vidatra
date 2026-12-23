@@ -4,7 +4,7 @@ import Alert from './Alert';
 import Button from './Button';
 import DueDateWarning from './DueDateWarning';
 import Field, { Input, Radio, Textarea } from './Field';
-import { formatDateTime } from './fileFormat';
+import { formatDate, formatDateTime } from './fileFormat';
 
 /**
  * Hasil periksa satu dokumen (US-44): Diterima atau Perlu Perbaikan dengan catatan wajib. Nonaktif selama berkas masih
@@ -92,7 +92,7 @@ export function ReviewNotes({ item }) {
         <>
             {item.correction_due_date && !item.is_locked && (
                 <p className="text-isi text-teks-2">
-                    Tenggat perbaikan <span className="font-medium">{item.correction_due_date}</span>
+                    Tenggat perbaikan <span className="font-medium">{formatDate(item.correction_due_date)}</span>
                 </p>
             )}
             {item.system_note && (

@@ -6,7 +6,7 @@ import Card, { CardHeader } from '../components/Card';
 import ClassificationBadge from '../components/ClassificationBadge';
 import DataTable, { CardRow } from '../components/DataTable';
 import EmptyState from '../components/EmptyState';
-import { formatDateTime } from '../components/fileFormat';
+import { formatDate, formatDateTime } from '../components/fileFormat';
 import PageHeader from '../components/PageHeader';
 import StatTile, { StatGrid } from '../components/StatTile';
 import AppLayout from '../layouts/AppLayout';
@@ -68,11 +68,11 @@ function Escalations({ escalations }) {
                             </>
                         ),
                     },
-                    { header: 'Tenggat · batas Piagam', className: 'whitespace-nowrap', cell: (escalation) => `${escalation.due_date} · ${escalation.charter_deadline}` },
+                    { header: 'Tenggat · batas Piagam', className: 'whitespace-nowrap', cell: (escalation) => `${formatDate(escalation.due_date)} · ${formatDate(escalation.charter_deadline)}` },
                     { header: 'Diteruskan', className: 'whitespace-nowrap text-teks-2', cell: (escalation) => formatDateTime(escalation.escalated_at) },
                 ]}
                 card={(escalation) => (
-                    <CardRow href={escalation.url} title={escalation.name} meta={`${requestOf(escalation)} · tenggat ${escalation.due_date} · batas Piagam ${escalation.charter_deadline}`}>
+                    <CardRow href={escalation.url} title={escalation.name} meta={`${requestOf(escalation)} · tenggat ${formatDate(escalation.due_date)} · batas Piagam ${formatDate(escalation.charter_deadline)}`}>
                         <Badge tone="bahaya" size="md">
                             {escalation.status_label}, {escalation.hold_label}
                         </Badge>
@@ -91,7 +91,7 @@ function RequestItems({ title, list, emptyText, status, isOverdue = false }) {
     const requestOf = (item) => [item.request, item.assignment_code, item.unit].filter(Boolean).join(' · ');
     const dueOf = (item) => (
         <>
-            {item.due_date}
+            {formatDate(item.due_date)}
             {item.days_late !== undefined && <span className="text-teks-2"> (lewat {item.days_late} hari)</span>}
         </>
     );
@@ -225,7 +225,7 @@ function FollowUpList({ title, followUps, isOverdue }) {
                             meta={`${followUp.assignment_code} · ${followUp.unit}`}
                             aside={
                                 <Badge tone={isOverdue ? 'bahaya' : 'peringatan'} size="md">
-                                    Tenggat {followUp.due_on}
+                                    Tenggat {formatDate(followUp.due_on)}
                                 </Badge>
                             }
                         />
@@ -266,7 +266,7 @@ function UnitRequests({ requests }) {
     );
     const dueOf = (request) => (
         <span className={request.is_past_due ? 'font-medium text-bahaya' : ''}>
-            {request.due_date}
+            {formatDate(request.due_date)}
             {request.is_past_due && ' (lewat)'}
         </span>
     );

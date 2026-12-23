@@ -4,6 +4,7 @@ import Alert from '../../components/Alert';
 import Badge from '../../components/Badge';
 import Button, { buttonClass } from '../../components/Button';
 import Card, { FormPanel } from '../../components/Card';
+import DueDate from '../../components/DueDate';
 import DueDateWarning from '../../components/DueDateWarning';
 import Field, { Input, Textarea } from '../../components/Field';
 import PageHeader from '../../components/PageHeader';
@@ -91,8 +92,7 @@ export default function Show({ batch, rooms, maxReasonLength, today, holidays, c
                 title={batch.name}
                 description={
                     <>
-                        Tenggat {batch.due_date}
-                        {batch.is_past_due && <span className="font-medium text-bahaya"> (sudah lewat)</span>} · Dibuat oleh {batch.creator} · {batch.status_label}
+                        Tenggat <DueDate date={batch.due_date} isPastDue={batch.is_past_due} status={batch.status} /> · Dibuat oleh {batch.creator} · {batch.status_label}
                         {batch.assignment && (
                             <>
                                 {' '}

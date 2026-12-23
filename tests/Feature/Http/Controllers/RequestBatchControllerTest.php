@@ -301,12 +301,26 @@ class RequestBatchControllerTest extends TestCase
             ->where('batches.0.unit_count', 2)
             ->where('batches.0.completed_unit_count', 0)
             ->where('batches.0.is_past_due', true)
+            ->where('batches.0.status', 'terbuka')
             ->where('batches.0.progress.requested', 4)
             ->where('batches.0.progress.accepted', 1)
             ->where('batches.0.progress.overdue', 3)
             ->where('batches.0.progress.uploaded', 2));
         $this->actingAsVerified($auditor)->get(route('permintaan-dokumen.index', ['tab' => 'arsip']))
-            ->assertInertia(fn (AssertableInertia $page) => $page->has('batches', 1)->where('batches.0.id', $finished->id));
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('batches', 1)
+                ->where('batches.0.id', $finished->id)
+                ->where('batches.0.status', 'selesai'));
+        $this->actingAsVerified($auditor)->get(route('permintaan-dokumen.show', $finished))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('batch.status', 'selesai'));
+    }
+
+    public function test_pic_sees_the_status_of_their_own_unit_while_other_units_are_still_open(): void
+    {
+        $batch = $this->requestBatch($this->userWithRole(RoleSlug::KepalaSpi), ['SMP' => ['Bendahara'], 'SD' => ['Bendahara']], ['Kas' => 'Bendahara']);
+        $batch->documentRequests()->where('unit_id', $this->unit('SMP')->id)->update(['status' => DocumentRequestStatus::Selesai]);
+
+        $this->actingAsVerified($this->picOf('SMP', 'Bendahara'))->get(route('permintaan-dokumen.index'))
+            ->assertInertia(fn (AssertableInertia $page) => $page->has('batches', 1)->where('batches.0.status', 'selesai'));
     }
 
     public function test_pic_lists_only_their_own_division_without_the_assignment(): void

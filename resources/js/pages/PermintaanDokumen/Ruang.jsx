@@ -5,6 +5,7 @@ import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import Card, { CardHeader } from '../../components/Card';
 import ClassificationBadge from '../../components/ClassificationBadge';
+import DueDate from '../../components/DueDate';
 import Dropzone from '../../components/Dropzone';
 import EmptyState from '../../components/EmptyState';
 import Field, { Input, Select } from '../../components/Field';
@@ -398,8 +399,11 @@ export default function Ruang({ batch, room, isUnitView, items, folder, breadcru
                 }
                 description={
                     <>
-                        {room.unit} · Tenggat {batch.due_date} pukul 23.59 WITA
-                        {batch.is_past_due && <span className="font-medium text-bahaya"> (sudah lewat)</span>}
+                        {room.unit} · Tenggat{' '}
+                        <DueDate date={batch.due_date} isPastDue={batch.is_past_due} status={room.status}>
+                            {' '}
+                            pukul 23.59 WITA
+                        </DueDate>
                         {!folder && batch.description && <span className="mt-1 block whitespace-pre-line">{batch.description}</span>}
                     </>
                 }

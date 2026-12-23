@@ -112,6 +112,7 @@ class RequestBatchController extends Controller
                 'description' => $batch->description,
                 'due_date' => $batch->due_date->toDateString(),
                 'is_past_due' => $batch->isPastDue(),
+                'status' => $batch->status->value,
                 'status_label' => $batch->status->label(),
                 'creator' => $batch->creator->name,
                 'created_at' => $batch->created_at->toIso8601String(),
@@ -135,13 +136,15 @@ class RequestBatchController extends Controller
     private function rowData(RequestBatch $batch, User $user, bool $isUnitView): array
     {
         $rooms = $batch->documentRequests->each->setRelation('batch', $batch);
+        $status = ($isUnitView ? $rooms->first() : $batch)->status;
 
         return [
             'id' => $batch->id,
             'name' => $batch->nameFor($user),
             'due_date' => $batch->due_date->toDateString(),
             'is_past_due' => $batch->isPastDue(),
-            'status_label' => ($isUnitView ? $rooms->first() : $batch)->status->label(),
+            'status' => $status->value,
+            'status_label' => $status->label(),
             'assignment_code' => $isUnitView ? null : $batch->assignment?->code,
             'unit_count' => $rooms->count(),
             'completed_unit_count' => $this->progress->completedCount($rooms),

@@ -37,13 +37,9 @@ class FileController extends Controller
 
     public function store(StoreFileRequest $request, Folder $folder, StoreFileUpload $storeFileUpload): RedirectResponse
     {
-        $uploads = $request->uploads();
-
-        foreach ($uploads as $upload) {
+        foreach ($request->uploads() as $upload) {
             $storeFileUpload->handle($request->user(), $folder, $upload);
         }
-
-        Inertia::flash('success', count($uploads).' berkas diunggah. Berkas bisa dibuka setelah lolos pemindaian antivirus.');
 
         return redirect()->to($this->folderFileList->folderUrl($folder));
     }

@@ -44,6 +44,18 @@ function uploadOne(url, file, onProgress) {
 }
 
 /**
+ * Satu pesan untuk seluruh unggahan. Dibuat di sini, bukan di server, karena server hanya menerima satu berkas per permintaan.
+ */
+function flashSummary(total, failed) {
+    const uploaded = total - failed;
+
+    router.flash(() => ({
+        ...(uploaded > 0 && { success: `${uploaded} berkas diunggah. Berkas bisa dibuka setelah lolos pemindaian antivirus.` }),
+        ...(failed > 0 && { warning: `${failed} berkas gagal diunggah. Alasannya ada di daftar unggahan.` }),
+    }));
+}
+
+/**
  * `inputId` memberi id pada pemilih berkas agar tombol di luar area ini bisa membukanya.
  */
 export default function Dropzone({ uploadUrl, rules, inputId }) {
@@ -67,30 +79,33 @@ export default function Dropzone({ uploadUrl, rules, inputId }) {
     };
 
     const addFiles = async (fileList) => {
-        const files = Array.from(fileList).slice(0, rules.max_files);
+        const files = Array.from(fileList);
 
         if (files.length === 0 || isUploading) {
             return;
         }
 
         const batch = files.map((file, index) => {
-            const error = precheck(file);
+            const error = index < rules.max_files ? precheck(file) : `Melebihi batas ${rules.max_files} berkas sekaligus. Unggah lagi setelah ini.`;
 
             return { key: `${Date.now()}-${index}-${file.name}`, file, name: file.name, status: error ? 'gagal' : 'antre', progress: 0, error };
         });
 
         setItems(batch);
         setIsUploading(true);
+        let failed = batch.filter((entry) => entry.status === 'gagal').length;
 
         for (const item of batch.filter((entry) => entry.status === 'antre')) {
             updateItem(item.key, { status: 'mengunggah' });
 
             const result = await uploadOne(uploadUrl, item.file, (progress) => updateItem(item.key, { progress }));
 
+            failed += result.ok ? 0 : 1;
             updateItem(item.key, result.ok ? { status: 'selesai', progress: 100 } : { status: 'gagal', error: result.error });
         }
 
         setIsUploading(false);
+        flashSummary(batch.length, failed);
 
         if (inputRef.current) {
             inputRef.current.value = '';

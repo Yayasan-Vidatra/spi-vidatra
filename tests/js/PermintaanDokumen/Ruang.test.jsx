@@ -143,6 +143,18 @@ describe('Ruang permintaan dokumen', () => {
         expect(screen.getByRole('button', { name: 'Ya, tandai selesai', hidden: true }).closest('form').dataset.action).toBe('post /permintaan-dokumen/1/ruang/3/selesai');
     });
 
+    it('tenggat dan tenggat perbaikan tampil sebagai tanggal Indonesia, dan ruang yang selesai tidak ditandai lewat', () => {
+        const batch = { id: 1, name: 'Pemeriksaan kas', description: null, due_date: '2026-12-30', is_past_due: true, is_read_only: false };
+        const { container } = renderRoom({ batch, items: [{ ...item, correction_due_date: '2027-01-08' }] });
+
+        expect(container.textContent).toContain('Tenggat 30 Des 2026 pukul 23.59 WITA (sudah lewat)');
+        expect(container.textContent).toContain('Tenggat perbaikan 8 Jan 2027');
+
+        cleanup();
+        renderRoom({ batch, room: { id: 3, unit: 'SMP YPVDP', status: 'selesai', status_label: 'Selesai' } });
+        expect(screen.queryByText('(sudah lewat)')).toBeNull();
+    });
+
     it('berkas yang isinya tidak boleh dibuka hanya tampil namanya', () => {
         renderRoom({ files: [{ ...file, name: 'Rekap.xlsx', url: null }] });
 

@@ -2,21 +2,13 @@ import { Head, Link } from '@inertiajs/react';
 import { buttonClass } from '../../components/Button';
 import Card from '../../components/Card';
 import DataTable, { CardRow } from '../../components/DataTable';
+import DueDate from '../../components/DueDate';
 import EmptyState from '../../components/EmptyState';
 import Ikon from '../../components/Ikon';
 import PageHeader from '../../components/PageHeader';
 import RequestProgress from '../../components/RequestProgress';
 import Tabs from '../../components/Tabs';
 import AppLayout from '../../layouts/AppLayout';
-
-function DueDate({ batch }) {
-    return (
-        <>
-            {batch.due_date}
-            {batch.is_past_due && <span className="font-medium text-bahaya"> (sudah lewat)</span>}
-        </>
-    );
-}
 
 /**
  * H-15 Permintaan Dokumen: daftar aktif dan arsip dengan kemajuan dan tenggat. PIC hanya melihat bagian unit dan bidangnya.
@@ -82,7 +74,7 @@ export default function Index({ tab, isUnitView, needsDivision, assignment, batc
                                     </>
                                 ),
                             },
-                            { header: 'Tenggat', className: 'whitespace-nowrap', cell: (batch) => <DueDate batch={batch} /> },
+                            { header: 'Tenggat', className: 'whitespace-nowrap', cell: (batch) => <DueDate date={batch.due_date} isPastDue={batch.is_past_due} status={batch.status} /> },
                             { header: isUnitView ? 'Status' : 'Unit', className: 'text-teks-2', cell: (batch) => (isUnitView ? batch.status_label : units(batch)) },
                             { header: 'Kemajuan', cell: (batch) => <RequestProgress progress={batch.progress} /> },
                         ]}
@@ -92,7 +84,7 @@ export default function Index({ tab, isUnitView, needsDivision, assignment, batc
                                 title={batch.name}
                                 meta={
                                     <>
-                                        Tenggat <DueDate batch={batch} /> · {isUnitView ? batch.status_label : units(batch)}
+                                        Tenggat <DueDate date={batch.due_date} isPastDue={batch.is_past_due} status={batch.status} /> · {isUnitView ? batch.status_label : units(batch)}
                                     </>
                                 }
                             >

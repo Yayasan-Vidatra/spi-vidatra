@@ -1,6 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import Button from '../../components/Button';
 import Card from '../../components/Card';
+import { formatDate } from '../../components/fileFormat';
 import PageHeader from '../../components/PageHeader';
 import { initialContent, toPayload } from '../../components/requestContent';
 import RequestContentFields from '../../components/RequestContentFields';
@@ -29,7 +30,7 @@ export default function Tambah({ batch, rooms, units, formatGroups, maxItems }) 
                     { label: 'Tambah isi' },
                 ]}
                 title="Tambah unit, bidang, atau dokumen"
-                description={`Pilih unit yang mendapat tambahan. Isi yang sudah ada tidak berubah, dan tenggatnya tetap ${batch.due_date}.`}
+                description={`Pilih unit yang mendapat tambahan. Isi yang sudah ada tidak berubah, dan tenggatnya tetap ${formatDate(batch.due_date)}.`}
             />
 
             <Card padded className="max-w-[760px]">
