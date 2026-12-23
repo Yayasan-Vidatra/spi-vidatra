@@ -5,38 +5,61 @@ namespace App\Policies;
 use App\Enums\RequestItemStatus;
 use App\Models\RequestItem;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Hak atas slot unggah permintaan dokumen (US-16, US-17). Dicek di server di setiap permintaan.
+ * Hak atas satu dokumen di ruang unit (US-43, US-44). Dicek di server di setiap permintaan.
  */
 class RequestItemPolicy
 {
     /**
-     * PIC unit tujuan mengunggah ke slot selama slot belum Diterima dan penugasan belum ditutup. Unggahan
-     * setelah tenggat tetap diterima dan ditandai terlambat. Unggahan saat Diunggah atau Perlu Perbaikan
-     * menjadi versi baru (US-17); slot Diterima terkunci untuk PIC.
+     * Dokumen dari unit atau bidang lain tidak diungkap keberadaannya.
      */
-    public function upload(User $user, RequestItem $item): bool
+    public function before(User $user, string $ability, mixed $item = null): ?Response
     {
-        $documentRequest = $item->documentRequest;
+        if (! $item instanceof RequestItem) {
+            return null;
+        }
 
-        return Gate::forUser($user)->allows('viewForUnit', $documentRequest)
-            && $item->status !== RequestItemStatus::Diterima
-            && ! $documentRequest->assignment->isClosed();
+        $gate = Gate::forUser($user);
+        $canSee = $gate->allows('viewAsTeam', $item->documentRequest)
+            || $gate->allows('representDivision', [$item->documentRequest, $item->unit_division_id]);
+
+        return $canSee ? null : Response::denyAsNotFound();
     }
 
     /**
-     * Memeriksa slot (US-17, UC-08): Kepala SPI dan auditor yang ditunjuk di penugasannya (Rancangan r2 Bagian 11),
-     * selama penugasan belum ditutup, untuk slot Diunggah yang berkasnya boleh ia buka (berkas Rahasia butuh akses
-     * Rahasia). Dewan Pengawas, PIC Unit, Pengurus Yayasan, Super Admin, dan Peninjau Tamu tidak bisa memeriksa.
-     * Berkas yang belum dinyatakan bersih oleh pemindai ditolak saat hasil periksa disimpan.
+     * Mengunggah ke dokumen yang diminta selama belum Diterima. Unggahan setelah tenggat tetap diterima dan ditandai
+     * terlambat; unggahan berikutnya menjadi versi baru.
+     */
+    public function upload(User $user, RequestItem $item): bool
+    {
+        return $item->is_requested
+            && $item->status !== RequestItemStatus::Diterima
+            && Gate::forUser($user)->allows('contribute', [$item->documentRequest, $item->unit_division_id]);
+    }
+
+    /**
+     * Memeriksa dokumen Diunggah yang berkasnya boleh ia buka (US-44), kecuali versi yang ia unggah sendiri. Berkas yang
+     * belum dinyatakan bersih oleh pemindai ditolak saat hasil periksa disimpan.
      */
     public function review(User $user, RequestItem $item): bool
     {
         return $item->status === RequestItemStatus::Diunggah
             && $item->file !== null
-            && Gate::forUser($user)->allows('conduct', $item->documentRequest->assignment)
+            && $item->file->currentVersion->uploaded_by !== $user->id
+            && Gate::forUser($user)->allows('conduct', $item->documentRequest)
+            && Gate::forUser($user)->allows('view', $item->file);
+    }
+
+    /**
+     * Membuka lagi dokumen yang sudah Diterima (US-45), oleh yang boleh memeriksa isinya.
+     */
+    public function reopen(User $user, RequestItem $item): bool
+    {
+        return $item->status === RequestItemStatus::Diterima
+            && Gate::forUser($user)->allows('conduct', $item->documentRequest)
             && Gate::forUser($user)->allows('view', $item->file);
     }
 }

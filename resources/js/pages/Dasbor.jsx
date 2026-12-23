@@ -6,9 +6,8 @@ import Card, { CardHeader } from '../components/Card';
 import ClassificationBadge from '../components/ClassificationBadge';
 import DataTable, { CardRow } from '../components/DataTable';
 import EmptyState from '../components/EmptyState';
-import { formatDateTime } from '../components/fileFormat';
+import { formatDate, formatDateTime } from '../components/fileFormat';
 import PageHeader from '../components/PageHeader';
-import { requestLabel } from '../components/requestNumber';
 import StatTile, { StatGrid } from '../components/StatTile';
 import AppLayout from '../layouts/AppLayout';
 
@@ -38,7 +37,7 @@ function ListCard({ title, description, action, isEmpty, emptyText, children }) 
  */
 function Escalations({ escalations }) {
     const requestOf = (escalation) =>
-        `${escalation.assignment_code} · ${escalation.request_number ? requestLabel(escalation.request_number) : escalation.type_label} · ${escalation.unit}`;
+        [escalation.request ?? escalation.type_label, escalation.assignment_code, escalation.unit].filter(Boolean).join(' · ');
 
     return (
         <ListCard
@@ -69,11 +68,11 @@ function Escalations({ escalations }) {
                             </>
                         ),
                     },
-                    { header: 'Tenggat · batas Piagam', className: 'whitespace-nowrap', cell: (escalation) => `${escalation.due_date} · ${escalation.charter_deadline}` },
+                    { header: 'Tenggat · batas Piagam', className: 'whitespace-nowrap', cell: (escalation) => `${formatDate(escalation.due_date)} · ${formatDate(escalation.charter_deadline)}` },
                     { header: 'Diteruskan', className: 'whitespace-nowrap text-teks-2', cell: (escalation) => formatDateTime(escalation.escalated_at) },
                 ]}
                 card={(escalation) => (
-                    <CardRow href={escalation.url} title={escalation.name} meta={`${requestOf(escalation)} · tenggat ${escalation.due_date} · batas Piagam ${escalation.charter_deadline}`}>
+                    <CardRow href={escalation.url} title={escalation.name} meta={`${requestOf(escalation)} · tenggat ${formatDate(escalation.due_date)} · batas Piagam ${formatDate(escalation.charter_deadline)}`}>
                         <Badge tone="bahaya" size="md">
                             {escalation.status_label}, {escalation.hold_label}
                         </Badge>
@@ -89,10 +88,10 @@ function Escalations({ escalations }) {
  * Daftar slot permintaan: slot terlambat (KF-08) atau slot yang menunggu diperiksa.
  */
 function RequestItems({ title, list, emptyText, status, isOverdue = false }) {
-    const requestOf = (item) => `${item.assignment_code} · ${requestLabel(item.request_number)} · ${item.unit}`;
+    const requestOf = (item) => [item.request, item.assignment_code, item.unit].filter(Boolean).join(' · ');
     const dueOf = (item) => (
         <>
-            {item.due_date}
+            {formatDate(item.due_date)}
             {item.days_late !== undefined && <span className="text-teks-2"> (lewat {item.days_late} hari)</span>}
         </>
     );
@@ -226,7 +225,7 @@ function FollowUpList({ title, followUps, isOverdue }) {
                             meta={`${followUp.assignment_code} · ${followUp.unit}`}
                             aside={
                                 <Badge tone={isOverdue ? 'bahaya' : 'peringatan'} size="md">
-                                    Tenggat {followUp.due_on}
+                                    Tenggat {formatDate(followUp.due_on)}
                                 </Badge>
                             }
                         />
@@ -255,18 +254,19 @@ function FollowUps({ followUps }) {
 }
 
 /**
- * Permintaan dokumen terbuka untuk unit PIC, tenggat terdekat dulu (H-08).
+ * Permintaan dokumen terbuka untuk PIC, tenggat terdekat dulu (H-15).
  */
 function UnitRequests({ requests }) {
+    const countOf = (request) => (request.item_count > 0 ? `${request.item_count} dokumen` : 'tanpa daftar dokumen');
     const pendingOf = (request) => (
         <>
-            {request.pending_count}
+            {request.item_count > 0 || request.pending_count > 0 ? request.pending_count : '-'}
             {request.overdue_count > 0 && <span className="text-bahaya"> · {request.overdue_count} terlambat</span>}
         </>
     );
     const dueOf = (request) => (
         <span className={request.is_past_due ? 'font-medium text-bahaya' : ''}>
-            {request.due_date}
+            {formatDate(request.due_date)}
             {request.is_past_due && ' (lewat)'}
         </span>
     );
@@ -282,10 +282,10 @@ function UnitRequests({ requests }) {
                         rowHeader: true,
                         cell: (request) => (
                             <>
-                                <Link href={request.url} className="tautan">
-                                    {requestLabel(request.number)}
+                                <Link href={request.url} className="tautan break-words">
+                                    {request.name}
                                 </Link>{' '}
-                                <span className="font-normal text-teks-2">({request.item_count} dokumen)</span>
+                                <span className="font-normal text-teks-2">({countOf(request)})</span>
                             </>
                         ),
                     },
@@ -293,7 +293,7 @@ function UnitRequests({ requests }) {
                     { header: 'Tenggat', className: 'whitespace-nowrap', cell: dueOf },
                 ]}
                 card={(request) => (
-                    <CardRow href={request.url} title={`${requestLabel(request.number)} (${request.item_count} dokumen)`}>
+                    <CardRow href={request.url} title={`${request.name} (${countOf(request)})`}>
                         <span className="text-ket text-teks-3">Belum diunggah {pendingOf(request)}</span>
                         <span className="text-ket text-teks-3">Tenggat {dueOf(request)}</span>
                     </CardRow>

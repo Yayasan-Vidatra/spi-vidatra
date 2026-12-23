@@ -6,9 +6,9 @@ use App\Enums\RoleSlug;
 use App\Models\ActiveSession;
 use App\Models\Assignment;
 use App\Models\AuditLog;
-use App\Models\DocumentRequest;
 use App\Models\File;
 use App\Models\Folder;
+use App\Models\RequestBatch;
 use App\Models\Role;
 use App\Models\Share;
 use App\Models\UnitDivision;
@@ -70,7 +70,7 @@ class HandleInertiaRequests extends Middleware
                     'viewAssignments' => $user->can('viewAny', Assignment::class),
                     'viewGeneralFolders' => $user->can('viewAnyGeneral', Folder::class),
                     'searchFiles' => $user->can('viewAny', File::class),
-                    'viewUnitRequests' => $user->can('viewAnyForUnit', DocumentRequest::class),
+                    'viewDocumentRequests' => $user->can('viewAny', RequestBatch::class),
                     'viewSharedWithMe' => $user->can('viewSharedWithMe', Share::class),
                     'viewApprovals' => $user->can('viewApprovals', Share::class),
                     'viewAuditLog' => $user->can('viewAny', AuditLog::class),

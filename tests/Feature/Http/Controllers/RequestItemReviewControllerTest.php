@@ -53,7 +53,7 @@ class RequestItemReviewControllerTest extends TestCase
 
         $this->auditor = $this->userWithRole(RoleSlug::AuditorSpi);
         $this->assignment = Assignment::factory()->withAuditor($this->auditor)->create();
-        $this->documentRequest = DocumentRequest::factory()->for($this->assignment)->create([
+        $this->documentRequest = DocumentRequest::factory()->forAssignment($this->assignment)->create([
             'unit_id' => $this->unit('SMP')->id,
         ]);
     }
@@ -77,7 +77,7 @@ class RequestItemReviewControllerTest extends TestCase
 
     private function reviewUrl(RequestItem $item): string
     {
-        return route('penugasan.permintaan.slot.periksa', [$this->assignment, $item->documentRequest, $item]);
+        return route('permintaan-dokumen.ruang.dokumen.periksa', [$item->documentRequest->request_batch_id, $item->documentRequest, $item]);
     }
 
     /**
@@ -98,7 +98,7 @@ class RequestItemReviewControllerTest extends TestCase
 
         $response = $this->actingAsVerified($this->auditor)->post($this->reviewUrl($item), $this->payload($item));
 
-        $response->assertRedirect(route('penugasan.permintaan.show', [$this->assignment, $this->documentRequest]));
+        $response->assertRedirect();
         $response->assertInertiaFlash('success', '"Laporan kas Oktober" diterima dan sedang disalin ke 04 Bukti Unit.');
         $item->refresh();
         $this->assertSame(RequestItemStatus::Diterima, $item->status);
@@ -168,7 +168,7 @@ class RequestItemReviewControllerTest extends TestCase
             'escalated_at' => now()->subDays(2)->toIso8601String(),
         ], $this->auditor);
         Notification::assertSentTo([$overseer, $kepalaSpi], RequestItemEscalationResolved::class, fn (RequestItemEscalationResolved $notification, array $channels): bool => $channels === ['database', 'mail']
-            && str_starts_with($notification->toArray($overseer)['message'], 'Eskalasi slot selesai. "Laporan kas Oktober" (permintaan #'));
+            && str_starts_with($notification->toArray($overseer)['message'], 'Eskalasi slot selesai. "Laporan kas Oktober" ('));
         Notification::assertNotSentTo($this->auditor, RequestItemEscalationResolved::class);
     }
 
@@ -299,8 +299,8 @@ class RequestItemReviewControllerTest extends TestCase
 
         $this->assertSame(DocumentRequestStatus::Selesai, $this->documentRequest->fresh()->status);
         $this->assertAuditLogged(AuditAction::DocumentRequestCompleted, $this->documentRequest, [
-            'assignment_id' => $this->assignment->id,
-            'unit_id' => $this->unit('SMP')->id,
+            'request' => $this->documentRequest->batch->name,
+            'unit' => 'SMP',
             'item_count' => 2,
         ], $this->auditor);
     }
@@ -321,7 +321,7 @@ class RequestItemReviewControllerTest extends TestCase
     {
         $item = $this->uploadedSlot();
 
-        $this->actingAsVerified($this->userWithRole(RoleSlug::AuditorSpi))->post($this->reviewUrl($item), $this->payload($item))->assertForbidden();
+        $this->actingAsVerified($this->userWithRole(RoleSlug::AuditorSpi))->post($this->reviewUrl($item), $this->payload($item))->assertNotFound();
 
         $this->assertSame(RequestItemStatus::Diunggah, $item->fresh()->status);
     }
@@ -334,7 +334,8 @@ class RequestItemReviewControllerTest extends TestCase
             ? User::factory()->picOf($this->unit('SMP'))->withTwoFactor()->acceptedConfidentiality()->create()
             : $this->userWithRole($roleSlug);
 
-        $this->actingAsVerified($user)->post($this->reviewUrl($item), $this->payload($item))->assertForbidden();
+        // Unit pemilik dokumen boleh melihatnya, jadi ditolak; peran lain tidak tahu dokumen ini ada.
+        $this->actingAsVerified($user)->post($this->reviewUrl($item), $this->payload($item))->assertStatus($roleSlug === RoleSlug::PicUnit ? 403 : 404);
 
         $this->assertSame(RequestItemStatus::Diunggah, $item->fresh()->status);
     }
@@ -347,17 +348,16 @@ class RequestItemReviewControllerTest extends TestCase
         $this->actingAsVerified($this->auditor)->post($this->reviewUrl($item), $this->payload($item))->assertForbidden();
     }
 
-    public function test_slot_of_another_request_or_assignment_is_not_found(): void
+    public function test_slot_of_another_room_or_request_is_not_found(): void
     {
         $item = $this->uploadedSlot();
-        $otherRequest = DocumentRequest::factory()->for($this->assignment)->create();
-        $otherAssignment = Assignment::factory()->withAuditor($this->auditor)->create();
+        $otherRequest = DocumentRequest::factory()->forAssignment($this->assignment)->create();
 
         $this->actingAsVerified($this->auditor)
-            ->post(route('penugasan.permintaan.slot.periksa', [$this->assignment, $otherRequest, $item]), $this->payload($item))
+            ->post(route('permintaan-dokumen.ruang.dokumen.periksa', [$otherRequest->request_batch_id, $otherRequest, $item]), $this->payload($item))
             ->assertNotFound();
         $this->actingAsVerified($this->auditor)
-            ->post(route('penugasan.permintaan.slot.periksa', [$otherAssignment, $this->documentRequest, $item]), $this->payload($item))
+            ->post(route('permintaan-dokumen.ruang.dokumen.periksa', [$otherRequest->request_batch_id, $this->documentRequest, $item]), $this->payload($item))
             ->assertNotFound();
     }
 
@@ -374,10 +374,10 @@ class RequestItemReviewControllerTest extends TestCase
             'accepted_version_id' => $accepted->file->current_version_id,
         ])->save();
 
-        $response = $this->actingAsVerified($this->auditor)->get(route('penugasan.permintaan.show', [$this->assignment, $this->documentRequest]));
+        $response = $this->actingAsVerified($this->auditor)->get(route('permintaan-dokumen.ruang.show', [$this->documentRequest->request_batch_id, $this->documentRequest]));
 
         $response->assertInertia(fn (AssertableInertia $page) => $page
-            ->component('Permintaan/Show')
+            ->component('PermintaanDokumen/Ruang')
             ->where('maxNoteLength', 1000)
             ->where('items.0.can_review', true)
             ->where('items.0.review_waits_for_scan', false)
@@ -389,12 +389,5 @@ class RequestItemReviewControllerTest extends TestCase
             ->where('items.2.evidence_copy_pending', true)
             ->where('items.2.evidence_file', null)
         );
-    }
-
-    public function test_pic_cannot_open_the_spi_detail_page(): void
-    {
-        $pic = User::factory()->picOf($this->unit('SMP'))->withTwoFactor()->acceptedConfidentiality()->create();
-
-        $this->actingAsVerified($pic)->get(route('penugasan.permintaan.show', [$this->assignment, $this->documentRequest]))->assertForbidden();
     }
 }

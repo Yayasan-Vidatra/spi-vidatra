@@ -33,17 +33,23 @@ class SearchController extends Controller
         $files = $hasFilters
             ? File::query()
                 ->visibleTo($user)
-                ->with(['folder.assignment.unit', 'currentVersion'])
+                ->with(['folder.assignment.unit', 'folder.documentRequest.unit', 'folder.documentRequest.batch.assignment', 'currentVersion'])
                 ->when($filters['q'], fn (Builder $query, string $term) => $query
                     ->where('original_name', 'like', '%'.$this->escapeLike($term).'%'))
                 ->when($filters['classification'], fn (Builder $query, string $classification) => $query
                     ->where('classification', $classification))
                 ->when($filters['unit_id'], fn (Builder $query, int $unitId) => $query
-                    ->whereHas('folder.assignment', fn (Builder $assignments) => $assignments->where('unit_id', $unitId)))
+                    ->whereHas('folder', fn (Builder $folders) => $folders
+                        ->whereRelation('assignment', 'unit_id', $unitId)
+                        ->orWhereRelation('documentRequest', 'unit_id', $unitId)))
                 ->when($filters['year'], fn (Builder $query, int $year) => $query
-                    ->whereHas('folder.assignment', fn (Builder $assignments) => $assignments->where('year', $year)))
+                    ->whereHas('folder', fn (Builder $folders) => $folders
+                        ->whereRelation('assignment', 'year', $year)
+                        ->orWhereRelation('documentRequest.batch.assignment', 'year', $year)))
                 ->when($filters['assignment_id'], fn (Builder $query, int $assignmentId) => $query
-                    ->whereHas('folder', fn (Builder $folders) => $folders->where('assignment_id', $assignmentId)))
+                    ->whereHas('folder', fn (Builder $folders) => $folders
+                        ->where('assignment_id', $assignmentId)
+                        ->orWhereRelation('documentRequest.batch', 'assignment_id', $assignmentId)))
                 ->orderBy('original_name')
                 ->orderBy('id')
                 ->paginate(self::PerPage)
@@ -55,9 +61,9 @@ class SearchController extends Controller
                     'classification_label' => $file->classification->label(),
                     'folder' => $file->folder->name,
                     'is_archived' => $file->folder->isArchived(),
-                    'assignment_code' => $file->folder->assignment?->code,
-                    'unit' => $file->folder->assignment?->unit->name,
-                    'year' => $file->folder->assignment?->year,
+                    'assignment_code' => $file->folder->relatedAssignment()?->code,
+                    'unit' => ($file->folder->documentRequest?->unit ?? $file->folder->assignment?->unit)?->name,
+                    'year' => $file->folder->relatedAssignment()?->year,
                     'version_number' => $file->currentVersion?->version_number,
                     'scan_status' => $file->currentVersion?->scan_status->value,
                     'scan_status_label' => $file->currentVersion?->scan_status->label(),

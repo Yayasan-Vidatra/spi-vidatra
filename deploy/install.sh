@@ -165,8 +165,10 @@ if [[ ! -f $APP_DIR/.env ]]; then
     set_env DB_USERNAME "$DB_USER"
     [[ -n $db_password ]] && set_env DB_PASSWORD "$db_password"
     set_env SESSION_SECURE_COOKIE true
-    # Menunggu persetujuan pimpinan (PRD r3 A-7); .env.example mengisinya true untuk lokal.
+    # Menunggu persetujuan pimpinan (PRD r3 A-5, A-6, A-7); .env.example mengisinya true untuk lokal.
     set_env KEPALA_SPI_ATUR_BIDANG false
+    set_env PENGURUS_BACA_PERMINTAAN false
+    set_env AUDITOR_LIHAT_SEMUA_PERMINTAAN false
     set_env QUEUE_CONNECTION redis
     set_env CACHE_STORE redis
     set_env REDIS_DB "$REDIS_DB_NUMBER"

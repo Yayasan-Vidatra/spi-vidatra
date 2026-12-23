@@ -177,6 +177,35 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * PIC Unit yang bekerja di Permintaan Dokumen atas nama unitnya.
+     */
+    public function isUnitPic(): bool
+    {
+        return $this->hasRole(RoleSlug::PicUnit) && $this->unit_id !== null;
+    }
+
+    /**
+     * Pengurus Yayasan yang memantau Permintaan Dokumen dan hanya membacanya ber-watermark (US-48, PRD r3 A-5). Yang juga tim
+     * SPI atau Dewan Pengawas memakai hak peran itu.
+     */
+    public function isRequestReader(): bool
+    {
+        return $this->hasRole(RoleSlug::PengurusYayasan)
+            && config('peran.pengurus_baca_permintaan')
+            && ! $this->isSpiTeamMember()
+            && ! $this->seesAllAssignments();
+    }
+
+    /**
+     * Melihat dan mengunggah di semua bidang unitnya (US-37). Selama Kepala SPI belum mengatur bidang (PRD r3 A-7), PIC
+     * tanpa bidang diperlakukan sebagai kepala unit.
+     */
+    public function representsWholeUnit(): bool
+    {
+        return $this->isUnitHead() || ($this->divisions->isEmpty() && ! config('peran.kepala_spi_atur_bidang'));
+    }
+
+    /**
      * PIC Unit tanpa unit ditolak, karena data yang boleh ia lihat dibatasi per unit (US-16).
      */
     public function canSignIn(): bool

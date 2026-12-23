@@ -8,7 +8,7 @@ import Modal from './Modal';
 
 const labelNames = { umum: 'Umum', internal: 'Internal', rahasia: 'Rahasia' };
 
-function descendantIds(folderId, childrenByParent) {
+export function descendantIds(folderId, childrenByParent) {
     const ids = new Set([folderId]);
     const stack = [folderId];
 

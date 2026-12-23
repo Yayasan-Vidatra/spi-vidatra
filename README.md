@@ -1180,6 +1180,8 @@ Laporan uji coba (sebelum) dan laporan akhir (sesudah) dicetak dan **ditandatang
 
 `KEPALA_SPI_ATUR_BIDANG` di `.env` membuka halaman Bidang PIC untuk Kepala SPI. `.env.example` mengisinya `true` untuk lokal; di server nilainya `false` (diisi `install.sh`, dan juga bawaan bila barisnya tidak ada) **sampai pimpinan menyetujuinya**.
 
+`AUDITOR_LIHAT_SEMUA_PERMINTAAN` membuat Auditor SPI melihat semua permintaan dokumen, bukan hanya buatannya dan yang terkait penugasannya. `PENGURUS_BACA_PERMINTAAN` memberi Pengurus Yayasan akses baca ber-watermark ke Permintaan Dokumen. Nilai lokal, server, dan bawaannya sama seperti `KEPALA_SPI_ATUR_BIDANG`.
+
 - `false`: halaman dan menunya tertutup, dan PIC baru otomatis memegang bidang kepala unit di unitnya.
 - `true`: PIC baru tidak mendapat bidang otomatis, dan Kepala SPI diberi tahu untuk memilihkannya.
 

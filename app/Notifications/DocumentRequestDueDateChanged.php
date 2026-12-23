@@ -20,7 +20,7 @@ class DocumentRequestDueDateChanged extends Notification implements ShouldQueueA
     public function __construct(public DocumentRequest $documentRequest, public string $previousDueDate, public string $reason) {}
 
     /**
-     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
+     * Ruang permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
     protected function coversConfidential(): bool
     {
@@ -43,8 +43,8 @@ class DocumentRequestDueDateChanged extends Notification implements ShouldQueueA
             'due_date' => $this->documentRequest->due_date->toDateString(),
             'reason' => $this->reason,
             'message' => sprintf(
-                'SPI mengubah tenggat Permintaan %02d dari %s menjadi %s. Alasan: %s',
-                $this->documentRequest->sequence_number,
+                'SPI mengubah tenggat permintaan "%s" dari %s menjadi %s. Alasan: %s',
+                $this->documentRequest->batch->unitFacingName(),
                 CarbonImmutable::parse($this->previousDueDate)->locale('id')->translatedFormat('j F Y'),
                 $this->documentRequest->due_date->locale('id')->translatedFormat('j F Y'),
                 $this->reason,

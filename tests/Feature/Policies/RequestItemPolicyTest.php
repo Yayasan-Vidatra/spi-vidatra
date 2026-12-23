@@ -21,7 +21,7 @@ class RequestItemPolicyTest extends TestCase
 
     private function uploadedSlot(Assignment $assignment, Classification $classification = Classification::Internal, RequestItemStatus $status = RequestItemStatus::Diunggah): RequestItem
     {
-        $documentRequest = DocumentRequest::factory()->for($assignment)->create(['unit_id' => Unit::query()->where('code', 'SMP')->value('id')]);
+        $documentRequest = DocumentRequest::factory()->forAssignment($assignment)->create(['unit_id' => Unit::query()->where('code', 'SMP')->value('id')]);
         $file = File::factory()->for($documentRequest->folder)->withVersion()->create(['classification' => $classification]);
 
         return RequestItem::factory()->for($documentRequest)->withStatus($status)->create(['file_id' => $file->id]);

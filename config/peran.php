@@ -41,4 +41,37 @@ return [
 
     'kepala_spi_atur_bidang' => (bool) env('KEPALA_SPI_ATUR_BIDANG', false),
 
+    /*
+    |--------------------------------------------------------------------------
+    | Auditor SPI melihat semua permintaan dokumen
+    |--------------------------------------------------------------------------
+    |
+    | Menunggu persetujuan pimpinan (PRD r3 A-6); tetap false di server sampai
+    | disetujui.
+    |
+    | true:  Auditor SPI membuka dan mengurus semua permintaan dokumen. Isi
+    |        Rahasia tetap hanya untuk yang punya akses Rahasia.
+    | false: hanya permintaan buatannya dan yang terkait penugasan tempat ia
+    |        ditunjuk.
+    |
+    */
+
+    'auditor_lihat_semua_permintaan' => (bool) env('AUDITOR_LIHAT_SEMUA_PERMINTAAN', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Pengurus Yayasan membaca permintaan dokumen
+    |--------------------------------------------------------------------------
+    |
+    | Menunggu persetujuan pimpinan (PRD r3 A-5); tetap false di server sampai
+    | disetujui.
+    |
+    | true:  Pengurus Yayasan melihat semua permintaan dokumen dan membaca PDF
+    |        serta gambar ber-watermark, tanpa isi Rahasia dan tanpa unduh.
+    | false: Pengurus Yayasan tidak punya akses ke Permintaan Dokumen.
+    |
+    */
+
+    'pengurus_baca_permintaan' => (bool) env('PENGURUS_BACA_PERMINTAAN', false),
+
 ];

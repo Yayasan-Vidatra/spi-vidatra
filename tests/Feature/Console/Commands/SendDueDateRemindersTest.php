@@ -2,17 +2,17 @@
 
 namespace Tests\Feature\Console\Commands;
 
-use App\Enums\FolderPurpose;
+use App\Enums\DocumentRequestStatus;
 use App\Enums\RequestItemStatus;
 use App\Enums\RoleSlug;
 use App\Models\Assignment;
 use App\Models\AssignmentMember;
 use App\Models\DocumentRequest;
-use App\Models\Folder;
 use App\Models\RequestItem;
 use App\Models\User;
 use App\Notifications\DocumentRequestDueSoon;
 use App\Notifications\DocumentRequestDueToday;
+use App\Notifications\RequestItemCorrectionDue;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
@@ -40,8 +40,9 @@ class SendDueDateRemindersTest extends TestCase
     private function requestDueOn(string $dueDate, array $itemStatuses = [RequestItemStatus::Menunggu], ?Assignment $assignment = null, ?CarbonImmutable $createdAt = null): array
     {
         $documentRequest = DocumentRequest::factory()
-            ->for($assignment ?? Assignment::factory()->create())
-            ->create(['due_date' => $dueDate, 'sequence_number' => 2]);
+            ->forAssignment($assignment ?? Assignment::factory()->create())
+            ->create(['due_date' => $dueDate]);
+        $documentRequest->batch->forceFill(['name' => 'Pemeriksaan kas'])->save();
         $documentRequest->forceFill(['created_at' => $createdAt ?? CarbonImmutable::parse('2027-01-04 09:00', config('app.business_timezone'))])->save();
 
         foreach ($itemStatuses as $status) {
@@ -66,11 +67,55 @@ class SendDueDateRemindersTest extends TestCase
 
             return $notification->documentRequest->is($dueMonday)
                 && $data['pending_item_count'] === 2
-                && $data['message'] === 'Pengingat: tenggat Permintaan 02 dari SPI jatuh pada Senin, 12 April 2027. Masih ada 2 dokumen yang belum diunggah atau perlu diperbaiki.';
+                && $data['message'] === 'Pengingat: tenggat permintaan "Pemeriksaan kas" dari SPI jatuh pada Senin, 12 April 2027. Masih ada 2 dokumen yang belum diunggah atau perlu diperbaiki.';
         });
         Notification::assertNotSentTo([$otherPic, $picOfAnotherUnit], DocumentRequestDueSoon::class);
         $this->assertNotNull($dueMonday->fresh()->due_soon_reminded_at);
         $this->assertNull($dueTuesday->fresh()->due_soon_reminded_at);
+    }
+
+    public function test_a_unit_without_a_document_list_is_reminded_until_it_is_marked_complete(): void
+    {
+        Notification::fake();
+        $this->travelToMorning('2027-04-07');
+        [, $pic] = $this->requestDueOn('2027-04-12', []);
+        [$completed, $completedPic] = $this->requestDueOn('2027-04-12', []);
+        $completed->forceFill(['status' => DocumentRequestStatus::Selesai])->save();
+        // Semua dokumennya menunggu SPI, jadi unitnya tidak perlu diingatkan.
+        [, $waitingPic] = $this->requestDueOn('2027-04-12', [RequestItemStatus::Diunggah]);
+
+        $this->artisan('permintaan:kirim-pengingat')->assertSuccessful()->expectsOutputToContain('1 pengingat H-3 dan 0 pengingat hari-H');
+        $this->travelToMorning('2027-04-12');
+        $this->artisan('permintaan:kirim-pengingat')->assertSuccessful()->expectsOutputToContain('0 pengingat H-3 dan 1 pengingat hari-H');
+
+        Notification::assertSentTo($pic, DocumentRequestDueSoon::class, fn (DocumentRequestDueSoon $notification): bool => $notification->toArray($pic)['message'] === 'Pengingat: tenggat permintaan "Pemeriksaan kas" dari SPI jatuh pada Senin, 12 April 2027. Lengkapi unggahan unit Anda.');
+        Notification::assertSentTo($pic, DocumentRequestDueToday::class, fn (DocumentRequestDueToday $notification): bool => $notification->toArray($pic)['message'] === 'Hari ini tenggat permintaan "Pemeriksaan kas" dari SPI. Lengkapi unggahan unit Anda; unggah paling lambat pukul 23.59 WITA.');
+        Notification::assertNothingSentTo($completedPic);
+        Notification::assertNothingSentTo($waitingPic);
+    }
+
+    public function test_a_reopened_document_is_reminded_about_its_own_deadline(): void
+    {
+        Notification::fake();
+        [$documentRequest, $pic] = $this->requestDueOn('2027-03-01', [RequestItemStatus::PerluPerbaikan]);
+        $item = $documentRequest->items()->sole();
+        $item->forceFill([
+            'name' => 'Buku kas',
+            'correction_due_date' => '2027-04-12',
+            'correction_due_date_set_at' => CarbonImmutable::parse('2027-04-01 09:00', config('app.business_timezone')),
+        ])->save();
+
+        foreach (['2027-04-06', '2027-04-07', '2027-04-08', '2027-04-12', '2027-04-13'] as $morning) {
+            $this->travelToMorning($morning);
+            $this->artisan('permintaan:kirim-pengingat')->assertSuccessful();
+        }
+
+        $messages = Notification::sent($pic, RequestItemCorrectionDue::class)->map(fn (RequestItemCorrectionDue $notification): string => $notification->toArray($pic)['message']);
+        $this->assertSame([
+            'Pengingat: tenggat perbaikan "Buku kas" dari SPI jatuh pada Senin, 12 April 2027.',
+            'Hari ini tenggat perbaikan "Buku kas" dari SPI; unggah paling lambat pukul 23.59 WITA.',
+        ], $messages->all());
+        Notification::assertNotSentTo($pic, DocumentRequestDueSoon::class);
     }
 
     public function test_h3_counts_working_days_around_holidays(): void
@@ -148,7 +193,7 @@ class SendDueDateRemindersTest extends TestCase
 
         Notification::assertSentToTimes($pic, DocumentRequestDueToday::class, 1);
         Notification::assertSentTo($pic, DocumentRequestDueToday::class, fn (DocumentRequestDueToday $notification): bool => $notification->toArray($pic)['message']
-            === 'Hari ini tenggat Permintaan 02 dari SPI. Masih ada 1 dokumen yang belum diunggah atau perlu diperbaiki; unggah paling lambat pukul 23.59 WITA.');
+            === 'Hari ini tenggat permintaan "Pemeriksaan kas" dari SPI. Masih ada 1 dokumen yang belum diunggah atau perlu diperbaiki; unggah paling lambat pukul 23.59 WITA.');
         Notification::assertNotSentTo($pic, DocumentRequestDueSoon::class);
         $this->assertNotNull($documentRequest->fresh()->due_today_reminded_at);
         $this->assertNull($documentRequest->fresh()->due_soon_reminded_at);
@@ -206,12 +251,11 @@ class SendDueDateRemindersTest extends TestCase
         $this->travelToMorning('2027-04-07');
         $this->artisan('permintaan:kirim-pengingat')->assertSuccessful();
 
-        // Auditor memperpanjang tenggat ke Senin 19 April lewat H-07; H-3 barunya Rabu 14 April.
+        // Auditor memperpanjang tenggat ke Senin 19 April lewat H-17; H-3 barunya Rabu 14 April.
         $auditor = User::factory()->withRole(RoleSlug::AuditorSpi)->withTwoFactor()->acceptedConfidentiality()->create();
         AssignmentMember::factory()->for($documentRequest->assignment)->create(['user_id' => $auditor->id]);
-        Folder::factory()->for($documentRequest->assignment)->forPurpose(FolderPurpose::PermintaanDokumen)->create();
         $this->actingAsVerified($auditor)
-            ->patch(route('penugasan.permintaan.tenggat.update', [$documentRequest->assignment, $documentRequest]), ['due_date' => '2027-04-19', 'reason' => 'Diperpanjang.'])
+            ->patch(route('permintaan-dokumen.tenggat.update', $documentRequest->request_batch_id), ['due_date' => '2027-04-19', 'reason' => 'Diperpanjang.'])
             ->assertSessionHasNoErrors();
 
         $this->travelToMorning('2027-04-13');

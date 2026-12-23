@@ -27,7 +27,7 @@ class WatermarkedPageRendererTest extends TestCase
 
     private function temporaryCopies(): array
     {
-        return glob(storage_path('app/baca-saja/*')) ?: [];
+        return glob(config('berkas.read_only.temporary_directory').'/*') ?: [];
     }
 
     public function test_missing_ghostscript_fails_with_a_clear_message(): void
@@ -67,7 +67,7 @@ class WatermarkedPageRendererTest extends TestCase
                 && in_array('-r110', $arguments, true)
                 && in_array('-dFirstPage=3', $arguments, true)
                 && in_array('-dLastPage=3', $arguments, true)
-                && str_starts_with(end($arguments), storage_path('app'.DIRECTORY_SEPARATOR.'baca-saja'));
+                && str_starts_with(end($arguments), config('berkas.read_only.temporary_directory'));
         });
         $this->assertSame([], $this->temporaryCopies());
     }

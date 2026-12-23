@@ -73,21 +73,23 @@ class Assignment extends Model
     }
 
     /**
-     * @return HasMany<DocumentRequest, $this>
+     * Permintaan dokumen yang terkait dengan penugasan ini (US-38).
+     *
+     * @return HasMany<RequestBatch, $this>
      */
-    public function documentRequests(): HasMany
+    public function requestBatches(): HasMany
     {
-        return $this->hasMany(DocumentRequest::class);
+        return $this->hasMany(RequestBatch::class);
     }
 
     /**
-     * Slot semua permintaan dokumen penugasan ini, untuk hitungan di dasbor (US-28).
+     * Ruang unit dari semua permintaan terkait.
      *
-     * @return HasManyThrough<RequestItem, DocumentRequest, $this>
+     * @return HasManyThrough<DocumentRequest, RequestBatch, $this>
      */
-    public function requestItems(): HasManyThrough
+    public function documentRequests(): HasManyThrough
     {
-        return $this->hasManyThrough(RequestItem::class, DocumentRequest::class);
+        return $this->hasManyThrough(DocumentRequest::class, RequestBatch::class);
     }
 
     /**

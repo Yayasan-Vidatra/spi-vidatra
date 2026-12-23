@@ -8,8 +8,10 @@ use App\Models\File;
 use App\Models\Folder;
 use App\Models\Share;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
@@ -27,9 +29,9 @@ class StoreShareRequest extends FormRequest
 
     public const string RecipientUnit = 'unit';
 
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('share', $this->shareable());
+        return Gate::inspect('share', $this->shareable());
     }
 
     /**

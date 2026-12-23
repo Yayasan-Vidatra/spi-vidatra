@@ -123,7 +123,7 @@ class DecideApprovalRequest
     {
         $folder = $file->folder;
 
-        return ! $folder->is_locked && ! $folder->isArchived() && ! $folder->isRequestFolder() && ! (bool) $folder->assignment?->isClosed();
+        return ! $folder->is_locked && ! $folder->isArchived() && ! (bool) $folder->relatedAssignment()?->isClosed();
     }
 
     private function apply(ApprovalRequest $approvalRequest, User $decider): void

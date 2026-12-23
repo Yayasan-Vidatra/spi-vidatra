@@ -3,15 +3,17 @@
 namespace App\Http\Requests;
 
 use App\Models\File;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Pengajuan hapus berkas milik orang lain (Langkah 4a).
  */
 class FileDeletionRequest extends ApprovalReasonRequest
 {
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('requestDeletion', $this->targetFile());
+        return Gate::inspect('requestDeletion', $this->targetFile());
     }
 
     public function targetFile(): File

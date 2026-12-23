@@ -5,17 +5,21 @@ namespace App\Models;
 use App\Enums\EscalationType;
 use App\Enums\RequestItemStatus;
 use App\Services\UploadRules;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Database\Factories\RequestItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\MorphOne;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
- * Slot unggah untuk satu dokumen yang diminta (US-15 sampai US-17). Status, berkas slot, hasil periksa, dan
- * salinan di "04 Bukti Unit" diisi oleh aplikasi, bukan dari input pengguna.
+ * Satu dokumen di ruang unit: dokumen yang diminta SPI (slot, is_requested) atau unggahan bebas unit (US-41). Setiap berkas
+ * di ruang permintaan punya satu baris, sehingga bisa diperiksa. Status, berkas, hasil periksa, dan salinan di
+ * "04 Bukti Unit" diisi oleh aplikasi, bukan dari input pengguna.
  */
 #[Fillable(['name', 'description', 'accepted_extensions'])]
 class RequestItem extends Model
@@ -38,9 +42,14 @@ class RequestItem extends Model
         return [
             'accepted_extensions' => 'array',
             'status' => RequestItemStatus::class,
+            'is_requested' => 'boolean',
             'sort_order' => 'integer',
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
+            'correction_due_date' => 'date',
+            'correction_due_date_set_at' => 'datetime',
+            'correction_due_soon_reminded_at' => 'datetime',
+            'correction_due_today_reminded_at' => 'datetime',
             'evidence_copy_pending_since' => 'datetime',
         ];
     }
@@ -54,13 +63,24 @@ class RequestItem extends Model
     }
 
     /**
-     * Berkas slot di subfolder permintaan; setiap unggahan ulang menjadi versi baru berkas ini.
+     * Berkas dokumen ini di folder bidangnya; setiap unggahan ulang menjadi versi baru berkas ini. Kosong bila berkasnya di
+     * Tempat Sampah.
      *
      * @return BelongsTo<File, $this>
      */
     public function file(): BelongsTo
     {
         return $this->belongsTo(File::class);
+    }
+
+    /**
+     * Bidang yang diminta mengunggah dokumen ini.
+     *
+     * @return BelongsTo<UnitDivision, $this>
+     */
+    public function division(): BelongsTo
+    {
+        return $this->belongsTo(UnitDivision::class, 'unit_division_id');
     }
 
     /**
@@ -92,13 +112,53 @@ class RequestItem extends Model
     }
 
     /**
-     * Eskalasi slot ke Dewan Pengawas bila belum Diterima 10 hari kerja setelah tenggat (F-21); paling banyak satu.
+     * Eskalasi dokumen ke Dewan Pengawas bila belum Diterima 10 hari kerja setelah tenggatnya (F-21); paling banyak satu yang
+     * masih Diteruskan.
      *
-     * @return MorphOne<Escalation, $this>
+     * @return MorphMany<Escalation, $this>
      */
-    public function escalation(): MorphOne
+    public function escalations(): MorphMany
     {
-        return $this->morphOne(Escalation::class, 'subject')->where('type', EscalationType::PermintaanDokumen);
+        return $this->morphMany(Escalation::class, 'subject')->where('type', EscalationType::PermintaanDokumen);
+    }
+
+    /**
+     * Limit the query to rows that still have something to show: requested documents, and free uploads whose file is not
+     * in the trash.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeCurrent(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->where('is_requested', true)
+            ->orWhereHas('file'));
+    }
+
+    /**
+     * Limit the query to documents that have a deadline: requested ones, and any that was reopened with its own.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWithDeadline(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->where('request_items.is_requested', true)
+            ->orWhereNotNull('request_items.correction_due_date'));
+    }
+
+    /**
+     * Limit the query to documents whose deadline (dueDate) falls before the date.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeDueBefore(Builder $query, string $date): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->whereDate('request_items.correction_due_date', '<', $date)
+            ->orWhere(fn (Builder $query) => $query
+                ->whereNull('request_items.correction_due_date')
+                ->whereHas('documentRequest', fn (Builder $requests) => $requests->whereDate('due_date', '<', $date))));
     }
 
     /**
@@ -165,24 +225,54 @@ class RequestItem extends Model
 
     /**
      * Origin of the copy in "04 Bukti Unit" for H-05 and H-06, e.g. "Disalin dari Permintaan 02 · diunggah
-     * <PIC> · diterima <auditor>". Needs documentRequest, acceptedVersion.uploader, and reviewer loaded.
+     * <PIC> · diterima <auditor>". Needs documentRequest.batch, acceptedVersion.uploader, and reviewer loaded.
      */
     public function evidenceProvenance(): string
     {
         return sprintf(
-            'Disalin dari Permintaan %02d · diunggah %s · diterima %s',
-            $this->documentRequest->sequence_number,
+            'Disalin dari %s · diunggah %s · %s',
+            $this->documentRequest->batch->unitFacingName(),
             $this->acceptedVersion->uploader->name,
-            $this->reviewer->name,
+            // Sesudah dibuka lagi, pemeriksa terakhir bukan lagi yang menerima.
+            $this->status === RequestItemStatus::Diterima ? "diterima {$this->reviewer->name}" : 'dibuka lagi untuk diperbaiki',
         );
     }
 
     /**
      * Diterima, but the copy job has not placed the accepted version in "04 Bukti Unit" yet ("salinan ke 04 tertunda").
+     * Requests without a related assignment have no folder 04, so nothing is copied.
      */
     public function isEvidenceCopyPending(): bool
     {
-        return $this->status === RequestItemStatus::Diterima && $this->evidence_file_id === null;
+        return $this->status === RequestItemStatus::Diterima
+            && $this->documentRequest->batch->assignment_id !== null
+            && $this->evidence_version_id !== $this->accepted_version_id;
+    }
+
+    /**
+     * Tenggat perbaikan dokumen yang dibuka lagi (US-45), atau tenggat permintaannya.
+     */
+    public function dueDate(): CarbonInterface
+    {
+        return $this->correction_due_date ?? $this->documentRequest->due_date;
+    }
+
+    /**
+     * The moment this document's deadline passes: the end of the due date in the foundation's working timezone.
+     */
+    public function dueAt(): CarbonImmutable
+    {
+        return CarbonImmutable::parse($this->dueDate()->toDateString(), config('app.business_timezone'))->endOfDay();
+    }
+
+    /**
+     * Penerima hasil periksa (US-44): pengunggah versi terkini dan kepala unit; orang yang sama hanya sekali.
+     *
+     * @return Collection<int, User>
+     */
+    public function reviewRecipients(): Collection
+    {
+        return $this->documentRequest->unitHeads()->push($this->file->currentVersion->uploader)->filter->is_active->unique('id')->values();
     }
 
     /**
@@ -190,14 +280,17 @@ class RequestItem extends Model
      */
     public function isSubmittedLate(): bool
     {
-        return $this->submitted_at !== null && $this->submitted_at->greaterThan($this->documentRequest->dueAt());
+        return $this->submitted_at !== null && $this->submitted_at->greaterThan($this->dueAt());
     }
 
     /**
-     * Terlambat (KF-08): the unit still owes an upload and the request's deadline has passed.
+     * Terlambat (KF-08): the unit still owes a document that has a deadline, and it has passed. SQL counterpart:
+     * DashboardSections::whereOverdue().
      */
     public function isOverdue(?CarbonInterface $now = null): bool
     {
-        return $this->status->awaitsUpload() && $this->documentRequest->isPastDue($now);
+        return ($this->is_requested || $this->correction_due_date !== null)
+            && $this->status->awaitsUpload()
+            && ($now ?? now())->greaterThan($this->dueAt());
     }
 }

@@ -21,7 +21,7 @@ class GeneralFolderController extends Controller
 
         $user = $request->user();
         $folders = Folder::query()
-            ->whereNull('assignment_id')
+            ->general()
             ->whereNull('parent_id')
             ->whereNull('archived_at')
             ->orderBy('name')

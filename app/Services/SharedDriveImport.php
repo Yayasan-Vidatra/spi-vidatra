@@ -188,7 +188,7 @@ class SharedDriveImport
         $directories = array_slice($parts, 0, -1);
 
         if (in_array($directories[0] ?? null, ['Regulasi dan Pedoman', 'Templat'], true)) {
-            $general = Folder::query()->whereNull('assignment_id')->whereNull('parent_id')->whereNull('archived_at')->where('name', $directories[0])->first();
+            $general = Folder::query()->general()->whereNull('parent_id')->whereNull('archived_at')->where('name', $directories[0])->first();
 
             return $general === null ? 'folder-umum-tidak-ada' : $this->target($general, array_slice($directories, 1), $directories[0]);
         }

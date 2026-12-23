@@ -41,8 +41,14 @@ class MergeFoundationUnitTest extends TestCase
 
     private const string MergedName = 'Pelaksana Harian (Yayasan)';
 
+    /**
+     * Migrasi ini berjalan sebelum permintaan dokumen punya bidang, jadi data buatan factory dikembalikan ke bentuk itu.
+     */
     private function runMigration(): void
     {
+        DB::table('document_request_division')->delete();
+        DB::table('folders')->update(['unit_division_id' => null]);
+        DB::table('request_items')->update(['unit_division_id' => null]);
         (require database_path('migrations/2026_12_23_050737_merge_foundation_unit_into_daily_executive_unit.php'))->up();
     }
 
@@ -75,7 +81,7 @@ class MergeFoundationUnitTest extends TestCase
         $foundation = $this->foundation();
         $pic = $this->picOf($foundation);
         $assignment = Assignment::factory()->create(['unit_id' => $foundation->id, 'code' => '2026-03-YYS-Kas']);
-        $documentRequest = DocumentRequest::factory()->for($assignment)->create();
+        $documentRequest = DocumentRequest::factory()->forAssignment($assignment)->create();
         $documentRequest->folder->forceFill(['name' => 'Permintaan 01 - YYS'])->save();
         $share = Share::factory()->of(Folder::factory()->for($assignment)->create())->toUnit($foundation)->create();
         $pending = ApprovalRequest::factory()->roleChange([RoleSlug::PicUnit], unitId: $foundation->id)->create();
@@ -129,7 +135,8 @@ class MergeFoundationUnitTest extends TestCase
 
         $this->runMigration();
 
-        $this->assertTrue($pic->fresh()->can('viewForUnit', $documentRequest->fresh()));
+        $documentRequest->divisions()->attach($documentRequest->fresh()->unit->headDivision);
+        $this->assertTrue($pic->fresh()->can('view', $documentRequest->fresh()));
         $this->assertTrue($pic->fresh()->can('upload', $item->fresh()));
     }
 

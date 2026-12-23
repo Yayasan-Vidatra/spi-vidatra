@@ -4,16 +4,17 @@ namespace App\Models;
 
 use App\Enums\Classification;
 use Database\Factories\FolderFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
-use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Collection;
 
 /**
- * Folder penugasan atau folder umum di luar penugasan (US-07). Semua kolom diisi eksplisit
- * oleh aplikasi; label, kunci, dan induk tidak boleh diatur lewat mass assignment.
+ * Folder penugasan (assignment_id terisi), folder di ruang permintaan dokumen (document_request_id terisi), atau folder
+ * umum (keduanya kosong, lihat isGeneral()). Semua kolom diisi eksplisit oleh aplikasi; label, kunci, dan induk tidak
+ * boleh diatur lewat mass assignment.
  */
 class Folder extends Model
 {
@@ -67,32 +68,76 @@ class Folder extends Model
     }
 
     /**
-     * Permintaan dokumen yang memakai folder ini sebagai subfolder slot (US-15).
+     * Ruang unit permintaan dokumen tempat folder ini berada; kosong untuk folder penugasan dan folder umum.
      *
-     * @return HasOne<DocumentRequest, $this>
+     * @return BelongsTo<DocumentRequest, $this>
      */
-    public function documentRequest(): HasOne
+    public function documentRequest(): BelongsTo
     {
-        return $this->hasOne(DocumentRequest::class);
+        return $this->belongsTo(DocumentRequest::class);
     }
 
     /**
-     * Folder baku penugasan, folder umum yang dibuat seeder, dan subfolder permintaan dokumen tidak bisa
-     * diubah nama, dipindah, atau diarsipkan, karena modul lain bergantung padanya.
+     * Bidang pemilik folder di ruang permintaan; kosong untuk akar ruang.
+     *
+     * @return BelongsTo<UnitDivision, $this>
+     */
+    public function division(): BelongsTo
+    {
+        return $this->belongsTo(UnitDivision::class, 'unit_division_id');
+    }
+
+    /**
+     * @return HasMany<File, $this>
+     */
+    public function files(): HasMany
+    {
+        return $this->hasMany(File::class);
+    }
+
+    /**
+     * Folder umum (Regulasi dan Templat): di luar penugasan dan bukan bagian ruang permintaan dokumen.
+     */
+    public function isGeneral(): bool
+    {
+        return $this->assignment_id === null && $this->document_request_id === null;
+    }
+
+    /**
+     * SQL counterpart of isGeneral().
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeGeneral(Builder $query): void
+    {
+        $query->whereNull('assignment_id')->whereNull('document_request_id');
+    }
+
+    /**
+     * Folder di ruang permintaan dokumen: akar ruang unit, folder bidang, atau folder buatan di dalamnya (US-41).
+     */
+    public function isRequestFolder(): bool
+    {
+        return $this->document_request_id !== null;
+    }
+
+    /**
+     * Folder baku penugasan, folder umum yang dibuat seeder, serta akar ruang dan folder bidang permintaan dokumen tidak
+     * bisa diubah nama, dipindah, atau diarsipkan, karena modul lain bergantung padanya.
      */
     public function isProtected(): bool
     {
         return $this->folder_template_id !== null
-            || ($this->assignment_id === null && $this->parent_id === null)
-            || $this->isRequestFolder();
+            || ($this->parent_id === null && $this->assignment_id === null)
+            || ($this->isRequestFolder() && $this->parent->parent_id === null);
     }
 
     /**
-     * Subfolder permintaan dokumen hanya diisi lewat slot unggah (US-16), bukan lewat H-05.
+     * Penugasan tempat folder ini berada, atau penugasan yang terkait dengan permintaan dokumennya.
      */
-    public function isRequestFolder(): bool
+    public function relatedAssignment(): ?Assignment
     {
-        return $this->assignment_id !== null && $this->documentRequest !== null;
+        return $this->isRequestFolder() ? $this->documentRequest->batch->assignment : $this->assignment;
     }
 
     public function isArchived(): bool

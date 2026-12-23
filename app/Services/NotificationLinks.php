@@ -12,7 +12,7 @@ use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 
 /**
- * Halaman tujuan notifikasi: permintaan yang dirujuk notifikasi, di H-07 atau H-08 sesuai hak pengguna saat ini, atau
+ * Halaman tujuan notifikasi: ruang unit permintaan yang dirujuk notifikasi (H-17) bila pengguna masih berhak, atau
  * penugasannya (H-05) untuk notifikasi tanpa permintaan, atau H-09/H-10 untuk notifikasi berbagi.
  */
 class NotificationLinks
@@ -24,7 +24,7 @@ class NotificationLinks
     public function targets(User $user, Collection $notifications): array
     {
         $documentRequests = DocumentRequest::query()
-            ->with('assignment')
+            ->with('batch.assignment')
             ->findMany($notifications->pluck('data.document_request_id')->filter()->unique()->values())
             ->keyBy('id');
 
@@ -66,11 +66,8 @@ class NotificationLinks
 
     private function requestUrl(User $user, ?DocumentRequest $documentRequest): ?string
     {
-        return match (true) {
-            $documentRequest === null => null,
-            $user->can('view', $documentRequest) => route('penugasan.permintaan.show', [$documentRequest->assignment_id, $documentRequest]),
-            $user->can('viewForUnit', $documentRequest) => route('permintaan-unit.show', $documentRequest),
-            default => null,
-        };
+        return $documentRequest !== null && $user->can('view', $documentRequest)
+            ? route('permintaan-dokumen.ruang.show', [$documentRequest->request_batch_id, $documentRequest])
+            : null;
     }
 }

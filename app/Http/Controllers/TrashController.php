@@ -35,8 +35,8 @@ class TrashController extends Controller
         $files = File::onlyTrashed()
             ->visibleTo($user)
             ->unless($user->seesAllAssignments(), fn (Builder $query) => $query
-                ->whereHas('folder', fn (Builder $folders) => $folders->whereNotNull('assignment_id')))
-            ->with(['folder.assignment', 'deleter', 'currentVersion'])
+                ->whereDoesntHave('folder', fn (Builder $folders) => $folders->general()))
+            ->with(['folder.assignment', 'folder.documentRequest.batch.assignment', 'deleter', 'currentVersion'])
             ->orderByDesc('deleted_at')
             ->orderByDesc('id')
             ->paginate(self::PerPage);
@@ -48,13 +48,13 @@ class TrashController extends Controller
                 'classification' => $file->classification->value,
                 'classification_label' => $file->classification->label(),
                 'folder' => $file->folder->name,
-                'assignment_code' => $file->folder->assignment?->code,
+                'assignment_code' => $file->folder->relatedAssignment()?->code,
                 'version_number' => $file->currentVersion?->version_number,
                 'deleted_by' => $file->deleter?->name,
                 'deleted_at' => $file->deleted_at->toIso8601String(),
                 'ready_for_purge_at' => $file->readyForPurgeAt()->toIso8601String(),
                 'is_ready_for_purge' => $file->isReadyForPurge(),
-                'is_in_closed_assignment' => (bool) $file->folder->assignment?->isClosed(),
+                'is_in_closed_assignment' => (bool) $file->folder->relatedAssignment()?->isClosed(),
                 'can' => [
                     'restore' => $user->can('restore', $file),
                     'forceDelete' => $user->can('forceDelete', $file),

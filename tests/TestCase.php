@@ -17,12 +17,17 @@ abstract class TestCase extends BaseTestCase
 
     private static ?string $encryptionKeyPath = null;
 
+    private static ?string $temporaryDirectory = null;
+
     protected function setUp(): void
     {
         parent::setUp();
 
         // Kunci enkripsi berkas Rahasia khusus test, dibuat sekali per proses di folder sementara (US-12).
         config(['berkas.encryption.key_path' => self::encryptionKeyPath()]);
+
+        // Folder sementara pembaca watermark per proses, agar tes paralel tidak melihat salinan milik proses lain.
+        config(['berkas.read_only.temporary_directory' => self::temporaryDirectory()]);
     }
 
     private static function encryptionKeyPath(): string
@@ -34,5 +39,15 @@ abstract class TestCase extends BaseTestCase
         }
 
         return self::$encryptionKeyPath;
+    }
+
+    private static function temporaryDirectory(): string
+    {
+        if (self::$temporaryDirectory === null) {
+            self::$temporaryDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'baca-saja-'.uniqid(more_entropy: true);
+            register_shutdown_function(fn () => @rmdir(self::$temporaryDirectory));
+        }
+
+        return self::$temporaryDirectory;
     }
 }

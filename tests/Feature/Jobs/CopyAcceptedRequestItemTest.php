@@ -56,7 +56,7 @@ class CopyAcceptedRequestItemTest extends TestCase
 
     private function acceptedSlot(string $name = 'Laporan kas Oktober', string $fileName = 'Laporan kas Oktober.pdf', ?Folder $requestFolder = null, Classification $classification = Classification::Internal, bool $encrypted = false): RequestItem
     {
-        $documentRequest = DocumentRequest::factory()->for($this->assignment)->create([
+        $documentRequest = DocumentRequest::factory()->forAssignment($this->assignment)->create([
             'unit_id' => Unit::query()->where('code', 'SMP')->value('id'),
             ...($requestFolder === null ? [] : ['folder_id' => $requestFolder->id]),
         ]);
@@ -108,8 +108,9 @@ class CopyAcceptedRequestItemTest extends TestCase
             'source_version_id' => $source->id,
             'evidence_file_id' => $copy->id,
             'evidence_name' => 'SMP - Laporan kas Oktober.pdf',
+            'evidence_version' => 1,
             'folder_id' => $this->evidenceFolder->id,
-            'document_request_sequence_number' => $item->documentRequest->sequence_number,
+            'request' => $item->documentRequest->batch->name,
             'source_uploaded_by' => $source->uploaded_by,
             'source_uploader_name' => $source->uploader->name,
             'accepted_by' => $this->reviewer->id,
@@ -125,7 +126,7 @@ class CopyAcceptedRequestItemTest extends TestCase
         $pic = User::factory()->create(['name' => 'adminyayasan3']);
         $this->reviewer->forceFill(['name' => 'adminyayasan1'])->save();
         $item = $this->acceptedSlot();
-        $item->documentRequest->forceFill(['sequence_number' => 2])->save();
+        $item->documentRequest->batch->forceFill(['name' => 'Permintaan 02'])->save();
         $item->acceptedVersion->forceFill(['uploaded_by' => $pic->id])->save();
 
         CopyAcceptedRequestItem::dispatchSync($item);
@@ -146,16 +147,17 @@ class CopyAcceptedRequestItemTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('file.provenance', null));
     }
 
-    public function test_accepting_through_h07_places_the_copy_in_bukti_unit_and_shows_it_on_the_page(): void
+    public function test_accepting_through_h17_places_the_copy_in_bukti_unit_and_shows_it_on_the_page(): void
     {
         $auditor = User::factory()->withRole(RoleSlug::AuditorSpi)->withTwoFactor()->acceptedConfidentiality()->create();
         AssignmentMember::factory()->for($this->assignment)->create(['user_id' => $auditor->id]);
         $item = $this->acceptedSlot();
         $item->forceFill(['status' => RequestItemStatus::Diunggah, 'accepted_version_id' => null, 'evidence_copy_pending_since' => null])->save();
-        $showUrl = route('penugasan.permintaan.show', [$this->assignment, $item->documentRequest]);
+        $room = [$item->documentRequest->request_batch_id, $item->documentRequest];
+        $showUrl = route('permintaan-dokumen.ruang.show', $room);
 
         $this->actingAsVerified($auditor)
-            ->post(route('penugasan.permintaan.slot.periksa', [$this->assignment, $item->documentRequest, $item]), [
+            ->post(route('permintaan-dokumen.ruang.dokumen.periksa', [...$room, $item]), [
                 'result' => 'diterima', 'note' => 'Lengkap.', 'version_id' => $item->file->current_version_id,
             ])
             ->assertSessionHasNoErrors();

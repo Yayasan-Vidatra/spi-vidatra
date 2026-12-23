@@ -4,6 +4,7 @@ namespace Tests\Feature\Console\Commands;
 
 use App\Enums\RequestItemStatus;
 use App\Jobs\CopyAcceptedRequestItem;
+use App\Models\DocumentRequest;
 use App\Models\File;
 use App\Models\RequestItem;
 use Illuminate\Console\Scheduling\Schedule;
@@ -18,9 +19,13 @@ class CheckPendingEvidenceCopiesTest extends TestCase
 
     private function acceptedItem(?int $pendingForMinutes, bool $copied = false): RequestItem
     {
+        $file = File::factory()->withVersion()->create();
+
         return RequestItem::factory()->withStatus(RequestItemStatus::Diterima)->create([
             'evidence_copy_pending_since' => $pendingForMinutes === null ? null : now()->subMinutes($pendingForMinutes),
+            'accepted_version_id' => $file->current_version_id,
             'evidence_file_id' => $copied ? File::factory()->create()->id : null,
+            'evidence_version_id' => $copied ? $file->current_version_id : null,
         ]);
     }
 
@@ -34,6 +39,8 @@ class CheckPendingEvidenceCopiesTest extends TestCase
         $recent = $this->acceptedItem(30);
         $copied = $this->acceptedItem(null, copied: true);
         $notAccepted = RequestItem::factory()->withStatus(RequestItemStatus::Diunggah)->create();
+        // Permintaan tanpa penugasan tidak punya 04 Bukti Unit, jadi tidak pernah dijadwalkan ulang.
+        $withoutAssignment = RequestItem::factory()->for(DocumentRequest::factory()->withoutAssignment())->withStatus(RequestItemStatus::Diterima)->create();
 
         $this->artisan('permintaan:periksa-salinan')->assertSuccessful()->expectsOutputToContain('2 salinan dijadwalkan ulang');
 
@@ -44,6 +51,7 @@ class CheckPendingEvidenceCopiesTest extends TestCase
         $this->assertEquals(now()->subMinutes(30), $recent->fresh()->evidence_copy_pending_since);
         $this->assertNull($copied->fresh()->evidence_copy_pending_since);
         $this->assertNull($notAccepted->fresh()->evidence_copy_pending_since);
+        $this->assertNull($withoutAssignment->fresh()->evidence_copy_pending_since);
         Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context['request_item_ids'] === [$stale->id, $neverScheduled->id]);
     }
 

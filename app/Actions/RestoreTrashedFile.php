@@ -5,6 +5,7 @@ namespace App\Actions;
 use App\Enums\AuditAction;
 use App\Models\File;
 use App\Services\AuditLogger;
+use App\Services\RequestItemFiles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -14,7 +15,7 @@ use Illuminate\Support\Str;
  */
 class RestoreTrashedFile
 {
-    public function __construct(private AuditLogger $auditLogger) {}
+    public function __construct(private AuditLogger $auditLogger, private RequestItemFiles $requestItemFiles) {}
 
     public function handle(File $file): File
     {
@@ -28,6 +29,8 @@ class RestoreTrashedFile
                 'deleted_at' => null,
                 'deleted_by' => null,
             ])->save();
+
+            $this->requestItemFiles->recordRestored($locked);
 
             $this->auditLogger->record(AuditAction::FileRestored, $locked, [
                 'name' => $originalName,

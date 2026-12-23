@@ -7,6 +7,7 @@ use App\Enums\ApprovalType;
 use App\Enums\AssignmentStatus;
 use App\Enums\Classification;
 use App\Enums\EscalationStatus;
+use App\Enums\FolderPurpose;
 use App\Enums\FollowUpType;
 use App\Enums\RoleSlug;
 use App\Http\Requests\StoreAssignmentRequest;
@@ -116,6 +117,8 @@ class AssignmentController extends Controller
                 'reopen_request_pending' => $assignment->isClosed() && ApprovalRequest::isPendingFor(ApprovalType::BukaKunciPenugasan, $assignment),
                 'team_lead' => $assignment->teamLead?->name,
             ],
+            // Folder 02 tidak lagi memuat permintaan baru; H-05 menautkannya ke Permintaan Dokumen.
+            'requestsFolderId' => $canViewDetails ? $activeFolders->first(fn (Folder $folder): bool => $folder->template?->purpose === FolderPurpose::PermintaanDokumen)?->id : null,
             'folders' => $activeFolders->map(fn (Folder $folder): array => $this->folderData($folder, $user)),
             'selectedFolder' => $selectedFolder === null ? null : $folderFileList->forFolder($selectedFolder, $user),
             'uploadRules' => $folderFileList->uploadRules(),
@@ -197,7 +200,7 @@ class AssignmentController extends Controller
      */
     private function visibleFolders(Assignment $assignment, User $user): Collection
     {
-        $folders = $assignment->folders()->with('documentRequest')->orderBy('name')->get();
+        $folders = $assignment->folders()->with('template')->orderBy('name')->get();
         $foldersById = $folders->keyBy('id');
 
         foreach ($folders as $folder) {

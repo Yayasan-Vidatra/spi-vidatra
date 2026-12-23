@@ -8,6 +8,7 @@ use App\Models\File;
 use App\Models\Folder;
 use App\Models\FollowUp;
 use App\Models\Holiday;
+use App\Models\RequestBatch;
 use App\Models\Share;
 use App\Models\Unit;
 use App\Models\UnitDivision;
@@ -57,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
             'bidang' => UnitDivision::class,
             'hari-libur' => Holiday::class,
             'tindak-lanjut' => FollowUp::class,
+            'permintaan' => RequestBatch::class,
         ]);
     }
 
