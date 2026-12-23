@@ -7,6 +7,7 @@ use App\Models\File;
 use App\Models\FileVersion;
 use App\Services\AuditLogger;
 use App\Services\FileVersionContent;
+use App\Services\RequestItemFiles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
@@ -21,6 +22,7 @@ class PurgeFile
     public function __construct(
         private AuditLogger $auditLogger,
         private FileVersionContent $fileContent,
+        private RequestItemFiles $requestItemFiles,
     ) {}
 
     public function handle(File $file): void
@@ -30,6 +32,7 @@ class PurgeFile
             $versions = FileVersion::query()->where('file_id', $locked->id);
             $paths = $versions->pluck('storage_path')->all();
 
+            $this->requestItemFiles->recordPurged($locked);
             $locked->forceFill(['current_version_id' => null])->save();
             (clone $versions)->update(['restored_from_version_id' => null]);
             (clone $versions)->delete();

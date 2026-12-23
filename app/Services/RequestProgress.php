@@ -1,0 +1,81 @@
+<?php
+
+namespace App\Services;
+
+use App\Enums\DocumentRequestStatus;
+use App\Enums\RequestItemStatus;
+use App\Models\DocumentRequest;
+use App\Models\RequestItem;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Kemajuan permintaan dokumen per ruang unit untuk H-15, H-17, dan dasbor (US-39). PIC hanya menghitung bidangnya sendiri.
+ */
+class RequestProgress
+{
+    /**
+     * @param  Collection<int, DocumentRequest>  $documentRequests  butuh relasi batch dan items (lihat itemsFor)
+     * @return array{requested: int, accepted: int, needs_fix: int, overdue: int, not_uploaded: int, awaiting_review: int, uploaded: int}
+     */
+    public function of(Collection $documentRequests): array
+    {
+        $items = $documentRequests->flatMap(fn (DocumentRequest $documentRequest): Collection => $documentRequest->items
+            ->each->setRelation('documentRequest', $documentRequest));
+        $requested = $items->where('is_requested', true);
+
+        return [
+            'requested' => $requested->count(),
+            'accepted' => $requested->where('status', RequestItemStatus::Diterima)->count(),
+            'needs_fix' => $items->where('status', RequestItemStatus::PerluPerbaikan)->count(),
+            'overdue' => $items->filter->isOverdue()->count(),
+            'not_uploaded' => $requested->where('status', RequestItemStatus::Menunggu)->count(),
+            'awaiting_review' => $items->where('status', RequestItemStatus::Diunggah)->count(),
+            'uploaded' => $items->where('status', '!=', RequestItemStatus::Menunggu)->count(),
+        ];
+    }
+
+    /**
+     * Relasi items untuk of(): di luar berkas di Tempat Sampah, dan untuk PIC hanya bidangnya.
+     *
+     * @return array{items: callable(Builder<RequestItem>): mixed}
+     */
+    public function itemsFor(User $user): array
+    {
+        return ['items' => fn ($items) => $items
+            ->current()
+            ->when($user->isUnitPic() && ! $user->representsWholeUnit(), fn (Builder $own) => $own
+                ->whereIn('unit_division_id', $user->divisions->modelKeys()))];
+    }
+
+    /**
+     * @param  Collection<int, DocumentRequest>  $documentRequests
+     */
+    public function completedCount(Collection $documentRequests): int
+    {
+        return $documentRequests->where('status', DocumentRequestStatus::Selesai)->count();
+    }
+
+    /**
+     * Satu kartu unit di H-17. Ruang Rahasia yang tidak boleh dibuka auditor hanya menampilkan jumlahnya.
+     *
+     * @return array<string, mixed>
+     */
+    public function card(DocumentRequest $documentRequest, User $user): array
+    {
+        return [
+            'id' => $documentRequest->id,
+            'unit' => $documentRequest->unit->name,
+            'status' => $documentRequest->status->value,
+            'status_label' => $documentRequest->status->label(),
+            'divisions' => $documentRequest->divisions->pluck('name')->all(),
+            'has_handler' => $documentRequest->handlers()->isNotEmpty(),
+            'progress' => $this->of(collect([$documentRequest])),
+            'url' => Gate::forUser($user)->allows('view', $documentRequest)
+                ? route('permintaan-dokumen.ruang.show', [$documentRequest->request_batch_id, $documentRequest])
+                : null,
+        ];
+    }
+}

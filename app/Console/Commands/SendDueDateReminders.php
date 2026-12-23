@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Enums\AssignmentStatus;
 use App\Enums\DocumentRequestStatus;
 use App\Enums\RequestItemStatus;
 use App\Models\DocumentRequest;
@@ -38,11 +37,12 @@ class SendDueDateReminders extends Command
 
         DocumentRequest::query()
             ->where('status', DocumentRequestStatus::Terbuka)
-            ->whereRelation('assignment', 'status', '!=', AssignmentStatus::Ditutup)
+            ->inOpenAssignment()
             ->whereDate('due_date', '>=', $today->toDateString())
             ->whereDate('due_date', '<=', $calendar->addWorkingDays($today, 3)->toDateString())
             ->where(fn (Builder $query) => $query->whereNull('due_soon_reminded_at')->orWhereNull('due_today_reminded_at'))
             ->withCount(['items as pending_item_count' => fn (Builder $query) => $query
+                ->where('is_requested', true)
                 ->whereIn('status', [RequestItemStatus::Menunggu, RequestItemStatus::PerluPerbaikan])])
             ->with('unit')
             ->lazyById()
@@ -72,10 +72,10 @@ class SendDueDateReminders extends Command
                 }
 
                 if ($isDueToday) {
-                    Notification::send($documentRequest->unit->picUsers, new DocumentRequestDueToday($documentRequest, $documentRequest->pending_item_count));
+                    Notification::send($documentRequest->handlers(), new DocumentRequestDueToday($documentRequest, $documentRequest->pending_item_count));
                     $dueTodayCount++;
                 } else {
-                    Notification::send($documentRequest->unit->picUsers, new DocumentRequestDueSoon($documentRequest, $documentRequest->pending_item_count));
+                    Notification::send($documentRequest->handlers(), new DocumentRequestDueSoon($documentRequest, $documentRequest->pending_item_count));
                     $dueSoonCount++;
                 }
             });

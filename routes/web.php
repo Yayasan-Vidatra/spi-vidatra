@@ -10,8 +10,6 @@ use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\GoogleController;
 use App\Http\Controllers\ConfidentialityStatementController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\DocumentRequestController;
-use App\Http\Controllers\DocumentRequestDueDateController;
 use App\Http\Controllers\FileContentController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\FileDeletionRequestController;
@@ -20,10 +18,17 @@ use App\Http\Controllers\FolderArchiveController;
 use App\Http\Controllers\FolderController;
 use App\Http\Controllers\FollowUpController;
 use App\Http\Controllers\GeneralFolderController;
+use App\Http\Controllers\LegacyRequestUrlController;
 use App\Http\Controllers\NotificationReadController;
 use App\Http\Controllers\ReadOnlyFileController;
+use App\Http\Controllers\RequestAdditionController;
+use App\Http\Controllers\RequestBatchController;
+use App\Http\Controllers\RequestBatchDueDateController;
+use App\Http\Controllers\RequestFileController;
+use App\Http\Controllers\RequestFolderController;
 use App\Http\Controllers\RequestItemReviewController;
 use App\Http\Controllers\RequestItemUploadController;
+use App\Http\Controllers\RequestRoomController;
 use App\Http\Controllers\SearchController;
 use App\Http\Controllers\ShareApprovalController;
 use App\Http\Controllers\ShareController;
@@ -34,7 +39,6 @@ use App\Http\Controllers\TwoFactorRecoveryCodeController;
 use App\Http\Controllers\TwoFactorSetupController;
 use App\Http\Controllers\UnitDivisionController;
 use App\Http\Controllers\UnitDivisionHolderController;
-use App\Http\Controllers\UnitDocumentRequestController;
 use App\Http\Middleware\EnsureAccountHasAccess;
 use App\Http\Middleware\EnsureConfidentialityStatementAccepted;
 use App\Http\Middleware\EnsureTwoFactorIsVerified;
@@ -112,19 +116,12 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                     Route::patch('/folder/{folder}', [FolderController::class, 'update'])->name('folder.update');
                     Route::post('/folder/{folder}/arsip', [FolderArchiveController::class, 'store'])->name('folder.arsip.store');
 
-                    // H-07 Permintaan Dokumen (SPI); permintaan dari penugasan lain menghasilkan 404.
-                    Route::get('/permintaan', [DocumentRequestController::class, 'index'])->name('permintaan.index');
-                    Route::get('/permintaan/buat', [DocumentRequestController::class, 'create'])->name('permintaan.create');
-                    Route::post('/permintaan', [DocumentRequestController::class, 'store'])->name('permintaan.store');
-                    Route::get('/permintaan/{documentRequest}', [DocumentRequestController::class, 'show'])
+                    // Alamat lama H-07; permintaan dari penugasan lain menghasilkan 404.
+                    Route::get('/permintaan', [LegacyRequestUrlController::class, 'assignmentIndex'])->name('permintaan.index');
+                    Route::get('/permintaan/buat', [LegacyRequestUrlController::class, 'assignmentCreate'])->name('permintaan.create');
+                    Route::get('/permintaan/{documentRequest}', [LegacyRequestUrlController::class, 'assignmentShow'])
                         ->whereNumber('documentRequest')
                         ->name('permintaan.show');
-                    Route::patch('/permintaan/{documentRequest}/tenggat', [DocumentRequestDueDateController::class, 'update'])
-                        ->whereNumber('documentRequest')
-                        ->name('permintaan.tenggat.update');
-                    Route::post('/permintaan/{documentRequest}/slot/{item}/periksa', [RequestItemReviewController::class, 'store'])
-                        ->whereNumber(['documentRequest', 'item'])
-                        ->name('permintaan.slot.periksa');
 
                     // F-21: tindak lanjut bertenggat Piagam, juga setelah penugasan ditutup.
                     Route::post('/tindak-lanjut', [FollowUpController::class, 'store'])->name('tindak-lanjut.store');
@@ -136,19 +133,40 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                         ->name('tindak-lanjut.selesai');
                 });
 
-            // H-08 Permintaan untuk Unit Saya (PIC Unit). Scoped binding: slot dari permintaan lain menghasilkan 404.
-            Route::get('/permintaan-unit', [UnitDocumentRequestController::class, 'index'])->name('permintaan-unit.index');
-            Route::prefix('permintaan-unit/{documentRequest}')
-                ->whereNumber('documentRequest')
-                ->name('permintaan-unit.')
+            // Permintaan Dokumen (US-38 sampai US-48): H-15 daftar, H-16 buat, H-17 ruang. Scoped binding: ruang, folder,
+            // berkas, atau dokumen dari permintaan atau unit lain menghasilkan 404.
+            Route::prefix('permintaan-dokumen')
+                ->whereNumber(['batch', 'documentRequest', 'folder', 'item', 'file'])
+                ->name('permintaan-dokumen.')
                 ->scopeBindings()
                 ->group(function () {
-                    Route::get('/', [UnitDocumentRequestController::class, 'show'])->name('show');
-                    Route::post('/slot/{item}', [RequestItemUploadController::class, 'store'])
-                        ->whereNumber('item')
-                        ->middleware('throttle:berkas-unggah')
-                        ->name('slot.unggah');
+                    Route::get('/', [RequestBatchController::class, 'index'])->name('index');
+                    Route::get('/buat', [RequestBatchController::class, 'create'])->name('create');
+                    Route::post('/', [RequestBatchController::class, 'store'])->name('store');
+                    Route::get('/{batch}', [RequestBatchController::class, 'show'])->name('show');
+                    Route::get('/{batch}/tambah', [RequestAdditionController::class, 'create'])->name('tambah.create');
+                    Route::post('/{batch}/tambah', [RequestAdditionController::class, 'store'])->name('tambah.store');
+                    Route::patch('/{batch}/tenggat', [RequestBatchDueDateController::class, 'update'])->name('tenggat.update');
+
+                    Route::prefix('{batch}/ruang/{documentRequest}')->name('ruang.')->group(function () {
+                        Route::get('/', [RequestRoomController::class, 'show'])->name('show');
+                        Route::get('/folder/{folder}', [RequestRoomController::class, 'folder'])->name('folder.show');
+                        Route::post('/folder/{folder}', [RequestFolderController::class, 'store'])->name('folder.store');
+                        Route::patch('/folder/{folder}', [RequestFolderController::class, 'update'])->name('folder.update');
+                        Route::delete('/folder/{folder}', [RequestFolderController::class, 'destroy'])->name('folder.destroy');
+                        Route::patch('/berkas/{file}', [RequestFileController::class, 'update'])->name('berkas.update');
+                        Route::post('/dokumen/{item}', [RequestItemUploadController::class, 'store'])
+                            ->middleware('throttle:berkas-unggah')
+                            ->name('dokumen.unggah');
+                        Route::post('/dokumen/{item}/periksa', [RequestItemReviewController::class, 'store'])->name('dokumen.periksa');
+                    });
                 });
+
+            // Alamat lama H-08.
+            Route::get('/permintaan-unit', [LegacyRequestUrlController::class, 'unitIndex'])->name('permintaan-unit.index');
+            Route::get('/permintaan-unit/{documentRequest}', [LegacyRequestUrlController::class, 'unitShow'])
+                ->whereNumber('documentRequest')
+                ->name('permintaan-unit.show');
 
             Route::get('/folder-umum', [GeneralFolderController::class, 'index'])->name('folder-umum.index');
 

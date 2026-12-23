@@ -8,7 +8,6 @@ import DataTable, { CardRow } from '../components/DataTable';
 import EmptyState from '../components/EmptyState';
 import { formatDateTime } from '../components/fileFormat';
 import PageHeader from '../components/PageHeader';
-import { requestLabel } from '../components/requestNumber';
 import StatTile, { StatGrid } from '../components/StatTile';
 import AppLayout from '../layouts/AppLayout';
 
@@ -38,7 +37,7 @@ function ListCard({ title, description, action, isEmpty, emptyText, children }) 
  */
 function Escalations({ escalations }) {
     const requestOf = (escalation) =>
-        `${escalation.assignment_code} · ${escalation.request_number ? requestLabel(escalation.request_number) : escalation.type_label} · ${escalation.unit}`;
+        [escalation.request ?? escalation.type_label, escalation.assignment_code, escalation.unit].filter(Boolean).join(' · ');
 
     return (
         <ListCard
@@ -89,7 +88,7 @@ function Escalations({ escalations }) {
  * Daftar slot permintaan: slot terlambat (KF-08) atau slot yang menunggu diperiksa.
  */
 function RequestItems({ title, list, emptyText, status, isOverdue = false }) {
-    const requestOf = (item) => `${item.assignment_code} · ${requestLabel(item.request_number)} · ${item.unit}`;
+    const requestOf = (item) => [item.request, item.assignment_code, item.unit].filter(Boolean).join(' · ');
     const dueOf = (item) => (
         <>
             {item.due_date}
@@ -255,7 +254,7 @@ function FollowUps({ followUps }) {
 }
 
 /**
- * Permintaan dokumen terbuka untuk unit PIC, tenggat terdekat dulu (H-08).
+ * Permintaan dokumen terbuka untuk PIC, tenggat terdekat dulu (H-15).
  */
 function UnitRequests({ requests }) {
     const pendingOf = (request) => (
@@ -282,8 +281,8 @@ function UnitRequests({ requests }) {
                         rowHeader: true,
                         cell: (request) => (
                             <>
-                                <Link href={request.url} className="tautan">
-                                    {requestLabel(request.number)}
+                                <Link href={request.url} className="tautan break-words">
+                                    {request.name}
                                 </Link>{' '}
                                 <span className="font-normal text-teks-2">({request.item_count} dokumen)</span>
                             </>
@@ -293,7 +292,7 @@ function UnitRequests({ requests }) {
                     { header: 'Tenggat', className: 'whitespace-nowrap', cell: dueOf },
                 ]}
                 card={(request) => (
-                    <CardRow href={request.url} title={`${requestLabel(request.number)} (${request.item_count} dokumen)`}>
+                    <CardRow href={request.url} title={`${request.name} (${request.item_count} dokumen)`}>
                         <span className="text-ket text-teks-3">Belum diunggah {pendingOf(request)}</span>
                         <span className="text-ket text-teks-3">Tenggat {dueOf(request)}</span>
                     </CardRow>

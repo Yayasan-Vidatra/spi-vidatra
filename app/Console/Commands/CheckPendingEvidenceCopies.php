@@ -30,7 +30,11 @@ class CheckPendingEvidenceCopies extends Command
 
         RequestItem::query()
             ->where('status', RequestItemStatus::Diterima)
-            ->whereNull('evidence_file_id')
+            // Tanpa penugasan terkait tidak ada folder 04, jadi tidak ada yang disalin.
+            ->whereHas('documentRequest.batch', fn (Builder $batches) => $batches->whereNotNull('assignment_id'))
+            ->where(fn (Builder $query) => $query
+                ->whereNull('evidence_version_id')
+                ->orWhereColumn('evidence_version_id', '!=', 'accepted_version_id'))
             ->where(fn (Builder $query) => $query
                 ->whereNull('evidence_copy_pending_since')
                 ->orWhere('evidence_copy_pending_since', '<=', now()->subMinutes($minutes)))

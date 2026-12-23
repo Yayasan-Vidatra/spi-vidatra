@@ -29,12 +29,10 @@ class FillDefaultUnitDivisionsTest extends TestCase
     public function test_existing_pic_becomes_unit_head_and_still_views_and_uploads_even_when_the_feature_is_on(): void
     {
         config(['peran.kepala_spi_atur_bidang' => true]);
-        UnitDivision::query()->delete();
         $unit = Unit::query()->where('code', 'SMP')->sole();
         $pic = User::factory()->picOf($unit)->create();
         $auditor = User::factory()->withRole(RoleSlug::AuditorSpi)->create();
-        $documentRequest = DocumentRequest::factory()->create(['unit_id' => $unit->id]);
-        $item = RequestItem::factory()->for($documentRequest)->create();
+        UnitDivision::query()->delete();
 
         $this->runMigration();
         $this->runMigration();
@@ -43,7 +41,9 @@ class FillDefaultUnitDivisionsTest extends TestCase
         $this->assertSame(['Kepala Sekolah'], $pic->divisions()->pluck('name')->all());
         $this->assertTrue($pic->fresh()->isUnitHead());
         $this->assertFalse($auditor->divisions()->exists());
-        $this->assertTrue($pic->fresh()->can('viewForUnit', $documentRequest));
+        $documentRequest = DocumentRequest::factory()->create(['unit_id' => $unit->id]);
+        $item = RequestItem::factory()->for($documentRequest)->create();
+        $this->assertTrue($pic->fresh()->can('view', $documentRequest));
         $this->assertTrue($pic->fresh()->can('upload', $item));
         $log = AuditLog::query()->where('action', AuditAction::DivisionHolderAdded)->sole();
         $this->assertEquals(['name' => 'Kepala Sekolah', 'unit' => 'SMP', 'user_id' => $pic->id, 'email' => $pic->email, 'automatic' => true], $log->properties);

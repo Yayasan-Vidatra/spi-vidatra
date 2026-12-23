@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\RoleSlug;
 use App\Models\Assignment;
+use App\Models\RequestBatch;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -43,7 +44,7 @@ class EscalationRecipients
     }
 
     /**
-     * Dewan Pengawas, Kepala SPI, dan auditor aktif penugasan itu: penerima kabar bahwa eskalasi selesai.
+     * Dewan Pengawas, Kepala SPI, dan auditor aktif penugasan itu: penerima kabar bahwa eskalasi tindak lanjut selesai.
      *
      * @return Collection<int, User>
      */
@@ -52,5 +53,18 @@ class EscalationRecipients
         $auditors = User::query()->where('is_active', true)->whereIn('id', $assignment->members()->select('user_id'))->get();
 
         return $this->all()->merge($auditors)->unique('id')->values();
+    }
+
+    /**
+     * Penerima kabar bahwa eskalasi permintaan dokumen selesai: Dewan Pengawas, Kepala SPI, auditor aktif penugasan terkait,
+     * dan pembuat permintaannya.
+     *
+     * @return Collection<int, User>
+     */
+    public function withRequestTeam(RequestBatch $batch): Collection
+    {
+        $team = $batch->assignment === null ? $this->all() : $this->withAssignmentTeam($batch->assignment);
+
+        return $team->push($batch->creator)->filter->is_active->unique('id')->values();
     }
 }

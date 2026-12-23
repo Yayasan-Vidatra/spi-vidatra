@@ -34,12 +34,14 @@ class FolderFactory extends Factory
     }
 
     /**
-     * Place the folder inside the given parent, in the parent's assignment.
+     * Place the folder inside the given parent, in the parent's assignment or request room.
      */
     public function childOf(Folder $parent): static
     {
         return $this->state(fn (array $attributes) => [
             'assignment_id' => $parent->assignment_id,
+            'document_request_id' => $parent->document_request_id,
+            'unit_division_id' => $parent->unit_division_id,
             'parent_id' => $parent->id,
         ]);
     }

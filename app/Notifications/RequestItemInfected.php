@@ -20,7 +20,7 @@ class RequestItemInfected extends Notification implements ShouldQueueAfterCommit
     public function __construct(public RequestItem $item) {}
 
     /**
-     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
+     * Ruang permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
     protected function coversConfidential(): bool
     {

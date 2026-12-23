@@ -20,7 +20,7 @@ class RequestItemUploaded extends Notification implements ShouldQueueAfterCommit
     public function __construct(public RequestItem $item, public User $uploader) {}
 
     /**
-     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
+     * Ruang permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
     protected function coversConfidential(): bool
     {
@@ -47,7 +47,7 @@ class RequestItemUploaded extends Notification implements ShouldQueueAfterCommit
                 $this->uploader->name,
                 $documentRequest->unit->name,
                 $this->item->name,
-                $documentRequest->assignment->code,
+                'permintaan "'.$documentRequest->batch->name.'"',
                 $this->item->isSubmittedLate() ? ', melewati tenggat' : '',
             ),
         ];

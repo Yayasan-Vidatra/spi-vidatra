@@ -2,22 +2,26 @@
 
 namespace App\Http\Requests;
 
-use App\Models\DocumentRequest;
+use App\Models\RequestBatch;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Ubah tenggat permintaan (US-18): tanggal baru tidak sebelum hari ini dan berbeda dari tenggat sekarang, dengan
  * alasan wajib yang dicatat di log dan dikirim ke PIC. Tenggat di akhir pekan atau hari libur hanya diberi
  * peringatan di formulir, tidak ditolak.
  */
-class UpdateDocumentRequestDueDateRequest extends FormRequest
+class UpdateRequestBatchDueDateRequest extends FormRequest
 {
     public const int MaxReasonLength = 500;
 
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('updateDueDate', $this->documentRequest());
+        return Gate::allows('view', $this->batch())
+            ? Gate::inspect('conduct', $this->batch())
+            : Response::denyAsNotFound();
     }
 
     /**
@@ -28,7 +32,7 @@ class UpdateDocumentRequestDueDateRequest extends FormRequest
         $today = now(config('app.business_timezone'))->toDateString();
 
         return [
-            'due_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$today, 'not_in:'.$this->documentRequest()->due_date->toDateString()],
+            'due_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:'.$today, 'not_in:'.$this->batch()->due_date->toDateString()],
             'reason' => ['required', 'string', 'max:'.self::MaxReasonLength],
         ];
     }
@@ -49,8 +53,8 @@ class UpdateDocumentRequestDueDateRequest extends FormRequest
         ];
     }
 
-    public function documentRequest(): DocumentRequest
+    private function batch(): RequestBatch
     {
-        return $this->route('documentRequest');
+        return $this->route('batch');
     }
 }

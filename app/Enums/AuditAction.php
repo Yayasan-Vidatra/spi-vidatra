@@ -70,6 +70,8 @@ enum AuditAction: string
     case FileImported = 'berkas.diimpor';
     case FileVersionRestored = 'berkas.versi_dipulihkan';
     case FileLabelChanged = 'berkas.label_diubah';
+    case FileRenamed = 'berkas.diubah_nama';
+    case FileMoved = 'berkas.dipindah';
     case FileViewed = 'berkas.dibuka';
     case FileDownloaded = 'berkas.diunduh';
     case FileReadOnlyViewed = 'berkas.dibaca_baca_saja';
@@ -82,6 +84,8 @@ enum AuditAction: string
     case FileRestored = 'berkas.dipulihkan';
     case FilePurged = 'berkas.dihapus_permanen';
     case DocumentRequestCreated = 'permintaan.dibuat';
+    case DocumentRequestExtended = 'permintaan.isi_ditambah';
+    case DocumentRequestsMigrated = 'permintaan.dipindah_ke_ruang';
     case RequestItemUploaded = 'permintaan.slot_diunggah';
     case RequestItemInfected = 'permintaan.slot_terinfeksi';
     case RequestItemReviewed = 'permintaan.slot_diperiksa';
@@ -163,6 +167,8 @@ enum AuditAction: string
             self::FolderArchived => 'Mengarsipkan folder',
             self::FolderLabelChanged => 'Mengubah label folder',
             self::DocumentRequestCreated => 'Membuat permintaan dokumen',
+            self::DocumentRequestExtended => 'Menambah isi permintaan dokumen',
+            self::DocumentRequestsMigrated => 'Memindahkan permintaan lama ke ruang unit',
             self::RequestItemUploaded => 'Mengunggah ke slot permintaan',
             self::RequestItemInfected => 'Unggahan slot terinfeksi',
             self::RequestItemReviewed => 'Memeriksa slot permintaan',
@@ -182,6 +188,8 @@ enum AuditAction: string
             self::FileImported => 'Mengimpor dari Shared Drive sementara',
             self::FileVersionRestored => 'Memulihkan versi',
             self::FileLabelChanged => 'Mengubah label',
+            self::FileRenamed => 'Mengubah nama berkas',
+            self::FileMoved => 'Memindahkan berkas',
             self::FileViewed => 'Membuka pratinjau',
             self::FileDownloaded => 'Mengunduh',
             self::FileReadOnlyViewed => 'Membaca (baca saja, ber-watermark)',

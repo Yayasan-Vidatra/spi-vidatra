@@ -30,7 +30,7 @@ class File extends Model
      * @var list<string>
      */
     public const array EvidenceSourceRelations = [
-        'evidenceSource.documentRequest:id,sequence_number',
+        'evidenceSource.documentRequest.batch.assignment',
         'evidenceSource.acceptedVersion.uploader:id,name',
         'evidenceSource.reviewer:id,name',
     ];
@@ -88,6 +88,16 @@ class File extends Model
     }
 
     /**
+     * Baris permintaan yang memakai berkas ini, untuk berkas di ruang permintaan dokumen.
+     *
+     * @return HasOne<RequestItem, $this>
+     */
+    public function requestItem(): HasOne
+    {
+        return $this->hasOne(RequestItem::class);
+    }
+
+    /**
      * @return BelongsTo<User, $this>
      */
     public function creator(): BelongsTo
@@ -114,6 +124,16 @@ class File extends Model
     public function isReadyForPurge(): bool
     {
         return $this->trashed() && ! $this->readyForPurgeAt()->isFuture();
+    }
+
+    /**
+     * Semua versinya diunggah pengguna itu, dan sebagai dokumen permintaan belum pernah Diterima, sehingga boleh ia hapus
+     * atau rapikan sendiri. Versi yang pernah diterima tetap tersimpan (US-45).
+     */
+    public function isUntouchedUploadOf(User $user): bool
+    {
+        return $this->requestItem?->accepted_version_id === null
+            && ! $this->versions()->where('uploaded_by', '!=', $user->id)->exists();
     }
 
     /**
@@ -187,12 +207,6 @@ class File extends Model
             return;
         }
 
-        if (! $user->hasRole(RoleSlug::AuditorSpi)) {
-            $query->whereRaw('1 = 0');
-
-            return;
-        }
-
         $memberAssignments = fn (bool $confidentialOnly) => fn (QueryBuilder $members) => $members
             ->select('assignment_id')
             ->from('assignment_members')
@@ -203,17 +217,53 @@ class File extends Model
             ->where('files.classification', '!=', Classification::Rahasia->value)
             ->whereRaw('files.folder_id not in '.Folder::confidentialFolderIdsSql());
 
-        $query->where(fn (Builder $visible) => $visible
-            // Penugasan tempat ia ditunjuk: semua isinya jika diberi akses Rahasia, selain itu tanpa yang Rahasia.
-            ->where(fn (Builder $assignmentFiles) => $assignmentFiles
-                ->whereHas('folder', fn (Builder $folders) => $folders->whereIn('assignment_id', $memberAssignments(false)))
-                ->where(fn (Builder $allowed) => $allowed
-                    ->whereHas('folder', fn (Builder $folders) => $folders->whereIn('assignment_id', $memberAssignments(true)))
-                    ->orWhere($isNotConfidential)))
-            // Folder umum: semua kecuali yang Rahasia.
-            ->orWhere(fn (Builder $generalFiles) => $generalFiles
-                ->whereHas('folder', fn (Builder $folders) => $folders->whereNull('assignment_id'))
-                ->where($isNotConfidential)));
+        $query->where(function (Builder $visible) use ($user, $memberAssignments, $isNotConfidential): void {
+            $visible->whereRaw('1 = 0');
+
+            if ($user->hasRole(RoleSlug::AuditorSpi)) {
+                $visible
+                    // Penugasan tempat ia ditunjuk: semua isinya jika diberi akses Rahasia, selain itu tanpa yang Rahasia.
+                    ->orWhere(fn (Builder $assignmentFiles) => $assignmentFiles
+                        ->whereHas('folder', fn (Builder $folders) => $folders->whereIn('assignment_id', $memberAssignments(false)))
+                        ->where(fn (Builder $allowed) => $allowed
+                            ->whereHas('folder', fn (Builder $folders) => $folders->whereIn('assignment_id', $memberAssignments(true)))
+                            ->orWhere($isNotConfidential)))
+                    // Folder umum: semua kecuali yang Rahasia.
+                    ->orWhere(fn (Builder $generalFiles) => $generalFiles
+                        ->whereHas('folder', fn (Builder $folders) => $folders->general())
+                        ->where($isNotConfidential))
+                    // Permintaan dokumen yang boleh ia lihat; isi Rahasia mengikuti akses Rahasia di penugasan terkait.
+                    ->orWhere(fn (Builder $requestFiles) => $requestFiles
+                        ->whereHas('folder.documentRequest.batch', fn (Builder $batches) => $batches->visibleToAuditor($user))
+                        ->where(fn (Builder $allowed) => $allowed
+                            ->whereHas('folder.documentRequest.batch', fn (Builder $batches) => $batches->whereIn('assignment_id', $memberAssignments(true)))
+                            ->orWhere($isNotConfidential)));
+            }
+
+            // PIC: dokumen unitnya sendiri di bidangnya, termasuk yang Rahasia (PRD r3 Bagian 5).
+            if ($user->isUnitPic()) {
+                $visible->orWhereHas('folder', fn (Builder $folders) => $folders
+                    ->whereRelation('documentRequest', 'unit_id', $user->unit_id)
+                    ->unless($user->representsWholeUnit(), fn (Builder $own) => $own->whereIn('unit_division_id', $user->divisions->modelKeys())));
+            }
+        });
+    }
+
+    /**
+     * The name, or the first of "<name> (2).<ext>", "<name> (3).<ext>", … not used by another active file in the folder.
+     * Files in the trash do not hold their name (US-13).
+     */
+    public static function availableName(int $folderId, string $name, ?int $exceptFileId = null): string
+    {
+        $stem = pathinfo($name, PATHINFO_FILENAME);
+        $extension = pathinfo($name, PATHINFO_EXTENSION);
+        $candidate = $name;
+
+        for ($suffix = 2; self::query()->where('folder_id', $folderId)->where('original_name', $candidate)->whereKeyNot($exceptFileId ?? 0)->exists(); $suffix++) {
+            $candidate = "{$stem} ({$suffix}).{$extension}";
+        }
+
+        return $candidate;
     }
 
     /**

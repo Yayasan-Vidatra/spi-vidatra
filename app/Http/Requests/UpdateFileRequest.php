@@ -4,8 +4,10 @@ namespace App\Http\Requests;
 
 use App\Enums\Classification;
 use App\Models\File;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
@@ -13,9 +15,9 @@ use Illuminate\Validation\Rule;
  */
 class UpdateFileRequest extends FormRequest
 {
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('changeLabel', $this->targetFile());
+        return Gate::inspect('changeLabel', $this->targetFile());
     }
 
     /**

@@ -8,14 +8,16 @@ use App\Services\UploadRules;
 use Carbon\CarbonInterface;
 use Database\Factories\RequestItemFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 
 /**
- * Slot unggah untuk satu dokumen yang diminta (US-15 sampai US-17). Status, berkas slot, hasil periksa, dan
- * salinan di "04 Bukti Unit" diisi oleh aplikasi, bukan dari input pengguna.
+ * Satu dokumen di ruang unit: dokumen yang diminta SPI (slot, is_requested) atau unggahan bebas unit (US-41). Setiap berkas
+ * di ruang permintaan punya satu baris, sehingga bisa diperiksa. Status, berkas, hasil periksa, dan salinan di
+ * "04 Bukti Unit" diisi oleh aplikasi, bukan dari input pengguna.
  */
 #[Fillable(['name', 'description', 'accepted_extensions'])]
 class RequestItem extends Model
@@ -38,6 +40,7 @@ class RequestItem extends Model
         return [
             'accepted_extensions' => 'array',
             'status' => RequestItemStatus::class,
+            'is_requested' => 'boolean',
             'sort_order' => 'integer',
             'submitted_at' => 'datetime',
             'reviewed_at' => 'datetime',
@@ -54,13 +57,24 @@ class RequestItem extends Model
     }
 
     /**
-     * Berkas slot di subfolder permintaan; setiap unggahan ulang menjadi versi baru berkas ini.
+     * Berkas dokumen ini di folder bidangnya; setiap unggahan ulang menjadi versi baru berkas ini. Kosong bila berkasnya di
+     * Tempat Sampah.
      *
      * @return BelongsTo<File, $this>
      */
     public function file(): BelongsTo
     {
         return $this->belongsTo(File::class);
+    }
+
+    /**
+     * Bidang yang diminta mengunggah dokumen ini.
+     *
+     * @return BelongsTo<UnitDivision, $this>
+     */
+    public function division(): BelongsTo
+    {
+        return $this->belongsTo(UnitDivision::class, 'unit_division_id');
     }
 
     /**
@@ -99,6 +113,19 @@ class RequestItem extends Model
     public function escalation(): MorphOne
     {
         return $this->morphOne(Escalation::class, 'subject')->where('type', EscalationType::PermintaanDokumen);
+    }
+
+    /**
+     * Limit the query to rows that still have something to show: requested documents, and free uploads whose file is not
+     * in the trash.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeCurrent(Builder $query): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->where('is_requested', true)
+            ->orWhereHas('file'));
     }
 
     /**
@@ -165,13 +192,13 @@ class RequestItem extends Model
 
     /**
      * Origin of the copy in "04 Bukti Unit" for H-05 and H-06, e.g. "Disalin dari Permintaan 02 · diunggah
-     * <PIC> · diterima <auditor>". Needs documentRequest, acceptedVersion.uploader, and reviewer loaded.
+     * <PIC> · diterima <auditor>". Needs documentRequest.batch, acceptedVersion.uploader, and reviewer loaded.
      */
     public function evidenceProvenance(): string
     {
         return sprintf(
-            'Disalin dari Permintaan %02d · diunggah %s · diterima %s',
-            $this->documentRequest->sequence_number,
+            'Disalin dari %s · diunggah %s · diterima %s',
+            $this->documentRequest->batch->unitFacingName(),
             $this->acceptedVersion->uploader->name,
             $this->reviewer->name,
         );
@@ -179,10 +206,13 @@ class RequestItem extends Model
 
     /**
      * Diterima, but the copy job has not placed the accepted version in "04 Bukti Unit" yet ("salinan ke 04 tertunda").
+     * Requests without a related assignment have no folder 04, so nothing is copied.
      */
     public function isEvidenceCopyPending(): bool
     {
-        return $this->status === RequestItemStatus::Diterima && $this->evidence_file_id === null;
+        return $this->status === RequestItemStatus::Diterima
+            && $this->documentRequest->batch->assignment_id !== null
+            && $this->evidence_version_id !== $this->accepted_version_id;
     }
 
     /**
@@ -194,10 +224,10 @@ class RequestItem extends Model
     }
 
     /**
-     * Terlambat (KF-08): the unit still owes an upload and the request's deadline has passed.
+     * Terlambat (KF-08): the unit still owes a requested document and the deadline has passed.
      */
     public function isOverdue(?CarbonInterface $now = null): bool
     {
-        return $this->status->awaitsUpload() && $this->documentRequest->isPastDue($now);
+        return $this->is_requested && $this->status->awaitsUpload() && $this->documentRequest->isPastDue($now);
     }
 }

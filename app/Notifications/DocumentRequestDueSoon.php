@@ -20,7 +20,7 @@ class DocumentRequestDueSoon extends Notification implements ShouldQueueAfterCom
     public function __construct(public DocumentRequest $documentRequest, public int $pendingItemCount) {}
 
     /**
-     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
+     * Ruang permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
     protected function coversConfidential(): bool
     {
@@ -42,8 +42,8 @@ class DocumentRequestDueSoon extends Notification implements ShouldQueueAfterCom
             'due_date' => $this->documentRequest->due_date->toDateString(),
             'pending_item_count' => $this->pendingItemCount,
             'message' => sprintf(
-                'Pengingat: tenggat Permintaan %02d dari SPI jatuh pada %s. Masih ada %d dokumen yang belum diunggah atau perlu diperbaiki.',
-                $this->documentRequest->sequence_number,
+                'Pengingat: tenggat permintaan "%s" dari SPI jatuh pada %s. Masih ada %d dokumen yang belum diunggah atau perlu diperbaiki.',
+                $this->documentRequest->batch->unitFacingName(),
                 $this->documentRequest->due_date->locale('id')->translatedFormat('l, j F Y'),
                 $this->pendingItemCount,
             ),

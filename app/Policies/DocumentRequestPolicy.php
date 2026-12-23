@@ -2,71 +2,63 @@
 
 namespace App\Policies;
 
-use App\Enums\DocumentRequestStatus;
-use App\Enums\FolderPurpose;
-use App\Enums\RoleSlug;
-use App\Models\Assignment;
+use App\Enums\Classification;
 use App\Models\DocumentRequest;
 use App\Models\User;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Support\Facades\Gate;
 
 /**
- * Hak akses permintaan dokumen (US-15 sampai US-18, Rancangan r2 Bagian 4): dibuat dan dipantau oleh Kepala SPI
- * dan auditor yang ditunjuk di penugasannya, dan dibuat Dewan Pengawas selama hak operasionalnya aktif. Dicek di
- * server di setiap permintaan.
+ * Hak atas ruang satu unit di permintaan dokumen (US-40, PRD r3 Bagian 5). FolderPolicy, FilePolicy, dan
+ * RequestItemPolicy menurunkan aturannya dari sini. Yang tidak berhak mendapat 404.
  */
 class DocumentRequestPolicy
 {
     /**
-     * H-07 untuk satu penugasan: siapa pun yang boleh melihat penugasannya.
+     * SQL counterpart: DocumentRequest::scopeVisibleTo().
      */
-    public function viewAny(User $user, Assignment $assignment): bool
+    public function view(User $user, DocumentRequest $documentRequest): Response
     {
-        return Gate::forUser($user)->allows('view', $assignment);
-    }
+        $canView = $this->viewAsTeam($user, $documentRequest)
+            || $documentRequest->divisions->contains(fn ($division): bool => $this->representDivision($user, $documentRequest, $division->id));
 
-    public function view(User $user, DocumentRequest $documentRequest): bool
-    {
-        return Gate::forUser($user)->allows('view', $documentRequest->assignment);
-    }
-
-    /**
-     * H-08 Permintaan untuk Unit Saya: PIC Unit yang sudah punya unit (US-16).
-     */
-    public function viewAnyForUnit(User $user): bool
-    {
-        return $user->hasRole(RoleSlug::PicUnit) && $user->unit_id !== null;
+        return $canView ? Response::allow() : Response::denyAsNotFound();
     }
 
     /**
-     * PIC hanya melihat permintaan untuk unitnya sendiri (US-16).
+     * Isi semua bidang sebagai pengawas atau tim SPI; ruang Rahasia hanya untuk yang punya akses Rahasia.
      */
-    public function viewForUnit(User $user, DocumentRequest $documentRequest): bool
+    public function viewAsTeam(User $user, DocumentRequest $documentRequest): bool
     {
-        return $this->viewAnyForUnit($user) && $user->unit_id === $documentRequest->unit_id;
+        return Gate::forUser($user)->allows('viewAsTeam', $documentRequest->batch)
+            && ($documentRequest->folder->classification !== Classification::Rahasia
+                || Gate::forUser($user)->allows('accessConfidential', $documentRequest->batch));
     }
 
     /**
-     * Ubah tenggat (US-18): Kepala SPI dan auditor yang ditunjuk (Rancangan r2 Bagian 11), dengan syarat yang sama
-     * seperti membuat permintaan, selama permintaan masih Terbuka. Dewan Pengawas tidak mengubah tenggat.
+     * PIC unit ini untuk bidang itu: pemegang bidangnya, atau kepala unit untuk semua bidang (US-37).
      */
-    public function updateDueDate(User $user, DocumentRequest $documentRequest): bool
+    public function representDivision(User $user, DocumentRequest $documentRequest, ?int $unitDivisionId): bool
     {
-        return $documentRequest->status === DocumentRequestStatus::Terbuka
-            && Gate::forUser($user)->allows('conduct', $documentRequest->assignment)
-            && $this->create($user, $documentRequest->assignment);
+        return $user->isUnitPic()
+            && $user->unit_id === $documentRequest->unit_id
+            && ($user->representsWholeUnit() || $user->divisions->contains('id', $unitDivisionId));
     }
 
     /**
-     * Permintaan baru membuat subfolder di "02 Permintaan Dokumen", jadi pembuat harus boleh membuat
-     * subfolder di sana (FolderPolicy::createSubfolder), selama penugasan belum ditutup dan
-     * folder itu belum terkunci. Auditor tanpa akses Rahasia ditolak bila folder 02 berlabel Rahasia.
+     * Membuat folder dan mengunggah di satu bidang: tim SPI yang mengurus permintaannya, dan PIC bidang itu.
      */
-    public function create(User $user, Assignment $assignment): bool
+    public function contribute(User $user, DocumentRequest $documentRequest, ?int $unitDivisionId): bool
     {
-        $requestsFolder = $assignment->standardFolder(FolderPurpose::PermintaanDokumen);
+        return ! $documentRequest->batch->isReadOnly()
+            && ($this->conduct($user, $documentRequest) || $this->representDivision($user, $documentRequest, $unitDivisionId));
+    }
 
-        return $requestsFolder !== null
-            && Gate::forUser($user)->allows('createSubfolder', $requestsFolder);
+    /**
+     * Mengurus ruang ini sebagai tim SPI, misalnya memeriksa dokumennya.
+     */
+    public function conduct(User $user, DocumentRequest $documentRequest): bool
+    {
+        return Gate::forUser($user)->allows('conduct', $documentRequest->batch) && $this->viewAsTeam($user, $documentRequest);
     }
 }

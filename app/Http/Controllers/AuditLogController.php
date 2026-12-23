@@ -18,6 +18,7 @@ use App\Models\File;
 use App\Models\Folder;
 use App\Models\FollowUp;
 use App\Models\Holiday;
+use App\Models\RequestBatch;
 use App\Models\RequestItem;
 use App\Models\Share;
 use App\Models\Unit;
@@ -57,7 +58,7 @@ class AuditLogController extends Controller
 
         $logs = $request->logs()
             ->with(['user:id,name,email', 'subject' => fn (MorphTo $morphTo) => $morphTo->morphWith([
-                DocumentRequest::class => ['folder:id,name'],
+                DocumentRequest::class => ['batch:id,name', 'unit:id,name'],
                 Share::class => ['shareable'],
             ])])
             ->paginate(self::PerPage)
@@ -203,8 +204,8 @@ class AuditLogController extends Controller
             $subject instanceof Assignment => $subject->code,
             $subject instanceof Folder => $subject->name,
             $subject instanceof File => $subject->original_name,
-            $subject instanceof DocumentRequest => $subject->folder?->name,
-            $subject instanceof RequestItem => $subject->name,
+            $subject instanceof DocumentRequest => "{$subject->batch->name} · {$subject->unit->name}",
+            $subject instanceof RequestBatch, $subject instanceof RequestItem => $subject->name,
             $subject instanceof Share => $subject->shareable === null ? null : $subject->shareableName(),
             $subject instanceof ApprovalRequest => $subject->type->label(),
             $subject instanceof Unit, $subject instanceof UnitDivision => $subject->name,

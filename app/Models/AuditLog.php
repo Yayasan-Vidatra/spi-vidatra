@@ -63,9 +63,11 @@ class AuditLog extends Model
     {
         return match (true) {
             $subject instanceof Assignment => $subject->id,
-            $subject instanceof Folder, $subject instanceof DocumentRequest, $subject instanceof FollowUp => $subject->assignment_id,
+            $subject instanceof RequestBatch, $subject instanceof FollowUp => $subject->assignment_id,
+            $subject instanceof Folder => $subject->relatedAssignment()?->id,
             $subject instanceof File => self::assignmentIdOfFolder($subject->folder_id),
-            $subject instanceof RequestItem => $subject->documentRequest?->assignment_id,
+            $subject instanceof DocumentRequest => $subject->batch->assignment_id,
+            $subject instanceof RequestItem => $subject->documentRequest?->batch->assignment_id,
             $subject instanceof Share => self::assignmentIdFor($subject->shareable()->withoutGlobalScopes()->first()),
             $subject instanceof ApprovalRequest => self::assignmentIdFor($subject->subject),
             default => null,
@@ -74,12 +76,13 @@ class AuditLog extends Model
 
     public static function assignmentIdOfFolder(mixed $folderId): ?int
     {
-        return $folderId === null ? null : Folder::query()->whereKey($folderId)->value('assignment_id');
+        return $folderId === null ? null : Folder::query()->find($folderId)?->relatedAssignment()?->id;
     }
 
     /**
-     * Log yang boleh dilihat di H-11 (US-26, r2 Bagian 4): Dewan Pengawas semua; Kepala SPI semua log penugasan dan folder
-     * umum (Regulasi dan Templat); Auditor SPI log penugasan tempat ia ditunjuk; Super Admin hanya log sistem.
+     * Log yang boleh dilihat di H-11 (US-26, r2 Bagian 4): Dewan Pengawas semua; Kepala SPI semua log penugasan, folder
+     * umum (Regulasi dan Templat), dan permintaan dokumen; Auditor SPI log penugasan tempat ia ditunjuk; Super Admin hanya
+     * log sistem.
      *
      * @param  Builder<self>  $query
      */
@@ -87,7 +90,10 @@ class AuditLog extends Model
     {
         match (true) {
             $user->hasRole(RoleSlug::DewanPengawas) => null,
-            $user->hasRole(RoleSlug::KepalaSpi) => $query->where(fn (Builder $query) => $query->whereNotNull('assignment_id')->orWhere(fn (Builder $query) => $query->aboutGeneralFolders())),
+            $user->hasRole(RoleSlug::KepalaSpi) => $query->where(fn (Builder $query) => $query
+                ->whereNotNull('assignment_id')
+                ->orWhere(fn (Builder $query) => $query->aboutGeneralFolders())
+                ->orWhere(fn (Builder $query) => $query->aboutDocumentRequests())),
             $user->hasRole(RoleSlug::AuditorSpi) => $query->whereIn('assignment_id', AssignmentMember::query()->where('user_id', $user->id)->select('assignment_id')),
             $user->hasRole(RoleSlug::SuperAdmin) => $query->system(),
             default => $query->whereRaw('1 = 0'),
@@ -102,13 +108,35 @@ class AuditLog extends Model
      */
     public function scopeAboutGeneralFolders(Builder $query): void
     {
-        $generalFolderIds = Folder::query()->whereNull('assignment_id')->select('id');
+        $query->aboutFolders(Folder::query()->general()->select('id'));
+    }
 
+    /**
+     * Log permintaan dokumen, termasuk yang tidak terkait penugasan: induk, ruang unit, dokumen, folder, dan berkasnya.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeAboutDocumentRequests(Builder $query): void
+    {
         $query->where(fn (Builder $query) => $query
-            ->where(fn (Builder $query) => $query->where('subject_type', (new Folder)->getMorphClass())->whereIn('subject_id', $generalFolderIds))
+            ->whereIn('subject_type', array_map(
+                fn (string $model): string => (new $model)->getMorphClass(),
+                [RequestBatch::class, DocumentRequest::class, RequestItem::class],
+            ))
+            ->orWhere(fn (Builder $query) => $query->aboutFolders(Folder::query()->whereNotNull('document_request_id')->select('id'))));
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     * @param  Builder<Folder>  $folderIds
+     */
+    public function scopeAboutFolders(Builder $query, Builder $folderIds): void
+    {
+        $query->where(fn (Builder $query) => $query
+            ->where(fn (Builder $query) => $query->where('subject_type', (new Folder)->getMorphClass())->whereIn('subject_id', $folderIds))
             ->orWhere(fn (Builder $query) => $query->where('subject_type', (new File)->getMorphClass())->where(fn (Builder $query) => $query
-                ->whereIn('subject_id', File::withTrashed()->whereIn('folder_id', $generalFolderIds)->select('id'))
-                ->orWhereIn('properties->folder_id', $generalFolderIds))));
+                ->whereIn('subject_id', File::withTrashed()->whereIn('folder_id', $folderIds)->select('id'))
+                ->orWhereIn('properties->folder_id', $folderIds))));
     }
 
     /**

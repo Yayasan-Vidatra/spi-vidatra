@@ -216,7 +216,7 @@ class Share extends Model
 
     public function assignment(): ?Assignment
     {
-        return $this->shareable instanceof Folder ? $this->shareable->assignment : $this->shareable->folder->assignment;
+        return ($this->shareable instanceof Folder ? $this->shareable : $this->shareable->folder)->relatedAssignment();
     }
 
     /**

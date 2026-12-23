@@ -98,6 +98,7 @@ class UnitDivisionController extends Controller
             // Barisnya dikunci agar pemegang yang ditambahkan bersamaan tidak ikut terhapus tanpa tercatat.
             $refusal = match (true) {
                 UnitDivision::query()->lockForUpdate()->findOrFail($division->id)->is_head => 'Bidang kepala unit tidak bisa dihapus.',
+                DB::table('document_request_division')->where('unit_division_id', $division->id)->exists() => 'Bidang ini sudah dipakai permintaan dokumen, jadi tidak bisa dihapus. Nonaktifkan bidangnya bila tidak dipakai lagi.',
                 $division->users()->exists() => 'Bidang ini masih punya pemegang. Lepas semua pemegangnya dulu.',
                 default => null,
             };

@@ -9,9 +9,11 @@ use App\Rules\AllowedFileContent;
 use App\Services\Encryption\ConfidentialFileEncryption;
 use App\Services\Encryption\FileCipher;
 use App\Services\UploadRules;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Validator;
 
 /**
@@ -22,9 +24,9 @@ class StoreRequestItemUploadRequest extends FormRequest
 {
     private const int MaxNameLength = 255;
 
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('upload', $this->item());
+        return Gate::inspect('upload', $this->item());
     }
 
     /**

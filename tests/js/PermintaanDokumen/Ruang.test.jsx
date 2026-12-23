@@ -1,0 +1,117 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import Ruang from '../../../resources/js/pages/PermintaanDokumen/Ruang';
+
+vi.mock('@inertiajs/react', () => ({
+    Head: () => null,
+    Link: ({ children, href, ...props }) => (
+        <a href={href} {...props}>
+            {children}
+        </a>
+    ),
+    router: { post: vi.fn() },
+    Form: ({ children, action, method }) => (
+        <form data-action={`${method} ${action}`}>{typeof children === 'function' ? children({ errors: {}, processing: false, progress: null }) : children}</form>
+    ),
+}));
+vi.mock('../../../resources/js/layouts/AppLayout', () => ({ default: ({ children }) => <main>{children}</main> }));
+
+const can = { upload: true, createSubfolder: true, rename: true, move: true, archive: true };
+const bendahara = { id: 5, name: 'Bendahara', classification: 'internal', classification_label: 'Internal', file_count: 0, can: { ...can, rename: false, move: false, archive: false } };
+const oktober = { ...bendahara, id: 6, name: 'Oktober', can };
+const item = {
+    id: 9,
+    name: 'Laporan kas',
+    description: null,
+    status: 'menunggu',
+    status_label: 'Menunggu',
+    division: 'Bendahara',
+    formats: ['PDF'],
+    accept: '.pdf',
+    is_overdue: false,
+    is_locked: false,
+    is_submitted_late: false,
+    can_upload: true,
+    can_review: false,
+    file: null,
+};
+const file = {
+    id: 30,
+    name: 'Nota.pdf',
+    classification: 'internal',
+    classification_label: 'Internal',
+    size: 2048,
+    version_number: 1,
+    uploader: 'Rina',
+    uploaded_at: '2027-02-01T01:00:00+00:00',
+    scan_status: 'bersih',
+    scan_status_label: 'Bersih',
+    item: { id: 31, name: 'Nota', status: 'diunggah', status_label: 'Diunggah', can_review: false, is_locked: false },
+    can: { tidy: true, delete: true },
+};
+
+function renderRoom(props = {}) {
+    return render(
+        <Ruang
+            batch={{ id: 1, name: 'Pemeriksaan kas', description: null, due_date: '2027-02-10', is_past_due: false, is_read_only: false }}
+            room={{ id: 3, unit: 'SMP YPVDP', status: 'terbuka', status_label: 'Terbuka' }}
+            isTeam={false}
+            items={[item]}
+            folder={bendahara}
+            breadcrumb={[{ id: 5, name: 'Bendahara' }]}
+            subfolders={[]}
+            files={[]}
+            divisionFolders={[
+                { id: 5, parent_id: 2, name: 'Bendahara' },
+                { id: 6, parent_id: 5, name: 'Oktober' },
+            ]}
+            uploadRules={{ allowed_extensions: ['pdf'], max_size_mb: 50, max_files: 10 }}
+            maxNoteLength={1000}
+            {...props}
+        />,
+    );
+}
+
+describe('Ruang permintaan dokumen', () => {
+    afterEach(cleanup);
+
+    it('folder kosong menjelaskan cara mulai dan punya tombolnya', () => {
+        renderRoom();
+
+        expect(screen.getByText('Folder ini masih kosong. Unggah berkas atau buat folder untuk mulai.')).toBeTruthy();
+        expect(screen.getAllByRole('button', { name: 'Folder baru' }).length).toBeGreaterThan(0);
+        expect(screen.getAllByRole('button', { name: 'Unggah berkas' }).length).toBeGreaterThan(0);
+    });
+
+    it('dokumen yang diminta punya tombol unggahnya sendiri', () => {
+        renderRoom();
+
+        expect(screen.getByRole('button', { name: 'Unggah' }).closest('form').dataset.action).toBe('post /permintaan-dokumen/1/ruang/3/dokumen/9');
+    });
+
+    it('semua perapian tersedia lewat tombol', () => {
+        renderRoom({ subfolders: [oktober], files: [file] });
+
+        for (const name of ['Ubah nama folder Oktober', 'Pindahkan folder Oktober', 'Hapus folder Oktober', 'Ubah nama Nota.pdf', 'Pindahkan Nota.pdf', 'Hapus Nota.pdf']) {
+            expect(screen.getByRole('button', { name })).toBeTruthy();
+        }
+
+        fireEvent.click(screen.getByRole('button', { name: 'Ubah nama Nota.pdf' }));
+        expect(screen.getByLabelText(/Nama berkas/).value).toBe('Nota');
+        expect(screen.getByRole('button', { name: 'Simpan', hidden: true }).closest('form').dataset.action).toBe('patch /permintaan-dokumen/1/ruang/3/berkas/30');
+    });
+
+    it('dokumen yang sudah diterima dan ruang baca saja tidak menawarkan perubahan', () => {
+        const none = { upload: false, createSubfolder: false, rename: false, move: false, archive: false };
+        renderRoom({
+            batch: { id: 1, name: 'Pemeriksaan kas', description: null, due_date: '2027-02-10', is_past_due: false, is_read_only: true },
+            items: [{ ...item, status: 'diterima', status_label: 'Diterima', is_locked: true, can_upload: false }],
+            folder: { ...bendahara, can: none },
+            files: [{ ...file, can: { tidy: false, delete: false } }],
+        });
+
+        expect(screen.getByText('Permintaan ini sudah ditutup dan hanya bisa dibaca.')).toBeTruthy();
+        expect(screen.getByText('Dokumen sudah diterima SPI dan tidak bisa diganti.')).toBeTruthy();
+        expect(screen.queryByRole('button', { name: /Unggah|Folder baru|Ubah nama|Pindahkan|Hapus/ })).toBeNull();
+    });
+});

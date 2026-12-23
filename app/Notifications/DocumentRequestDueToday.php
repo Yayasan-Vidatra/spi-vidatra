@@ -20,7 +20,7 @@ class DocumentRequestDueToday extends Notification implements ShouldQueueAfterCo
     public function __construct(public DocumentRequest $documentRequest, public int $pendingItemCount) {}
 
     /**
-     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
+     * Ruang permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
     protected function coversConfidential(): bool
     {
@@ -42,8 +42,8 @@ class DocumentRequestDueToday extends Notification implements ShouldQueueAfterCo
             'due_date' => $this->documentRequest->due_date->toDateString(),
             'pending_item_count' => $this->pendingItemCount,
             'message' => sprintf(
-                'Hari ini tenggat Permintaan %02d dari SPI. Masih ada %d dokumen yang belum diunggah atau perlu diperbaiki; unggah paling lambat pukul 23.59 WITA.',
-                $this->documentRequest->sequence_number,
+                'Hari ini tenggat permintaan "%s" dari SPI. Masih ada %d dokumen yang belum diunggah atau perlu diperbaiki; unggah paling lambat pukul 23.59 WITA.',
+                $this->documentRequest->batch->unitFacingName(),
                 $this->pendingItemCount,
             ),
         ];

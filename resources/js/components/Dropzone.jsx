@@ -43,7 +43,10 @@ function uploadOne(url, file, onProgress) {
     });
 }
 
-export default function Dropzone({ uploadUrl, rules }) {
+/**
+ * `inputId` memberi id pada pemilih berkas agar tombol di luar area ini bisa membukanya.
+ */
+export default function Dropzone({ uploadUrl, rules, inputId }) {
     const [items, setItems] = useState([]);
     const [isDragging, setIsDragging] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
@@ -120,6 +123,7 @@ export default function Dropzone({ uploadUrl, rules }) {
                         Pilih berkas
                         <input
                             ref={inputRef}
+                            id={inputId}
                             type="file"
                             multiple
                             className="sr-only"

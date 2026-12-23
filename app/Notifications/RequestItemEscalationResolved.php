@@ -20,7 +20,7 @@ class RequestItemEscalationResolved extends Notification implements ShouldQueueA
     public function __construct(public RequestItem $item) {}
 
     /**
-     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
+     * Ruang permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
     protected function coversConfidential(): bool
     {
@@ -43,10 +43,9 @@ class RequestItemEscalationResolved extends Notification implements ShouldQueueA
             'document_request_id' => $documentRequest->id,
             'request_item_id' => $this->item->id,
             'message' => sprintf(
-                'Eskalasi slot selesai. "%s" (permintaan #%d, penugasan %s, %s) diterima SPI pada %s.',
+                'Eskalasi slot selesai. "%s" (permintaan "%s", %s) diterima SPI pada %s.',
                 $this->item->name,
-                $documentRequest->sequence_number,
-                $documentRequest->assignment->code,
+                $documentRequest->batch->name,
                 $documentRequest->unit->name,
                 $this->item->reviewed_at->setTimezone(config('app.business_timezone'))->locale('id')->translatedFormat('j F Y'),
             ),

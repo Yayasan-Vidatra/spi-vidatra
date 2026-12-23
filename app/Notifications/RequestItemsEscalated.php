@@ -27,7 +27,7 @@ class RequestItemsEscalated extends Notification implements ShouldQueueAfterComm
     public function __construct(public DocumentRequest $documentRequest, public Collection $items, public CarbonInterface $charterDeadline) {}
 
     /**
-     * Folder permintaan mewarisi label folder 02, sehingga bisa Rahasia.
+     * Ruang permintaan mewarisi label folder 02, sehingga bisa Rahasia.
      */
     protected function coversConfidential(): bool
     {
@@ -40,7 +40,7 @@ class RequestItemsEscalated extends Notification implements ShouldQueueAfterComm
     }
 
     /**
-     * @return array{document_request_id: int, assignment_id: int, due_date: string, charter_deadline: string, items: list<array{request_item_id: int, name: string, status: string, status_label: string, hold_label: string}>, message: string}
+     * @return array{document_request_id: int, assignment_id: int|null, due_date: string, charter_deadline: string, items: list<array{request_item_id: int, name: string, status: string, status_label: string, hold_label: string}>, message: string}
      */
     public function toArray(object $notifiable): array
     {
@@ -48,7 +48,7 @@ class RequestItemsEscalated extends Notification implements ShouldQueueAfterComm
 
         return [
             'document_request_id' => $documentRequest->id,
-            'assignment_id' => $documentRequest->assignment_id,
+            'assignment_id' => $documentRequest->batch->assignment_id,
             'due_date' => $documentRequest->due_date->toDateString(),
             'charter_deadline' => $this->charterDeadline->toDateString(),
             'items' => $this->items->map(fn (RequestItem $item): array => [
@@ -59,10 +59,9 @@ class RequestItemsEscalated extends Notification implements ShouldQueueAfterComm
                 'hold_label' => $item->status->holdLabel(),
             ])->values()->all(),
             'message' => sprintf(
-                'Eskalasi tenggat Piagam: Permintaan %02d ke %s (penugasan %s) belum dipenuhi 10 hari kerja setelah tenggat %s (batas %s). %d dokumen belum diterima: %s.',
-                $documentRequest->sequence_number,
+                'Eskalasi tenggat Piagam: permintaan "%s" ke %s belum dipenuhi 10 hari kerja setelah tenggat %s (batas %s). %d dokumen belum diterima: %s.',
+                $documentRequest->batch->name,
                 $documentRequest->unit->name,
-                $documentRequest->assignment->code,
                 $documentRequest->due_date->locale('id')->translatedFormat('j F Y'),
                 $this->charterDeadline->locale('id')->translatedFormat('j F Y'),
                 $this->items->count(),

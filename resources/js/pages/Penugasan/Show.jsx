@@ -156,7 +156,7 @@ function MemberPanel({ assignment, members, availableAuditors, canManage }) {
     );
 }
 
-export default function Show({ assignment, folders, selectedFolder, uploadRules, archivedFolders, members, availableAuditors, followUps, followUpTypes, can }) {
+export default function Show({ assignment, folders, requestsFolderId, selectedFolder, uploadRules, archivedFolders, members, availableAuditors, followUps, followUpTypes, can }) {
     const isClosed = assignment.status === 'ditutup';
     const { childrenByParent, ordered } = folderTree(folders);
     const selectedTreeFolder = ordered.find((entry) => entry.folder.id === selectedFolder?.id)?.folder ?? null;
@@ -191,7 +191,7 @@ export default function Show({ assignment, folders, selectedFolder, uploadRules,
                 actions={
                     <>
                         {can.viewDetails && (
-                            <Link href={`/penugasan/${assignment.id}/permintaan`} className={buttonClass({ full: true })}>
+                            <Link href={`/permintaan-dokumen?penugasan=${assignment.id}`} className={buttonClass({ full: true })}>
                                 Permintaan dokumen
                             </Link>
                         )}
@@ -216,7 +216,20 @@ export default function Show({ assignment, folders, selectedFolder, uploadRules,
                         uploadRules={uploadRules}
                         badge={selectedTreeFolder && <ClassificationBadge value={selectedTreeFolder.classification} label={selectedTreeFolder.classification_label} />}
                         actions={folderActions.buttons}
-                        panel={folderActions.panel}
+                        panel={
+                            <>
+                                {folderActions.panel}
+                                {selectedFolder && selectedFolder.id === requestsFolderId && (
+                                    <Alert tone="info" role="note" className="text-isi">
+                                        Dokumen yang diminta dari unit ada di{' '}
+                                        <Link href={`/permintaan-dokumen?penugasan=${assignment.id}`} className="tautan font-medium">
+                                            Permintaan Dokumen penugasan ini
+                                        </Link>
+                                        .
+                                    </Alert>
+                                )}
+                            </>
+                        }
                     />
 
                     {archivedFolders.length > 0 && (

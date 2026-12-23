@@ -70,7 +70,7 @@ class RequestItemUploadControllerTest extends TestCase
 
     private function uploadUrl(RequestItem $item): string
     {
-        return route('permintaan-unit.slot.unggah', [$item->documentRequest, $item]);
+        return route('permintaan-dokumen.ruang.dokumen.unggah', [$item->documentRequest->request_batch_id, $item->documentRequest, $item]);
     }
 
     public function test_pic_uploads_to_a_slot_named_after_the_document_and_the_slot_becomes_diunggah(): void
@@ -81,7 +81,7 @@ class RequestItemUploadControllerTest extends TestCase
 
         $response = $this->actingAsVerified($pic)->post($this->uploadUrl($item), ['file' => $this->pdfUpload('scan_kas_okt.pdf')]);
 
-        $response->assertRedirect(route('permintaan-unit.show', $item->documentRequest));
+        $response->assertRedirect();
         $response->assertInertiaFlash('success', '"Laporan kas Oktober" diunggah. Berkas sedang dipindai antivirus.');
         $item->refresh();
         $file = $item->file;
@@ -89,7 +89,7 @@ class RequestItemUploadControllerTest extends TestCase
         $this->assertSame(RequestItemStatus::Diunggah, $item->status);
         $this->assertEquals(now(), $item->submitted_at);
         $this->assertSame('Laporan kas Oktober.pdf', $file->original_name);
-        $this->assertSame($item->documentRequest->folder_id, $file->folder_id);
+        $this->assertSame($item->documentRequest->divisionFolder($item->unit_division_id)->id, $file->folder_id);
         $this->assertSame(1, $version->version_number);
         $this->assertSame($pic->id, $version->uploaded_by);
         $this->assertSame(ScanStatus::Menunggu, $version->scan_status);
@@ -100,6 +100,7 @@ class RequestItemUploadControllerTest extends TestCase
             'document_request_id' => $item->document_request_id,
             'unit' => 'SMP',
             'name' => 'Laporan kas Oktober',
+            'requested' => true,
             'file_id' => $file->id,
             'version' => 1,
             'version_id' => $version->id,
@@ -192,7 +193,7 @@ class RequestItemUploadControllerTest extends TestCase
     {
         $pic = $this->pic();
         $item = $this->slot();
-        $item->documentRequest->folder->forceFill(['classification' => Classification::Rahasia])->save();
+        $item->documentRequest->folders()->update(['classification' => Classification::Rahasia]);
 
         $this->actingAsVerified($pic)->post($this->uploadUrl($item), ['file' => $this->pdfUpload()])->assertSessionHasNoErrors();
 
@@ -206,7 +207,7 @@ class RequestItemUploadControllerTest extends TestCase
         $this->withoutEncryptionKey();
         $pic = $this->pic();
         $item = $this->slot();
-        $item->documentRequest->folder->forceFill(['classification' => Classification::Rahasia])->save();
+        $item->documentRequest->folders()->update(['classification' => Classification::Rahasia]);
 
         $response = $this->actingAsVerified($pic)->post($this->uploadUrl($item), ['file' => $this->pdfUpload()]);
 
@@ -235,11 +236,11 @@ class RequestItemUploadControllerTest extends TestCase
     {
         $item = $this->slot();
 
-        $this->actingAsVerified($this->pic('SD'))->post($this->uploadUrl($item), ['file' => $this->pdfUpload()])->assertForbidden();
+        $this->actingAsVerified($this->pic('SD'))->post($this->uploadUrl($item), ['file' => $this->pdfUpload()])->assertNotFound();
         $this->assertNull($item->fresh()->file_id);
     }
 
-    public function test_auditor_cannot_upload_to_a_slot(): void
+    public function test_dewan_pengawas_cannot_upload_to_a_slot(): void
     {
         $item = $this->slot();
         $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
@@ -254,11 +255,11 @@ class RequestItemUploadControllerTest extends TestCase
         $otherRequest = DocumentRequest::factory()->create(['unit_id' => $this->unit()->id]);
 
         $this->actingAsVerified($pic)
-            ->post(route('permintaan-unit.slot.unggah', [$otherRequest, $item]), ['file' => $this->pdfUpload()])
+            ->post(route('permintaan-dokumen.ruang.dokumen.unggah', [$otherRequest->request_batch_id, $otherRequest, $item]), ['file' => $this->pdfUpload()])
             ->assertNotFound();
     }
 
-    public function test_pic_downloads_a_clean_slot_version_of_the_unit_but_cannot_open_the_file_detail_page(): void
+    public function test_pic_opens_and_downloads_a_clean_slot_version_of_the_unit_but_not_of_another_unit(): void
     {
         $pic = $this->pic();
         $item = $this->slot();
@@ -267,7 +268,8 @@ class RequestItemUploadControllerTest extends TestCase
         $file->currentVersion->forceFill(['scan_status' => ScanStatus::Bersih])->save();
 
         $this->actingAsVerified($pic)->get(route('berkas.versi.unduh', [$file, $file->currentVersion]))->assertRedirectContains('/konten/unduh');
-        $this->actingAsVerified($pic)->get(route('berkas.show', $file))->assertForbidden();
-        $this->actingAsVerified($this->pic('SD'))->get(route('berkas.versi.unduh', [$file, $file->currentVersion]))->assertForbidden();
+        $this->actingAsVerified($pic)->get(route('berkas.show', $file))->assertOk();
+        $this->actingAsVerified($this->pic('SD'))->get(route('berkas.versi.unduh', [$file, $file->currentVersion]))->assertNotFound();
+        $this->actingAsVerified($this->pic('SD'))->get(route('berkas.show', $file))->assertNotFound();
     }
 }

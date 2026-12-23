@@ -50,7 +50,7 @@ class DashboardControllerTest extends TestCase
 
     private function slot(Assignment $assignment, string $dueDate, RequestItemStatus $status = RequestItemStatus::Menunggu, string $name = 'Laporan kas'): RequestItem
     {
-        $documentRequest = DocumentRequest::factory()->for($assignment)->create(['due_date' => $dueDate, 'unit_id' => $this->unit('SMP')->id]);
+        $documentRequest = DocumentRequest::factory()->forAssignment($assignment)->create(['due_date' => $dueDate, 'unit_id' => $this->unit('SMP')->id]);
 
         return RequestItem::factory()->for($documentRequest)->withStatus($status)->create(['name' => $name]);
     }
@@ -79,7 +79,7 @@ class DashboardControllerTest extends TestCase
         $later = $this->slot($assignment, '2027-04-30')->documentRequest;
         $overdue = $this->slot($assignment, '2027-04-12', name: 'Rekap gaji')->documentRequest;
         RequestItem::factory()->for($overdue)->withStatus(RequestItemStatus::Diunggah)->create();
-        DocumentRequest::factory()->for($assignment)->create(['unit_id' => $this->unit('SD')->id, 'due_date' => '2027-04-10']);
+        DocumentRequest::factory()->forAssignment($assignment)->create(['unit_id' => $this->unit('SD')->id, 'due_date' => '2027-04-10']);
         $this->slot($assignment, '2027-04-01')->documentRequest->forceFill(['status' => DocumentRequestStatus::Selesai])->save();
         $sharedFile = $this->file($assignment, 'LHA final SMP.pdf');
         Share::factory()->of($sharedFile)->toUser($pic)->expiresOn('2027-05-31')->create();
@@ -90,7 +90,7 @@ class DashboardControllerTest extends TestCase
         $this->actingAsVerified($pic)->get(route('dasbor'))->assertInertia(function (AssertableInertia $page) use ($pic, $later, $overdue): void {
             $page->component('Dasbor')
                 ->has('notifications', 1)
-                ->where('notifications.0.message', 'Permintaan dokumen baru dari SPI: 1 dokumen, tenggat 30 April 2027.')
+                ->where('notifications.0.message', "Permintaan dokumen baru dari SPI: \"{$later->batch->name}\", 1 dokumen, tenggat 30 April 2027.")
                 ->where('notifications.0.is_read', false)
                 ->where('notifications.0.url', route('notifikasi.buka', $pic->notifications()->sole()->id))
                 ->where('auth.user.unread_notification_count', 1)
@@ -100,7 +100,7 @@ class DashboardControllerTest extends TestCase
                 ->where('unitRequests.0.item_count', 2)
                 ->where('unitRequests.0.pending_count', 1)
                 ->where('unitRequests.0.overdue_count', 1)
-                ->where('unitRequests.0.url', route('permintaan-unit.show', $overdue))
+                ->where('unitRequests.0.url', route('permintaan-dokumen.ruang.show', [$overdue->request_batch_id, $overdue]))
                 ->missing('unitRequests.0.assignment_code')
                 ->where('unitRequests.1.id', $later->id)
                 ->where('unitRequests.1.overdue_count', 0)
@@ -190,7 +190,7 @@ class DashboardControllerTest extends TestCase
             ->where('overdueItems.items.1.unit', 'SMP YPVDP')
             ->where('overdueItems.items.1.due_date', '2027-04-12')
             ->where('overdueItems.items.1.days_late', 8)
-            ->where('overdueItems.items.1.url', route('penugasan.permintaan.show', [$assignment, $overdue->documentRequest]))
+            ->where('overdueItems.items.1.url', route('permintaan-dokumen.ruang.show', [$overdue->documentRequest->request_batch_id, $overdue->documentRequest]))
             ->has('latestFiles', 1)
             ->where('latestFiles.0.id', $visible->id)
             ->where('latestFiles.0.url', route('berkas.show', $visible))
@@ -244,7 +244,7 @@ class DashboardControllerTest extends TestCase
             ->where('escalations.items.1.hold_label', 'tertahan di SPI')
             ->where('escalations.items.1.due_date', '2027-04-05')
             ->where('escalations.items.1.charter_deadline', '2027-04-19')
-            ->where('escalations.items.1.url', route('penugasan.permintaan.show', [$assignment, $heldAtSpi->documentRequest]))
+            ->where('escalations.items.1.url', route('permintaan-dokumen.ruang.show', [$heldAtSpi->documentRequest->request_batch_id, $heldAtSpi->documentRequest]))
             ->where('escalations.items.0.hold_label', 'tertahan di unit')
         );
     }
@@ -377,10 +377,10 @@ class DashboardControllerTest extends TestCase
 
         $this->actingAsVerified($pic)
             ->get(route('notifikasi.buka', $pic->notifications()->sole()->id))
-            ->assertRedirect(route('permintaan-unit.show', $documentRequest));
+            ->assertRedirect(route('permintaan-dokumen.ruang.show', [$documentRequest->request_batch_id, $documentRequest]));
         $this->actingAsVerified($overseer)
             ->get(route('notifikasi.buka', $overseer->notifications()->sole()->id))
-            ->assertRedirect(route('penugasan.permintaan.show', [$documentRequest->assignment_id, $documentRequest]));
+            ->assertRedirect(route('permintaan-dokumen.ruang.show', [$documentRequest->request_batch_id, $documentRequest]));
 
         $this->assertSame(0, $pic->unreadNotifications()->count());
         $this->assertSame(0, $overseer->unreadNotifications()->count());

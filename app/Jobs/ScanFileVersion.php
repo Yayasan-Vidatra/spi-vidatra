@@ -112,7 +112,7 @@ class ScanFileVersion implements ShouldQueue
         });
 
         if ($returnedItem !== null) {
-            Notification::send($returnedItem->documentRequest->unit->picUsers, new RequestItemInfected($returnedItem));
+            Notification::send($returnedItem->documentRequest->handlers([$returnedItem->unit_division_id]), new RequestItemInfected($returnedItem));
         }
     }
 

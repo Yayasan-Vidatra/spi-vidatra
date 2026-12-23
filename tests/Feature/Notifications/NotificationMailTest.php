@@ -64,9 +64,7 @@ class NotificationMailTest extends TestCase
 
     private function confidentialRequest(): DocumentRequest
     {
-        $folder = Folder::factory()->confidential()->create(['assignment_id' => $this->assignment->id, 'name' => 'Permintaan Investigasi Kas']);
-
-        return DocumentRequest::factory()->for($this->assignment)->create(['folder_id' => $folder->id]);
+        return DocumentRequest::factory()->forAssignment($this->assignment)->confidential()->create();
     }
 
     public function test_every_in_app_notification_is_also_mailed_through_the_queue_after_commit(): void
@@ -97,7 +95,7 @@ class NotificationMailTest extends TestCase
 
     public function test_mail_repeats_the_in_app_message_with_a_link_in_an_indonesian_layout(): void
     {
-        $documentRequest = DocumentRequest::factory()->for($this->assignment)->create(['due_date' => '2027-01-15']);
+        $documentRequest = DocumentRequest::factory()->forAssignment($this->assignment)->create(['due_date' => '2027-01-15']);
         RequestItem::factory()->for($documentRequest)->count(2)->create();
         $pic = User::factory()->withRole(RoleSlug::PicUnit)->create();
         $notification = $this->withId(new DocumentRequestReceived($documentRequest));
@@ -106,7 +104,7 @@ class NotificationMailTest extends TestCase
         $html = (string) $mail->render();
 
         $this->assertSame('Folder Kerja SPI: Permintaan dokumen baru', $mail->subject);
-        $this->assertSame(['Permintaan dokumen baru dari SPI: 2 dokumen, tenggat 15 Januari 2027.'], $mail->introLines);
+        $this->assertSame(["Permintaan dokumen baru dari SPI: \"{$documentRequest->batch->name}\", 2 dokumen, tenggat 15 Januari 2027."], $mail->introLines);
         $this->assertSame(route('notifikasi.buka', $notification->id), $mail->actionUrl);
         $this->assertStringStartsWith('http', $mail->actionUrl);
         $this->assertStringContainsString('lang="id"', $html);
@@ -181,7 +179,7 @@ class NotificationMailTest extends TestCase
     public function test_in_app_notification_is_saved_at_once_while_the_mail_waits_in_the_queue_after_commit(): void
     {
         config(['queue.default' => 'database']);
-        $documentRequest = DocumentRequest::factory()->for($this->assignment)->create();
+        $documentRequest = DocumentRequest::factory()->forAssignment($this->assignment)->create();
         $pic = User::factory()->withRole(RoleSlug::PicUnit)->create();
 
         try {
@@ -206,7 +204,7 @@ class NotificationMailTest extends TestCase
     public function test_a_mail_that_finally_fails_is_logged(): void
     {
         Log::spy();
-        $notification = $this->withId(new DocumentRequestReceived(DocumentRequest::factory()->for($this->assignment)->create()));
+        $notification = $this->withId(new DocumentRequestReceived(DocumentRequest::factory()->forAssignment($this->assignment)->create()));
 
         $notification->failed(new RuntimeException('Koneksi SMTP ditolak.'));
 

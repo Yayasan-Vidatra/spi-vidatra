@@ -3,11 +3,11 @@
 namespace App\Policies;
 
 use App\Enums\Classification;
+use App\Enums\RequestItemStatus;
 use App\Enums\RoleSlug;
 use App\Models\File;
 use App\Models\FileVersion;
 use App\Models\Folder;
-use App\Models\RequestItem;
 use App\Models\User;
 use App\Services\ShareAccess;
 use Illuminate\Auth\Access\Response;
@@ -21,6 +21,20 @@ use Illuminate\Support\Facades\Gate;
 class FilePolicy
 {
     public function __construct(private ShareAccess $shareAccess) {}
+
+    /**
+     * Berkas di ruang permintaan dokumen tidak diungkap keberadaannya kepada yang tidak berhak (US-40), kecuali kepada
+     * penerima share lama yang membacanya di H-10.
+     */
+    public function before(User $user, string $ability, mixed $file = null): ?Response
+    {
+        return $file instanceof File
+            && $file->folder->isRequestFolder()
+            && ! $this->canSee($user, $file)
+            && $this->shareAccess->sharesCoveringFile($user, $file)->isEmpty()
+                ? Response::denyAsNotFound()
+                : null;
+    }
 
     /**
      * Pencarian berkas (US-14) dan Tempat Sampah (US-13): Dewan Pengawas, Kepala SPI, dan Auditor SPI.
@@ -72,13 +86,12 @@ class FilePolicy
 
     /**
      * Isi berkas baru bisa diunduh setelah versinya lolos pemindaian antivirus. Tetap boleh saat
-     * penugasan ditutup. PIC Unit juga boleh mengunduh berkas slot unitnya (US-16), termasuk yang berlabel
-     * Rahasia karena itu dokumen unitnya sendiri (log deviasi), tanpa membuka H-06. Penerima share di luar tim SPI
-     * hanya mengunduh bila pembagi mengizinkannya (Peninjau Tamu, US-19).
+     * penugasan ditutup. PIC Unit mengunduh dokumen unitnya di Permintaan Dokumen, termasuk yang berlabel Rahasia
+     * (log deviasi). Penerima share di luar tim SPI hanya mengunduh bila pembagi mengizinkannya (Peninjau Tamu, US-19).
      */
     public function download(User $user, File $file, FileVersion $version): Response
     {
-        $canReach = $this->view($user, $file) || $this->isSlotFileOfUsersUnit($user, $file) || $this->receivesDownloadableShare($user, $file);
+        $canReach = $this->view($user, $file) || $this->receivesDownloadableShare($user, $file);
 
         if ($version->file_id !== $file->id || ! $canReach) {
             return Response::deny();
@@ -103,11 +116,22 @@ class FilePolicy
     }
 
     /**
-     * Folder terkunci, terarsip, atau penugasan yang ditutup menolak versi baru.
+     * Folder terkunci, terarsip, atau penugasan yang ditutup menolak versi baru, begitu juga dokumen permintaan yang
+     * sudah Diterima.
      */
     public function uploadVersion(User $user, File $file): bool
     {
-        return $this->view($user, $file) && Gate::forUser($user)->allows('uploadFile', $file->folder);
+        return $this->view($user, $file)
+            && Gate::forUser($user)->allows('uploadFile', $file->folder)
+            && $file->requestItem?->status !== RequestItemStatus::Diterima;
+    }
+
+    /**
+     * Mengubah nama atau memindahkan unggahan sendiri di ruang permintaan dokumen selama belum Diterima (US-42).
+     */
+    public function tidy(User $user, File $file): bool
+    {
+        return $file->folder->isRequestFolder() && $this->uploadVersion($user, $file) && $file->isUntouchedUploadOf($user);
     }
 
     /**
@@ -123,11 +147,16 @@ class FilePolicy
 
     /**
      * Aturannya sama dengan label folder: label Rahasia hanya oleh yang punya akses Rahasia,
-     * menurunkan dari Rahasia hanya oleh Kepala SPI dan Dewan Pengawas.
+     * menurunkan dari Rahasia hanya oleh Kepala SPI dan Dewan Pengawas. Label dokumen permintaan diatur tim SPI, bukan
+     * unit yang mengunggahnya.
      */
     public function changeLabel(User $user, File $file, ?Classification $newClassification = null): bool
     {
         if (! $this->uploadVersion($user, $file)) {
+            return false;
+        }
+
+        if ($file->folder->isRequestFolder() && Gate::forUser($user)->denies('conduct', $file->folder->documentRequest)) {
             return false;
         }
 
@@ -147,21 +176,21 @@ class FilePolicy
      * Siapa pun yang boleh mengunggah ke foldernya hanya menghapus berkas yang semua versinya ia unggah
      * ("berkas miliknya", Rancangan r2 Bagian 4), agar pekerjaan orang lain tidak ikut terhapus. Menghapus berkas
      * milik orang lain lewat pengajuan (requestDeletion). Ditolak di folder terkunci atau
-     * terarsip dan di penugasan yang ditutup (US-13, KF-13).
+     * terarsip dan di penugasan yang ditutup (US-13, KF-13). Dokumen permintaan yang pernah Diterima tidak dihapus.
      */
     public function delete(User $user, File $file): bool
     {
-        return $this->uploadVersion($user, $file)
-            && ! $file->versions()->where('uploaded_by', '!=', $user->id)->exists();
+        return $this->uploadVersion($user, $file) && $file->isUntouchedUploadOf($user);
     }
 
     /**
      * Mengajukan hapus berkas milik orang lain (Langkah 4a): Kepala SPI dan auditor yang menjalankan penugasannya, untuk
      * berkas yang tidak bisa ia hapus sendiri. Berkas baru dipindah ke Tempat Sampah setelah disetujui Dewan Pengawas.
+     * Tidak untuk dokumen permintaan: unitnya yang menghapus unggahannya sendiri (US-42).
      */
     public function requestDeletion(User $user, File $file): bool
     {
-        if (! $this->uploadVersion($user, $file) || $this->delete($user, $file)) {
+        if ($file->folder->isRequestFolder() || ! $this->uploadVersion($user, $file) || $this->delete($user, $file)) {
             return false;
         }
 
@@ -174,12 +203,13 @@ class FilePolicy
 
     /**
      * Kepala SPI dan Dewan Pengawas memulihkan berkas dari Tempat Sampah (Rancangan r2 Bagian 4). Berkas dari
-     * penugasan yang ditutup tetap di Tempat Sampah sampai penugasan dibuka kembali.
+     * penugasan yang ditutup tetap di Tempat Sampah sampai penugasan dibuka kembali. Dokumen permintaan hanya dipulihkan
+     * Kepala SPI, karena di sana Dewan Pengawas hanya melihat (PRD r3 Bagian 5).
      */
     public function restore(User $user, File $file): bool
     {
         return $file->trashed()
-            && $user->seesAllAssignments()
+            && $this->managesTrashOf($user, $file)
             && $this->canSee($user, $file)
             && $this->folderAcceptsChanges($file->folder);
     }
@@ -192,7 +222,7 @@ class FilePolicy
     public function forceDelete(User $user, File $file): bool
     {
         return $file->isReadyForPurge()
-            && $user->seesAllAssignments()
+            && $this->managesTrashOf($user, $file)
             && $this->canSee($user, $file)
             && $this->folderAcceptsChanges($file->folder);
     }
@@ -206,21 +236,6 @@ class FilePolicy
     }
 
     /**
-     * Hanya berkas slot itu sendiri; berkas lain di folder 02 dan salinan di 04 mengikuti aturan biasa.
-     */
-    private function isSlotFileOfUsersUnit(User $user, File $file): bool
-    {
-        if ($file->trashed() || ! $user->hasRole(RoleSlug::PicUnit) || $user->unit_id === null) {
-            return false;
-        }
-
-        return RequestItem::query()
-            ->where('file_id', $file->id)
-            ->whereRelation('documentRequest', 'unit_id', $user->unit_id)
-            ->exists();
-    }
-
-    /**
      * Folder yang terkunci, terarsip, atau milik penugasan yang ditutup tidak menerima berkas yang dipulihkan,
      * terlepas dari peran pemulih.
      */
@@ -228,8 +243,12 @@ class FilePolicy
     {
         return ! $folder->is_locked
             && ! $folder->isArchived()
-            && ! $folder->isRequestFolder()
-            && ! (bool) $folder->assignment?->isClosed();
+            && ! (bool) $folder->relatedAssignment()?->isClosed();
+    }
+
+    private function managesTrashOf(User $user, File $file): bool
+    {
+        return $file->folder->isRequestFolder() ? $user->hasRole(RoleSlug::KepalaSpi) : $user->seesAllAssignments();
     }
 
     private function receivesDownloadableShare(User $user, File $file): bool

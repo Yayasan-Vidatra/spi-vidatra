@@ -3,11 +3,9 @@
 namespace App\Actions;
 
 use App\Enums\AuditAction;
-use App\Enums\DocumentRequestStatus;
 use App\Enums\EscalationStatus;
 use App\Enums\RequestItemStatus;
 use App\Jobs\CopyAcceptedRequestItem;
-use App\Models\DocumentRequest;
 use App\Models\FileVersion;
 use App\Models\RequestItem;
 use App\Models\User;
@@ -15,6 +13,7 @@ use App\Notifications\RequestItemEscalationResolved;
 use App\Notifications\RequestItemReviewed;
 use App\Services\AuditLogger;
 use App\Services\EscalationRecipients;
+use App\Services\RequestRooms;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Notification;
@@ -36,19 +35,23 @@ class ReviewRequestItem
 
     private bool $isEscalationResolved = false;
 
-    public function __construct(private AuditLogger $auditLogger, private EscalationRecipients $escalationRecipients) {}
+    public function __construct(private AuditLogger $auditLogger, private EscalationRecipients $escalationRecipients, private RequestRooms $rooms) {}
 
     public function handle(User $reviewer, RequestItem $item, RequestItemStatus $result, string $note, int $versionId): RequestItem
     {
         $this->isEscalationResolved = false;
         $item = DB::transaction(fn (): RequestItem => $this->review($reviewer, $item, $result, $note, $versionId));
 
-        Notification::send($item->documentRequest->unit->picUsers, new RequestItemReviewed($item));
+        // Pengunggah dan kepala unit; orang yang sama hanya menerima satu pemberitahuan (US-44).
+        Notification::send(
+            $item->documentRequest->unitHeads()->push($item->file->currentVersion->uploader)->filter->is_active->unique('id'),
+            new RequestItemReviewed($item),
+        );
 
         if ($this->isEscalationResolved) {
             // Dewan Pengawas dan tim SPI diberi tahu eskalasinya selesai, setara tindak lanjut; pemeriksanya sendiri tidak.
             Notification::send(
-                $this->escalationRecipients->withAssignmentTeam($item->documentRequest->assignment)->reject(fn (User $user): bool => $user->is($reviewer)),
+                $this->escalationRecipients->withRequestTeam($item->documentRequest->batch)->reject(fn (User $user): bool => $user->is($reviewer)),
                 new RequestItemEscalationResolved($item),
             );
         }
@@ -82,7 +85,8 @@ class ReviewRequestItem
             'reviewer_note' => $note,
             'reviewed_by' => $reviewer->id,
             'reviewed_at' => now(),
-            'accepted_version_id' => $isAccepted ? $version->id : null,
+            // Versi yang pernah diterima tetap tercatat walau versi berikutnya perlu diperbaiki (US-45).
+            'accepted_version_id' => $isAccepted ? $version->id : $item->accepted_version_id,
             'evidence_copy_pending_since' => $isAccepted ? now() : null,
         ])->save();
 
@@ -102,7 +106,7 @@ class ReviewRequestItem
         if ($isAccepted) {
             CopyAcceptedRequestItem::dispatch($item)->afterCommit();
             $this->resolveEscalation($item, $reviewer);
-            $this->completeWhenAllAccepted($documentRequest, $reviewer);
+            $this->rooms->completeWhenAllAccepted($documentRequest, $reviewer);
         }
 
         return $item;
@@ -129,26 +133,5 @@ class ReviewRequestItem
         ], $reviewer);
 
         $this->isEscalationResolved = true;
-    }
-
-    private function completeWhenAllAccepted(DocumentRequest $documentRequest, User $reviewer): void
-    {
-        // Kunci permintaan agar dua slot terakhir yang diterima bersamaan tetap menghasilkan satu "Selesai";
-        // slot dibaca dengan locking read supaya status yang baru di-commit transaksi lain ikut terlihat.
-        $documentRequest = DocumentRequest::query()->lockForUpdate()->findOrFail($documentRequest->id);
-        $isComplete = $documentRequest->status !== DocumentRequestStatus::Selesai
-            && ! $documentRequest->items()->where('status', '!=', RequestItemStatus::Diterima)->sharedLock()->exists();
-
-        if (! $isComplete) {
-            return;
-        }
-
-        $documentRequest->forceFill(['status' => DocumentRequestStatus::Selesai])->save();
-
-        $this->auditLogger->record(AuditAction::DocumentRequestCompleted, $documentRequest, [
-            'assignment_id' => $documentRequest->assignment_id,
-            'unit_id' => $documentRequest->unit_id,
-            'item_count' => $documentRequest->items()->count(),
-        ], $reviewer);
     }
 }

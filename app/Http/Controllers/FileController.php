@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Services\AuditLogger;
 use App\Services\Encryption\ConfidentialFileEncryption;
 use App\Services\FolderFileList;
+use App\Services\RequestItemFiles;
 use App\Services\ShareList;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -65,7 +66,8 @@ class FileController extends Controller
                 'classification_label' => $file->classification->label(),
                 'folder_path' => $this->folderPath($folder),
                 'folder_url' => $this->folderFileList->folderUrl($folder),
-                'assignment_code' => $folder->assignment?->code,
+                // Kode penugasan tidak ditampilkan ke unit.
+                'assignment_code' => $user->can('viewAny', File::class) ? $folder->relatedAssignment()?->code : null,
                 'is_locked' => $folder->is_locked || $folder->isArchived(),
                 'provenance' => $file->evidenceSource?->evidenceProvenance(),
             ],
@@ -143,11 +145,12 @@ class FileController extends Controller
     /**
      * Memindah berkas ke Tempat Sampah selama 30 hari (US-13).
      */
-    public function destroy(Request $request, File $file, AuditLogger $auditLogger): RedirectResponse
+    public function destroy(Request $request, File $file, AuditLogger $auditLogger, RequestItemFiles $requestItemFiles): RedirectResponse
     {
         Gate::authorize('delete', $file);
 
-        DB::transaction(function () use ($request, $file, $auditLogger): void {
+        DB::transaction(function () use ($request, $file, $auditLogger, $requestItemFiles): void {
+            $requestItemFiles->recordTrashed($file);
             $file->forceFill(['deleted_by' => $request->user()->id])->save();
             $file->delete();
 
@@ -157,7 +160,7 @@ class FileController extends Controller
             ]);
         });
 
-        Inertia::flash('success', "Berkas {$file->original_name} dipindah ke Tempat Sampah. Kepala SPI atau Dewan Pengawas bisa memulihkannya.");
+        Inertia::flash('success', "Berkas {$file->original_name} dipindah ke Tempat Sampah. ".($file->folder->isRequestFolder() ? 'Kepala SPI' : 'Kepala SPI atau Dewan Pengawas').' bisa memulihkannya.');
 
         return redirect()->to($this->folderFileList->folderUrl($file->folder));
     }
@@ -170,7 +173,7 @@ class FileController extends Controller
             array_unshift($names, $current->name);
         }
 
-        return implode(' / ', $names);
+        return implode(' / ', $folder->isRequestFolder() ? [$folder->documentRequest->batch->unitFacingName(), ...$names] : $names);
     }
 
     /**

@@ -46,6 +46,7 @@ class DashboardSections
         private NotificationLinks $notificationLinks,
         private ShareAccess $shareAccess,
         private WorkingCalendar $calendar,
+        private RequestProgress $requestProgress,
     ) {}
 
     /**
@@ -120,10 +121,10 @@ class DashboardSections
             ->where('status', AssignmentStatus::Aktif)
             ->unless($user->seesAllAssignments(), fn (Builder $query) => $query->whereMember($user))
             ->with('unit')
-            ->withCount([
-                'requestItems as overdue_count' => fn (Builder $items) => $this->whereOverdue($items, $today),
-                'requestItems as awaiting_review_count' => fn (Builder $items) => $this->whereAwaitingReview($items),
-            ])
+            ->with(['requestBatches' => fn ($batches) => $batches->withCount([
+                'items as overdue_count' => fn (Builder $items) => $this->whereOverdue($items, $today),
+                'items as awaiting_review_count' => fn (Builder $items) => $this->whereAwaitingReview($items),
+            ])])
             ->orderByDesc('year')
             ->orderByDesc('sequence_number')
             ->get()
@@ -131,15 +132,15 @@ class DashboardSections
                 'id' => $assignment->id,
                 'code' => $assignment->code,
                 'unit' => $assignment->unit->name,
-                'overdue_count' => (int) $assignment->overdue_count,
-                'awaiting_review_count' => (int) $assignment->awaiting_review_count,
+                'overdue_count' => (int) $assignment->requestBatches->sum('overdue_count'),
+                'awaiting_review_count' => (int) $assignment->requestBatches->sum('awaiting_review_count'),
                 'url' => route('penugasan.show', $assignment),
             ])
             ->all();
     }
 
     /**
-     * Slot Terlambat (KF-08) di penugasan aktif yang boleh dilihat pengguna, tenggat terlama dulu.
+     * Dokumen Terlambat (KF-08) di permintaan yang boleh dilihat pengguna, tenggat terlama dulu.
      *
      * @return array{total: int, items: list<array<string, mixed>>}
      */
@@ -203,7 +204,7 @@ class DashboardSections
 
         $escalations = (clone $query)
             ->with(['subject' => fn (MorphTo $subject) => $subject->morphWith([
-                RequestItem::class => ['documentRequest.assignment', 'documentRequest.unit'],
+                RequestItem::class => ['documentRequest.batch.assignment', 'documentRequest.unit'],
                 FollowUp::class => ['assignment.unit'],
             ])])
             ->orderBy('escalated_at')
@@ -230,7 +231,7 @@ class DashboardSections
         return File::query()
             ->visibleTo($user)
             ->whereNotNull('current_version_id')
-            ->with('folder.assignment')
+            ->with(['folder.assignment', 'folder.documentRequest.batch.assignment'])
             ->latest('updated_at')
             ->latest('id')
             ->limit(self::LatestFileLimit)
@@ -241,7 +242,7 @@ class DashboardSections
                 'classification' => $file->classification->value,
                 'classification_label' => $file->classification->label(),
                 'folder' => $file->folder->name,
-                'assignment_code' => $file->folder->assignment?->code,
+                'assignment_code' => $file->folder->relatedAssignment()?->code,
                 'updated_at' => $file->updated_at->toIso8601String(),
                 'url' => route('berkas.show', $file),
             ])
@@ -249,9 +250,9 @@ class DashboardSections
     }
 
     /**
-     * Permintaan dokumen terbuka untuk unit PIC, tenggat terdekat dulu, tanpa kode dan judul penugasan seperti H-08.
+     * Permintaan dokumen terbuka untuk PIC di unit dan bidangnya, tenggat terdekat dulu, tanpa kode penugasan seperti H-15.
      *
-     * @return list<array{id: int, number: int, due_date: string, is_past_due: bool, item_count: int, pending_count: int, overdue_count: int, url: string}>
+     * @return list<array{id: int, name: string, due_date: string, is_past_due: bool, item_count: int, pending_count: int, overdue_count: int, url: string}>
      */
     public function unitRequests(User $user): array
     {
@@ -260,24 +261,24 @@ class DashboardSections
         }
 
         return DocumentRequest::query()
-            ->where('unit_id', $user->unit_id)
+            ->visibleTo($user)
             ->where('status', DocumentRequestStatus::Terbuka)
-            ->with('items')
+            ->with(['batch', ...$this->requestProgress->itemsFor($user)])
             ->orderBy('due_date')
             ->orderBy('id')
             ->get()
             ->map(function (DocumentRequest $documentRequest): array {
-                $items = $documentRequest->items->each->setRelation('documentRequest', $documentRequest);
+                $progress = $this->requestProgress->of(collect([$documentRequest]));
 
                 return [
                     'id' => $documentRequest->id,
-                    'number' => $documentRequest->sequence_number,
+                    'name' => $documentRequest->batch->unitFacingName(),
                     'due_date' => $documentRequest->due_date->toDateString(),
                     'is_past_due' => $documentRequest->isPastDue(),
-                    'item_count' => $items->count(),
-                    'pending_count' => $items->filter(fn (RequestItem $item): bool => $item->status->awaitsUpload())->count(),
-                    'overdue_count' => $items->filter->isOverdue()->count(),
-                    'url' => route('permintaan-unit.show', $documentRequest),
+                    'item_count' => $progress['requested'],
+                    'pending_count' => $progress['not_uploaded'] + $progress['needs_fix'],
+                    'overdue_count' => $progress['overdue'],
+                    'url' => route('permintaan-dokumen.ruang.show', [$documentRequest->request_batch_id, $documentRequest]),
                 ];
             })
             ->all();
@@ -309,7 +310,7 @@ class DashboardSections
     }
 
     /**
-     * Slot permintaan terbuka di penugasan aktif yang boleh dilihat pengguna.
+     * Dokumen permintaan terbuka yang boleh dilihat pengguna, kecuali yang penugasan terkaitnya sudah ditutup.
      *
      * @return Builder<RequestItem>
      */
@@ -317,10 +318,8 @@ class DashboardSections
     {
         return RequestItem::query()->whereHas('documentRequest', fn (Builder $requests) => $requests
             ->where('status', DocumentRequestStatus::Terbuka)
-            ->whereHas('assignment', fn (Builder $assignments) => $assignments
-                ->where('status', AssignmentStatus::Aktif)
-                // Sama dengan AssignmentPolicy::view: auditor hanya melihat penugasan tempat ia ditunjuk.
-                ->unless($user->seesAllAssignments(), fn (Builder $query) => $query->whereMember($user))));
+            ->visibleTo($user)
+            ->inOpenAssignment());
     }
 
     /**
@@ -332,6 +331,7 @@ class DashboardSections
     private function whereOverdue(Builder $items, CarbonImmutable $today): Builder
     {
         return $items
+            ->where('request_items.is_requested', true)
             ->whereIn('request_items.status', [RequestItemStatus::Menunggu, RequestItemStatus::PerluPerbaikan])
             ->whereHas('documentRequest', fn (Builder $requests) => $requests
                 ->where('status', DocumentRequestStatus::Terbuka)
@@ -344,7 +344,7 @@ class DashboardSections
      */
     private function whereAwaitingReview(Builder $items): Builder
     {
-        return $items->where('request_items.status', RequestItemStatus::Diunggah);
+        return $items->current()->where('request_items.status', RequestItemStatus::Diunggah);
     }
 
     /**
@@ -355,7 +355,7 @@ class DashboardSections
     private function itemList(Builder $query, callable $extra): array
     {
         $items = (clone $query)
-            ->with(['documentRequest.assignment', 'documentRequest.unit'])
+            ->with(['documentRequest.batch.assignment', 'documentRequest.unit'])
             ->join('document_requests', 'document_requests.id', '=', 'request_items.document_request_id')
             ->orderBy('document_requests.due_date')
             ->orderBy('request_items.document_request_id')
@@ -370,11 +370,11 @@ class DashboardSections
                 'id' => $item->id,
                 'name' => $item->name,
                 'status_label' => $item->status->label(),
-                'assignment_code' => $item->documentRequest->assignment->code,
-                'request_number' => $item->documentRequest->sequence_number,
+                'assignment_code' => $item->documentRequest->batch->assignment?->code,
+                'request' => $item->documentRequest->batch->name,
                 'unit' => $item->documentRequest->unit->name,
                 'due_date' => $item->documentRequest->due_date->toDateString(),
-                'url' => route('penugasan.permintaan.show', [$item->documentRequest->assignment_id, $item->document_request_id]),
+                'url' => route('permintaan-dokumen.ruang.show', [$item->documentRequest->request_batch_id, $item->document_request_id]),
                 ...$extra($item),
             ])->values()->all(),
         ];
@@ -395,13 +395,13 @@ class DashboardSections
             'name' => $item->name,
             'status_label' => $item->status->label(),
             'hold_label' => $item->status->holdLabel(),
-            'assignment_code' => $documentRequest->assignment->code,
-            'request_number' => $documentRequest->sequence_number,
+            'assignment_code' => $documentRequest->batch->assignment?->code,
+            'request' => $documentRequest->batch->name,
             'unit' => $documentRequest->unit->name,
             'due_date' => $documentRequest->due_date->toDateString(),
             'charter_deadline' => $escalation->charter_deadline->toDateString(),
             'escalated_at' => $escalation->escalated_at->toIso8601String(),
-            'url' => route('penugasan.permintaan.show', [$documentRequest->assignment_id, $documentRequest]),
+            'url' => route('permintaan-dokumen.ruang.show', [$documentRequest->request_batch_id, $documentRequest]),
         ];
     }
 
@@ -422,7 +422,7 @@ class DashboardSections
             'status_label' => 'Belum selesai',
             'hold_label' => "{$followUp->type->deliveredLabel()} {$followUp->delivered_on->toDateString()}",
             'assignment_code' => $followUp->assignment->code,
-            'request_number' => null,
+            'request' => null,
             'unit' => $followUp->assignment->unit->name,
             'due_date' => $followUp->due_on->toDateString(),
             'charter_deadline' => $escalation->charter_deadline->toDateString(),

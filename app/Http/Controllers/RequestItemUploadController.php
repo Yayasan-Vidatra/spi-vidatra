@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Actions\StoreRequestItemUpload;
 use App\Http\Requests\StoreRequestItemUploadRequest;
 use App\Models\DocumentRequest;
+use App\Models\RequestBatch;
 use App\Models\RequestItem;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -16,6 +17,7 @@ class RequestItemUploadController extends Controller
 {
     public function store(
         StoreRequestItemUploadRequest $request,
+        RequestBatch $batch,
         DocumentRequest $documentRequest,
         RequestItem $item,
         StoreRequestItemUpload $storeRequestItemUpload,
@@ -24,6 +26,6 @@ class RequestItemUploadController extends Controller
 
         Inertia::flash('success', "\"{$item->name}\" diunggah. Berkas sedang dipindai antivirus.");
 
-        return redirect()->route('permintaan-unit.show', $documentRequest);
+        return redirect()->back();
     }
 }

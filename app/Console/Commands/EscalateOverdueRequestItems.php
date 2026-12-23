@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Enums\AssignmentStatus;
 use App\Enums\AuditAction;
 use App\Enums\DocumentRequestStatus;
 use App\Enums\EscalationStatus;
@@ -97,13 +96,14 @@ class EscalateOverdueRequestItems extends Command
     private function candidates(CarbonImmutable $today): EloquentCollection
     {
         return RequestItem::query()
+            ->where('is_requested', true)
             ->where('status', '!=', RequestItemStatus::Diterima)
             ->whereDoesntHave('escalation')
             ->whereHas('documentRequest', fn (Builder $query) => $query
                 ->where('status', DocumentRequestStatus::Terbuka)
                 ->whereDate('due_date', '<', $today->subDays(DocumentRequest::CharterEscalationWorkingDays)->toDateString())
-                ->whereRelation('assignment', 'status', '!=', AssignmentStatus::Ditutup))
-            ->with(['documentRequest.assignment', 'documentRequest.unit'])
+                ->inOpenAssignment())
+            ->with(['documentRequest.batch.assignment', 'documentRequest.unit'])
             ->orderBy('document_request_id')
             ->orderBy('sort_order')
             ->get();
@@ -131,7 +131,7 @@ class EscalateOverdueRequestItems extends Command
                 $auditLogger->record(AuditAction::RequestItemEscalated, $item, [
                     'escalation_id' => $escalation->id,
                     'document_request_id' => $item->document_request_id,
-                    'assignment_id' => $item->documentRequest->assignment_id,
+                    'request' => $item->documentRequest->batch->name,
                     'name' => $item->name,
                     'status' => $item->status->value,
                     'hold' => $item->status->holdLabel(),

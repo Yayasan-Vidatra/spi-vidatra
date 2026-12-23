@@ -4,7 +4,6 @@ namespace Tests\Feature\Seeders;
 
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
-use App\Models\Assignment;
 use App\Models\DocumentRequest;
 use App\Models\Unit;
 use App\Models\User;
@@ -147,8 +146,8 @@ class DemoAccountSeederTest extends TestCase
     public function test_changing_the_role_removes_notifications_the_new_role_may_not_receive(): void
     {
         $user = User::factory()->withRole(RoleSlug::DewanPengawas)->create(['email' => 'siti@vidatra.sch.id']);
-        $ownUnitRequest = DocumentRequest::factory()->for(Assignment::factory()->state(['unit_id' => $this->unit('SMP')->id]))->create();
-        $otherUnitRequest = DocumentRequest::factory()->for(Assignment::factory()->state(['unit_id' => $this->unit('SD')->id]))->create();
+        $ownUnitRequest = DocumentRequest::factory()->create(['unit_id' => $this->unit('SMP')->id]);
+        $otherUnitRequest = DocumentRequest::factory()->create(['unit_id' => $this->unit('SD')->id]);
         $notify = fn (string $type, array $data) => $user->notifications()->create(['id' => (string) Str::uuid(), 'type' => $type, 'data' => $data]);
         $notify(SensitiveActionAlert::class, ['message' => 'Super Admin masuk dari IP 10.0.0.1.']);
         $notify(DocumentRequestReceived::class, ['document_request_id' => $otherUnitRequest->id, 'message' => 'Permintaan SD']);

@@ -70,8 +70,11 @@ class FolderFileList
      */
     public function folderUrl(Folder $folder): string
     {
-        return $folder->assignment_id === null
-            ? route('folder-umum.index', ['folder' => $folder->id])
-            : route('penugasan.show', ['assignment' => $folder->assignment_id, 'folder' => $folder->id]);
+        return match (true) {
+            $folder->isRequestFolder() && $folder->parent_id !== null => route('permintaan-dokumen.ruang.folder.show', [$folder->documentRequest->request_batch_id, $folder->document_request_id, $folder]),
+            $folder->isRequestFolder() => route('permintaan-dokumen.ruang.show', [$folder->documentRequest->request_batch_id, $folder->document_request_id]),
+            $folder->isGeneral() => route('folder-umum.index', ['folder' => $folder->id]),
+            default => route('penugasan.show', ['assignment' => $folder->assignment_id, 'folder' => $folder->id]),
+        };
     }
 }

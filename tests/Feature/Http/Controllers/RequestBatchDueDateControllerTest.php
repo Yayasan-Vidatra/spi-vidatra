@@ -24,7 +24,7 @@ use Tests\Concerns\AssertsAuditLog;
 use Tests\Concerns\InteractsWithRoles;
 use Tests\TestCase;
 
-class DocumentRequestDueDateControllerTest extends TestCase
+class RequestBatchDueDateControllerTest extends TestCase
 {
     use AssertsAuditLog;
     use InteractsWithRoles;
@@ -44,10 +44,8 @@ class DocumentRequestDueDateControllerTest extends TestCase
         $this->travelTo(CarbonImmutable::parse('2027-04-07 10:00', config('app.business_timezone')));
         $this->auditor = $this->userWithRole(RoleSlug::AuditorSpi);
         $this->assignment = Assignment::factory()->withAuditor($this->auditor)->create();
-        Folder::factory()->for($this->assignment)->forPurpose(FolderPurpose::PermintaanDokumen)->create();
-        $this->documentRequest = DocumentRequest::factory()->for($this->assignment)->create([
+        $this->documentRequest = DocumentRequest::factory()->forAssignment($this->assignment)->create([
             'unit_id' => Unit::query()->where('code', 'SMP')->value('id'),
-            'sequence_number' => 2,
             'due_date' => '2027-04-12',
             'due_soon_reminded_at' => now()->subDay(),
             'due_today_reminded_at' => now()->subHour(),
@@ -55,9 +53,9 @@ class DocumentRequestDueDateControllerTest extends TestCase
         RequestItem::factory()->for($this->documentRequest)->create();
     }
 
-    private function url(?DocumentRequest $documentRequest = null, ?Assignment $assignment = null): string
+    private function url(): string
     {
-        return route('penugasan.permintaan.tenggat.update', [$assignment ?? $this->assignment, $documentRequest ?? $this->documentRequest]);
+        return route('permintaan-dokumen.tenggat.update', $this->documentRequest->request_batch_id);
     }
 
     public function test_assigned_auditor_changes_the_deadline_with_a_reason(): void
@@ -71,22 +69,22 @@ class DocumentRequestDueDateControllerTest extends TestCase
             'reason' => 'Unit sedang ujian akhir semester.',
         ]);
 
-        $response->assertRedirect(route('penugasan.permintaan.show', [$this->assignment, $this->documentRequest]));
+        $response->assertRedirect(route('permintaan-dokumen.show', $this->documentRequest->request_batch_id));
         $response->assertInertiaFlash('success', 'Tenggat diubah menjadi 26 April 2027. PIC unit diberi tahu.');
         $documentRequest = $this->documentRequest->fresh();
         $this->assertSame('2027-04-26', $documentRequest->due_date->toDateString());
         $this->assertEquals(now(), $documentRequest->due_date_changed_at);
         $this->assertNull($documentRequest->due_soon_reminded_at);
         $this->assertNull($documentRequest->due_today_reminded_at);
-        $this->assertAuditLogged(AuditAction::DocumentRequestDueDateChanged, $documentRequest, [
-            'assignment_id' => $this->assignment->id,
-            'unit' => 'SMP',
+        $this->assertSame('2027-04-26', $documentRequest->batch->due_date->toDateString());
+        $this->assertAuditLogged(AuditAction::DocumentRequestDueDateChanged, $documentRequest->batch, [
+            'request' => $documentRequest->batch->name,
             'previous_due_date' => '2027-04-12',
             'due_date' => '2027-04-26',
             'reason' => 'Unit sedang ujian akhir semester.',
         ], $this->auditor);
         Notification::assertSentTo($pic, DocumentRequestDueDateChanged::class, fn (DocumentRequestDueDateChanged $notification): bool => $notification->toArray($pic)['message']
-            === 'SPI mengubah tenggat Permintaan 02 dari 12 April 2027 menjadi 26 April 2027. Alasan: Unit sedang ujian akhir semester.');
+            === 'SPI mengubah tenggat permintaan "'.$documentRequest->batch->name.'" dari 12 April 2027 menjadi 26 April 2027. Alasan: Unit sedang ujian akhir semester.');
         Notification::assertNotSentTo($otherUnitPic, DocumentRequestDueDateChanged::class);
     }
 
@@ -171,52 +169,51 @@ class DocumentRequestDueDateControllerTest extends TestCase
     {
         $this->actingAsVerified($this->userWithRole($roleSlug))
             ->patch($this->url(), ['due_date' => '2027-04-20', 'reason' => 'Diperpanjang.'])
-            ->assertForbidden();
+            ->assertNotFound();
 
         $this->assertSame('2027-04-12', $this->documentRequest->fresh()->due_date->toDateString());
     }
 
-    public function test_auditor_not_assigned_to_the_assignment_cannot_change_the_deadline(): void
+    public function test_auditor_who_may_not_see_the_request_cannot_change_the_deadline(): void
     {
         $this->actingAsVerified($this->userWithRole(RoleSlug::AuditorSpi))
             ->patch($this->url(), ['due_date' => '2027-04-20', 'reason' => 'Diperpanjang.'])
-            ->assertForbidden();
-    }
-
-    public function test_deadline_of_a_completed_request_or_closed_assignment_cannot_be_changed(): void
-    {
-        $this->documentRequest->forceFill(['status' => DocumentRequestStatus::Selesai])->save();
-        $this->actingAsVerified($this->auditor)->patch($this->url(), ['due_date' => '2027-04-20', 'reason' => 'Diperpanjang.'])->assertForbidden();
-
-        $this->documentRequest->forceFill(['status' => DocumentRequestStatus::Terbuka])->save();
-        $this->assignment->forceFill(['status' => 'ditutup', 'closed_at' => now()])->save();
-        $this->actingAsVerified($this->auditor)->patch($this->url(), ['due_date' => '2027-04-20', 'reason' => 'Diperpanjang.'])->assertForbidden();
-    }
-
-    public function test_request_of_another_assignment_is_not_found(): void
-    {
-        $otherAssignment = Assignment::factory()->withAuditor($this->auditor)->create();
-
-        $this->actingAsVerified($this->auditor)
-            ->patch($this->url(assignment: $otherAssignment), ['due_date' => '2027-04-20', 'reason' => 'Diperpanjang.'])
             ->assertNotFound();
     }
 
-    public function test_detail_page_offers_the_change_with_upcoming_holidays_only_to_who_may_change_it(): void
+    public function test_deadline_of_every_unit_moves_and_only_unfinished_units_are_notified(): void
     {
-        $showUrl = route('penugasan.permintaan.show', [$this->assignment, $this->documentRequest]);
+        $finished = DocumentRequest::factory()->completed()->create([
+            'request_batch_id' => $this->documentRequest->request_batch_id,
+            'unit_id' => Unit::query()->where('code', 'SD')->value('id'),
+        ]);
+        $finishedPic = User::factory()->picOf($finished->unit)->create();
+
+        $this->actingAsVerified($this->auditor)->patch($this->url(), ['due_date' => '2027-04-26', 'reason' => 'Diperpanjang.'])->assertSessionHasNoErrors();
+
+        $this->assertSame('2027-04-26', $finished->fresh()->due_date->toDateString());
+        Notification::assertNotSentTo($finishedPic, DocumentRequestDueDateChanged::class);
+    }
+
+    public function test_deadline_under_a_closed_assignment_cannot_be_changed(): void
+    {
+        $this->assignment->forceFill(['status' => 'ditutup', 'closed_at' => now()])->save();
+
+        $this->actingAsVerified($this->auditor)->patch($this->url(), ['due_date' => '2027-04-20', 'reason' => 'Diperpanjang.'])->assertForbidden();
+    }
+
+    public function test_request_page_offers_the_change_with_upcoming_holidays_only_to_who_may_change_it(): void
+    {
+        $showUrl = route('permintaan-dokumen.show', $this->documentRequest->request_batch_id);
 
         $this->actingAsVerified($this->auditor)->get($showUrl)->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('documentRequest.can.updateDueDate', true)
-            ->where('documentRequest.due_date_changed_at', null)
+            ->where('can.conduct', true)
             ->where('today', '2027-04-07')
             ->where('holidays.2027-05-17', 'Iduladha 1448 H')
             ->missing('holidays.2027-03-10')
         );
-
-        $this->documentRequest->forceFill(['status' => DocumentRequestStatus::Selesai])->save();
-        $this->actingAsVerified($this->auditor)->get($showUrl)->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('documentRequest.can.updateDueDate', false)
+        $this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas))->get($showUrl)->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('can.conduct', false)
             ->where('holidays', [])
         );
     }

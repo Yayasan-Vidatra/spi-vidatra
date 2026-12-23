@@ -49,7 +49,7 @@ class EscalateOverdueRequestItemsTest extends TestCase
     private function requestDueOn(string $dueDate, array $itemStatuses = [RequestItemStatus::Menunggu], ?Assignment $assignment = null): DocumentRequest
     {
         $documentRequest = DocumentRequest::factory()
-            ->for($assignment ?? Assignment::factory()->create())
+            ->forAssignment($assignment ?? Assignment::factory()->create())
             ->create(['due_date' => $dueDate, 'sequence_number' => 2]);
 
         foreach ($itemStatuses as $index => $status) {
@@ -87,7 +87,7 @@ class EscalateOverdueRequestItemsTest extends TestCase
             $log = $this->assertAuditLogged(AuditAction::RequestItemEscalated, $item, [
                 'escalation_id' => $escalation->id,
                 'document_request_id' => $documentRequest->id,
-                'assignment_id' => $documentRequest->assignment_id,
+                'request' => $documentRequest->batch->name,
                 'name' => $item->name,
                 'status' => $status,
                 'hold' => $hold,
@@ -106,9 +106,9 @@ class EscalateOverdueRequestItemsTest extends TestCase
             $data = $notification->toArray($this->overseer);
 
             return $data['message'] === sprintf(
-                'Eskalasi tenggat Piagam: Permintaan 02 ke %s (penugasan %s) belum dipenuhi 10 hari kerja setelah tenggat 5 April 2027 (batas 19 April 2027). 3 dokumen belum diterima: "Dokumen Menunggu" (Menunggu, tertahan di unit); "Dokumen Perlu Perbaikan" (Perlu Perbaikan, tertahan di unit); "Dokumen Diunggah" (Diunggah, tertahan di SPI).',
+                'Eskalasi tenggat Piagam: permintaan "%s" ke %s belum dipenuhi 10 hari kerja setelah tenggat 5 April 2027 (batas 19 April 2027). 3 dokumen belum diterima: "Dokumen Menunggu" (Menunggu, tertahan di unit); "Dokumen Perlu Perbaikan" (Perlu Perbaikan, tertahan di unit); "Dokumen Diunggah" (Diunggah, tertahan di SPI).',
+                $documentRequest->batch->name,
                 $documentRequest->unit->name,
-                $documentRequest->assignment->code,
             )
                 && array_column($data['items'], 'hold_label') === ['tertahan di unit', 'tertahan di unit', 'tertahan di SPI']
                 && $data['charter_deadline'] === '2027-04-19';

@@ -4,8 +4,10 @@ namespace App\Http\Requests;
 
 use App\Enums\RequestItemStatus;
 use App\Models\RequestItem;
+use Illuminate\Auth\Access\Response;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 
 /**
@@ -16,9 +18,9 @@ class ReviewRequestItemRequest extends FormRequest
 {
     public const int MaxNoteLength = 1000;
 
-    public function authorize(): bool
+    public function authorize(): Response
     {
-        return $this->user()->can('review', $this->item());
+        return Gate::inspect('review', $this->item());
     }
 
     /**

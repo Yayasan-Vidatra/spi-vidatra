@@ -32,6 +32,11 @@ class StoreFileUpload
     private const int MaxAttempts = 2;
 
     /**
+     * Pemeriksaan dokumen permintaan mengunci barisnya dengan urutan lain, jadi deadlock dicoba ulang.
+     */
+    private const int DeadlockAttempts = 3;
+
+    /**
      * Pesan saat nama sudah dipakai berkas yang tidak boleh diperbarui pengunggah. Sengaja umum agar
      * tidak mengungkap keberadaan berkas yang tidak bisa ia lihat, misalnya berkas Rahasia.
      */
@@ -109,7 +114,7 @@ class StoreFileUpload
     {
         for ($attempt = 1; ; $attempt++) {
             try {
-                return DB::transaction(fn (): FileVersion => $this->store($uploader, $folder, $name, $content, $importDetails));
+                return DB::transaction(fn (): FileVersion => $this->store($uploader, $folder, $name, $content, $importDetails), self::DeadlockAttempts);
             } catch (UniqueConstraintViolationException $exception) {
                 // Unggahan lain dengan nama yang sama membuat berkasnya lebih dulu; ulangi sebagai versi baru.
                 if ($attempt >= self::MaxAttempts) {
