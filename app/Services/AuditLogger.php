@@ -25,8 +25,10 @@ class AuditLogger
     public function record(AuditAction $action, ?Model $subject = null, array $properties = [], ?User $user = null): AuditLog
     {
         return DB::transaction(function () use ($action, $subject, $properties, $user): AuditLog {
-            // Mengunci baris terakhir sampai transaksi selesai, sehingga dua penulisan
-            // bersamaan tidak memakai hash sebelumnya yang sama.
+            // Mengunci baris pertama sampai transaksi selesai, sehingga penulisan bersamaan bergiliran dan tidak memakai
+            // hash sebelumnya yang sama. Mengunci baris terakhir saja tidak cukup: kunci itu mencakup celah sesudahnya,
+            // sehingga transaksi yang menulis dua log bisa saling mengunci dengan transaksi yang menunggu giliran.
+            AuditLog::query()->oldest('id')->lockForUpdate()->value('id');
             $previousHash = AuditLog::query()->latest('id')->lockForUpdate()->value('hash');
 
             $log = (new AuditLog)->forceFill([
