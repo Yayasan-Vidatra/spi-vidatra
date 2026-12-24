@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Enums\AuditAction;
 use App\Enums\RoleSlug;
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\ApplyActiveRole;
 use App\Http\Middleware\EnsureTwoFactorIsVerified;
 use App\Models\User;
 use App\Services\AuditLogger;
@@ -68,7 +69,7 @@ class GoogleController extends Controller
             return redirect()->route('akses.belum-diberi');
         }
 
-        $request->session()->forget(EnsureTwoFactorIsVerified::SessionKey);
+        $request->session()->forget([EnsureTwoFactorIsVerified::SessionKey, ApplyActiveRole::SessionKey]);
 
         Auth::login($user);
 

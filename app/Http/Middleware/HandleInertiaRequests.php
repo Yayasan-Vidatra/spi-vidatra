@@ -2,7 +2,6 @@
 
 namespace App\Http\Middleware;
 
-use App\Enums\RoleSlug;
 use App\Models\ActiveSession;
 use App\Models\Assignment;
 use App\Models\AuditLog;
@@ -47,9 +46,9 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
 
-        // Sebelum 2FA terverifikasi dan pernyataan kerahasiaan disetujui, halaman hanya menampilkan nama aplikasi dan
-        // tombol Keluar: tanpa navigasi, identitas, atau jumlah notifikasi.
-        if ($user === null || ! EnsureTwoFactorIsVerified::isSatisfied($request) || ! $user->hasAcceptedConfidentialityStatement()) {
+        // Sebelum 2FA terverifikasi, pernyataan kerahasiaan disetujui, dan pemegang dua peran memilih perannya, halaman hanya
+        // menampilkan nama aplikasi dan tombol Keluar: tanpa navigasi, identitas, atau jumlah notifikasi.
+        if ($user === null || ! EnsureTwoFactorIsVerified::isSatisfied($request) || ! $user->hasAcceptedConfidentialityStatement() || $user->mustChooseRole()) {
             return [
                 ...parent::share($request),
                 'auth' => ['user' => null, 'isSignedIn' => $user !== null, 'can' => []],
@@ -63,7 +62,11 @@ class HandleInertiaRequests extends Middleware
                 'user' => [
                     'name' => $user->name,
                     'email' => $user->email,
-                    'role' => $user->roles->sortBy(fn (Role $role): int => array_search($role->slug, RoleSlug::cases(), true))->pluck('name')->implode(', '),
+                    'role' => $user->activeRoleName(),
+                    // Hanya untuk pemegang dua peran: pilihan di menu akun dan penanda peran aktif di bilah atas (US-56).
+                    'roles' => $user->holdsMultipleRoles()
+                        ? $user->orderedRoles()->map(fn (Role $role): array => ['slug' => $role->slug->value, 'name' => $role->name, 'is_active' => $user->hasRole($role->slug)])->all()
+                        : [],
                     'unread_notification_count' => $user->unreadNotifications()->count(),
                 ],
                 'can' => [

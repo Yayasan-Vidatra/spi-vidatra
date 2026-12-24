@@ -84,7 +84,7 @@ function MoreMenu({ items, url }) {
                 aria-expanded={isOpen}
                 aria-haspopup="true"
                 onClick={() => setIsOpen((current) => !current)}
-                className={`flex cursor-pointer items-center gap-1 border-b-2 px-2.5 font-medium lg:max-xl:px-2 ${hasActive ? 'border-aksen text-teks' : 'border-transparent text-teks-2 hover:text-teks'}`}
+                className={`flex cursor-pointer items-center gap-1 border-b-2 px-2.5 font-medium lg:max-xl:px-1.5 ${hasActive ? 'border-aksen text-teks' : 'border-transparent text-teks-2 hover:text-teks'}`}
             >
                 Lainnya
                 <Ikon name="chevron" size={14} />
@@ -108,7 +108,39 @@ function MoreMenu({ items, url }) {
     );
 }
 
+/**
+ * Pilihan peran bagi pemegang dua peran (US-56). Mengganti peran memuat Dasbor dengan menu dan hak akses peran baru.
+ */
+function RoleSwitcher({ roles, onSwitch }) {
+    return (
+        <div role="group" aria-label="Peran" className="flex flex-col border-b border-garis-dalam py-1">
+            <span className="px-3 pt-1.5 text-ket text-teks-3">Bekerja sebagai</span>
+            {roles.map((role) =>
+                role.is_active ? (
+                    <span key={role.slug} aria-current="true" className="flex min-h-kontrol items-center justify-between gap-2 px-3 font-medium text-aksen-tua">
+                        {role.name}
+                        <Ikon name="centang" size={16} />
+                    </span>
+                ) : (
+                    <Link
+                        key={role.slug}
+                        href="/keamanan/pilih-peran"
+                        method="post"
+                        data={{ role: role.slug }}
+                        as="button"
+                        onClick={onSwitch}
+                        className={`${menuItem} w-full cursor-pointer text-left`}
+                    >
+                        Ganti ke {role.name}
+                    </Link>
+                ),
+            )}
+        </div>
+    );
+}
+
 function AccountMenu({ user }) {
+    const roles = user.roles ?? [];
     const [isOpen, setIsOpen] = useState(false);
     const ref = useDismiss(isOpen, () => setIsOpen(false));
 
@@ -129,8 +161,9 @@ function AccountMenu({ user }) {
                     <div className="flex flex-col gap-1 border-b border-garis-dalam px-3 pt-2 pb-3">
                         <span className="font-semibold break-words">{user.name}</span>
                         <span className="text-ket break-all text-teks-3">{user.email}</span>
-                        {user.role && <span className="text-ket text-teks-2">{user.role}</span>}
+                        {user.role && roles.length === 0 && <span className="text-ket text-teks-2">{user.role}</span>}
                     </div>
+                    {roles.length > 0 && <RoleSwitcher roles={roles} onSwitch={() => setIsOpen(false)} />}
                     <Link href="/logout" method="post" as="button" className={`${menuItem} mt-1 w-full cursor-pointer text-left`}>
                         Keluar
                     </Link>
@@ -221,11 +254,12 @@ export default function BilahAtas() {
     const items = user ? navigation.filter((item) => item.isAllowed(can)) : [];
     const barItems = items.slice(0, VisibleNavigationCount);
     const moreItems = items.slice(VisibleNavigationCount);
+    const hasRoleChoice = (user?.roles?.length ?? 0) > 0;
     const hasUnread = (user?.unread_notification_count ?? 0) > 0;
 
     return (
         <header className="border-b border-garis bg-permukaan">
-            <div className="wadah flex min-h-16 items-center gap-x-8 gap-y-4 lg:max-xl:gap-x-5">
+            <div className="wadah flex min-h-16 items-center gap-x-8 gap-y-4 lg:max-xl:gap-x-4">
                 <Link href={user ? '/dasbor' : '/'} className="flex shrink-0 items-center gap-2.5 text-isi-besar font-semibold text-teks">
                     <Logo />
                     {/* Di 1024–1279px jarak dan padding item dirapatkan agar nama aplikasi, lima item navigasi, dan "Lainnya" muat; di bawah 480px nama disembunyikan. */}
@@ -239,7 +273,7 @@ export default function BilahAtas() {
                                 key={item.href}
                                 href={item.href}
                                 aria-current={isActive(url, item.href) ? 'page' : undefined}
-                                className={`flex items-center border-b-2 px-2.5 font-medium whitespace-nowrap lg:max-xl:px-2 ${
+                                className={`flex items-center border-b-2 px-2.5 font-medium whitespace-nowrap lg:max-xl:px-1.5 ${
                                     isActive(url, item.href) ? 'border-aksen text-teks' : 'border-transparent text-teks-2 hover:text-teks'
                                 }`}
                             >
@@ -262,6 +296,12 @@ export default function BilahAtas() {
                                 <Ikon name="lonceng" size={18} />
                                 {hasUnread && <span className="absolute top-2 right-[9px] size-2 rounded-full bg-titik" />}
                             </Link>
+                            {hasRoleChoice && (
+                                <span className="ml-1 text-ket font-medium whitespace-nowrap text-aksen-tua max-xl:hidden">
+                                    <span className="sr-only">Bekerja sebagai </span>
+                                    {user.role}
+                                </span>
+                            )}
                             <AccountMenu user={user} />
                             <button
                                 type="button"
@@ -278,6 +318,14 @@ export default function BilahAtas() {
                     )}
                 </div>
             </div>
+            {/* Peran aktif selalu terlihat (US-56): di samping avatar bila muat, selain itu di baris tipis di bawah bilah. */}
+            {hasRoleChoice && (
+                <div className="border-t border-garis-dalam bg-aksen-tint xl:hidden">
+                    <p className="wadah py-1 text-ket text-aksen-tua">
+                        Bekerja sebagai <span className="font-semibold">{user.role}</span>
+                    </p>
+                </div>
+            )}
             {isDrawerOpen && <Drawer items={items} url={url} canSearch={can.searchFiles} onClose={() => setIsDrawerOpen(false)} />}
         </header>
     );

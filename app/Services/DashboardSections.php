@@ -51,14 +51,15 @@ class DashboardSections
 
     /**
      * Latest notifications. A notification with a page the user may open links through the open route, which
-     * marks it read before going there.
+     * marks it read before going there. `other_role` names the role to switch to when only that role may open the page (US-56).
      *
-     * @return list<array{id: string, message: string, created_at: string, is_read: bool, url: string|null}>
+     * @return list<array{id: string, message: string, created_at: string, is_read: bool, url: string|null, other_role: string|null}>
      */
     public function notifications(User $user): array
     {
         $notifications = $user->notifications()->latest()->limit(self::NotificationLimit)->get();
         $targets = $this->notificationLinks->targets($user, $notifications);
+        $otherRoles = $this->notificationLinks->otherRoles($user, $notifications->reject(fn (DatabaseNotification $notification): bool => isset($targets[$notification->id])));
 
         return $notifications->map(fn (DatabaseNotification $notification): array => [
             'id' => $notification->id,
@@ -66,6 +67,7 @@ class DashboardSections
             'created_at' => $notification->created_at->toIso8601String(),
             'is_read' => $notification->read_at !== null,
             'url' => isset($targets[$notification->id]) ? route('notifikasi.buka', $notification->id) : null,
+            'other_role' => $otherRoles[$notification->id] ?? null,
         ])->values()->all();
     }
 

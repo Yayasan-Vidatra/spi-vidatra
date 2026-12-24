@@ -156,7 +156,7 @@ class StaleNotifications
      */
     private function isShareParty(User $user, ?int $shareId): bool
     {
-        if ($user->hasRole(RoleSlug::DewanPengawas)) {
+        if ($user->holdsRole(RoleSlug::DewanPengawas)) {
             return true;
         }
 
@@ -170,6 +170,6 @@ class StaleNotifications
      */
     private function hasAnyRole(User $user, ?array $roles): bool
     {
-        return collect($roles ?? [])->contains(fn (RoleSlug $role): bool => $user->hasRole($role));
+        return collect($roles ?? [])->contains(fn (RoleSlug $role): bool => $user->holdsRole($role));
     }
 }

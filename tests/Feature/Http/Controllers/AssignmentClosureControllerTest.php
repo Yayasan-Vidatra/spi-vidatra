@@ -113,12 +113,12 @@ class AssignmentClosureControllerTest extends TestCase
     public function test_kepala_spi_requests_reopening_with_a_reason_and_the_assignment_stays_locked_until_approved(): void
     {
         Notification::fake();
-        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->withTwoFactor()->acceptedConfidentiality()->create();
+        $headOfSpi = $this->internalAuditor();
         $dewanPengawas = $this->userWithRole(RoleSlug::DewanPengawas);
         $assignment = Assignment::factory()->closed()->create();
         $folder = Folder::factory()->for($assignment)->locked()->create();
 
-        $response = $this->actingAsVerified($headOfSpi)->delete(route('penugasan.penutupan.destroy', $assignment), [
+        $response = $this->actingAsRole($headOfSpi, RoleSlug::KepalaSpi)->delete(route('penugasan.penutupan.destroy', $assignment), [
             'reason' => 'Ada bukti tambahan dari unit.',
         ]);
 

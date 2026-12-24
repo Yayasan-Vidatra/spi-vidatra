@@ -3,6 +3,7 @@
 namespace Tests\Concerns;
 
 use App\Enums\RoleSlug;
+use App\Http\Middleware\ApplyActiveRole;
 use App\Http\Middleware\EnsureTwoFactorIsVerified;
 use App\Models\User;
 
@@ -22,6 +23,22 @@ trait InteractsWithRoles
     protected function actingAsVerified(User $user): static
     {
         return $this->actingAs($user)->withSession([EnsureTwoFactorIsVerified::SessionKey => true]);
+    }
+
+    /**
+     * Pemegang Kepala SPI dan Auditor SPI, satu-satunya peran ganda, yang sudah melewati 2FA dan pernyataan kerahasiaan.
+     */
+    protected function internalAuditor(): User
+    {
+        return User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->withTwoFactor()->acceptedConfidentiality()->create();
+    }
+
+    /**
+     * Act as a holder of two roles who has chosen the given role in this session (US-55).
+     */
+    protected function actingAsRole(User $user, RoleSlug $roleSlug): static
+    {
+        return $this->actingAsVerified($user)->withSession([ApplyActiveRole::SessionKey => $roleSlug->value]);
     }
 
     /**

@@ -76,7 +76,7 @@ class SettingsTest extends TestCase
         $this->assertSame('TK Vidatra', $unit->fresh()->name);
         $this->assertSame(['Kepala Unit'], $unit->divisions()->where('is_head', true)->pluck('name')->all());
         $this->assertDatabaseHas('audit_logs', ['action' => AuditAction::UnitCreated->value, 'subject_type' => 'unit', 'subject_id' => $unit->id]);
-        $this->assertEquals(['code' => 'TK', 'from' => 'TK YPVDP', 'to' => 'TK Vidatra'], AuditLog::query()->where('action', AuditAction::UnitUpdated)->sole()->properties);
+        $this->assertEquals(['code' => 'TK', 'from' => 'TK YPVDP', 'to' => 'TK Vidatra', 'active_role' => 'super-admin'], AuditLog::query()->where('action', AuditAction::UnitUpdated)->sole()->properties);
     }
 
     public function test_a_unit_in_use_cannot_be_deleted_but_an_unused_one_can(): void

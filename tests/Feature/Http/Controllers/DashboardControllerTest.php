@@ -289,7 +289,7 @@ class DashboardControllerTest extends TestCase
 
     public function test_kepala_spi_with_the_dual_role_sees_all_active_assignments_and_follow_ups_near_or_past_their_deadline(): void
     {
-        $headOfSpi = User::factory()->withRole(RoleSlug::KepalaSpi)->withRole(RoleSlug::AuditorSpi)->withTwoFactor()->acceptedConfidentiality()->create();
+        $headOfSpi = $this->internalAuditor();
         $assignment = Assignment::factory()->create(['code' => 'PGS-2027-020']);
         Assignment::factory()->create();
         Assignment::factory()->closed()->create();
@@ -301,7 +301,7 @@ class DashboardControllerTest extends TestCase
         FollowUp::factory()->for($assignment)->create(['due_on' => '2027-04-28']);
         FollowUp::factory()->for($assignment)->create(['due_on' => '2027-04-01', 'completed_on' => '2027-04-02']);
 
-        $this->actingAsVerified($headOfSpi)->get(route('dasbor'))->assertInertia(fn (AssertableInertia $page) => $page
+        $this->actingAsRole($headOfSpi, RoleSlug::KepalaSpi)->get(route('dasbor'))->assertInertia(fn (AssertableInertia $page) => $page
             ->has('assignments', 2)
             ->where('assignments', fn ($assignments): bool => collect($assignments)->firstWhere('code', 'PGS-2027-020')['overdue_count'] === 1
                 && collect($assignments)->firstWhere('code', 'PGS-2027-020')['awaiting_review_count'] === 1)
@@ -358,11 +358,15 @@ class DashboardControllerTest extends TestCase
         $assignment = Assignment::factory()->create();
         $headOfSpi->notify(new AssignmentStatusChanged($assignment, AuditAction::AssignmentReopened, $this->userWithRole(RoleSlug::DewanPengawas), 'Bukti baru.'));
 
-        $this->actingAsVerified($headOfSpi)->get(route('dasbor'))->assertInertia(fn (AssertableInertia $page) => $page
-            ->where('auth.user.role', 'Kepala SPI, Auditor SPI')
+        $this->actingAsRole($headOfSpi, RoleSlug::KepalaSpi)->get(route('dasbor'))->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('auth.user.role', 'Kepala SPI')
+            ->where('auth.user.roles', [
+                ['slug' => 'kepala-spi', 'name' => 'Kepala SPI', 'is_active' => true],
+                ['slug' => 'auditor-spi', 'name' => 'Auditor SPI', 'is_active' => false],
+            ])
             ->where('notifications.0.url', route('notifikasi.buka', $headOfSpi->notifications()->sole()->id))
         );
-        $this->actingAsVerified($headOfSpi)
+        $this->actingAsRole($headOfSpi, RoleSlug::KepalaSpi)
             ->get(route('notifikasi.buka', $headOfSpi->notifications()->sole()->id))
             ->assertRedirect(route('penugasan.show', $assignment));
     }

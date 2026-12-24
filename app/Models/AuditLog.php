@@ -16,6 +16,11 @@ use LogicException;
  */
 class AuditLog extends Model
 {
+    /**
+     * Kunci rincian yang berisi peran aktif pelaku (US-57). Log sebelum r3 tidak memilikinya.
+     */
+    public const string ActiveRoleProperty = 'active_role';
+
     public $timestamps = false;
 
     protected static function booted(): void

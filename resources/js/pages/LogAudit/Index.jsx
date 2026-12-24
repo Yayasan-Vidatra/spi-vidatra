@@ -147,14 +147,17 @@ function PropertyValue({ value }) {
 }
 
 function Properties({ properties, values }) {
-    if (!properties || Object.keys(properties).length === 0) {
+    // Peran aktif sudah tampil di kolom Pengguna.
+    const entries = Object.entries(properties ?? {}).filter(([key]) => key !== 'active_role');
+
+    if (entries.length === 0) {
         return '-';
     }
 
     return (
         <>
             <dl className="grid grid-cols-[auto_1fr] gap-x-2 gap-y-0.5 text-ket">
-                {Object.entries(properties).map(([key, value]) => (
+                {entries.map(([key, value]) => (
                     <div key={key} className="contents">
                         <dt className="text-teks-3">{propertyLabels[key] ?? key}</dt>
                         <dd className="break-words text-teks">
@@ -167,6 +170,18 @@ function Properties({ properties, values }) {
                 <summary className="cursor-pointer text-teks-3">JSON mentah</summary>
                 <pre className="mt-1 whitespace-pre-wrap break-all rounded-lembar bg-rincian p-2 font-mono text-chip text-teks-2">{JSON.stringify(properties, null, 2)}</pre>
             </details>
+        </>
+    );
+}
+
+/**
+ * Pelaku dan peran yang ia pakai saat itu (US-57); log lama dan tindakan sistem tidak memiliki peran.
+ */
+function Actor({ log }) {
+    return (
+        <>
+            {log.user}
+            {log.active_role && <span className="block text-ket text-teks-3">sebagai {log.active_role}</span>}
         </>
     );
 }
@@ -397,7 +412,7 @@ export default function Index({ logs, filters, options, lastVerification, verifi
                         rows={logs.data}
                         columns={[
                             { header: 'Waktu', width: '13%', className: 'whitespace-nowrap', cell: (log) => formatDateTime(log.occurred_at) },
-                            { header: 'Pengguna', width: '13%', cell: (log) => log.user },
+                            { header: 'Pengguna', width: '13%', cell: (log) => <Actor log={log} /> },
                             { header: 'Aksi', width: '16%', cell: (log) => log.action_label },
                             { header: 'Objek', width: '29%', cell: (log) => <Subject subject={log.subject} /> },
                             { header: 'IP', width: '9%', className: 'whitespace-nowrap', cell: (log) => log.ip_address ?? '-' },

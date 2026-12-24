@@ -135,6 +135,36 @@ describe('BilahAtas', () => {
         expect(within(screen.getByRole('navigation', { name: 'Navigasi utama' })).queryByRole('button', { name: /Lainnya/ })).toBeNull();
     });
 
+    it('pemegang dua peran selalu melihat peran aktifnya dan mengganti peran dari menu akun', () => {
+        signIn();
+        page.props.auth.user.role = 'Auditor SPI';
+        page.props.auth.user.roles = [
+            { slug: 'kepala-spi', name: 'Kepala SPI', is_active: false },
+            { slug: 'auditor-spi', name: 'Auditor SPI', is_active: true },
+        ];
+        render(<BilahAtas />);
+
+        expect(screen.getByRole('banner').textContent).toContain('Bekerja sebagai Auditor SPI');
+
+        fireEvent.click(screen.getByRole('button', { name: 'Menu akun' }));
+
+        const choices = screen.getByRole('group', { name: 'Peran' });
+        expect(choices.querySelector('[aria-current="true"]').textContent).toBe('Auditor SPI');
+        expect(within(choices).getAllByRole('link').map((link) => link.textContent)).toEqual(['Ganti ke Kepala SPI']);
+        expect(within(choices).getByRole('link').getAttribute('href')).toBe('/keamanan/pilih-peran');
+    });
+
+    it('akun satu peran tidak melihat pilihan peran', () => {
+        signIn();
+        page.props.auth.user.roles = [];
+        render(<BilahAtas />);
+
+        expect(screen.getByRole('banner').textContent).not.toContain('Bekerja sebagai');
+        fireEvent.click(screen.getByRole('button', { name: 'Menu akun' }));
+        expect(screen.queryByRole('group', { name: 'Peran' })).toBeNull();
+        expect(screen.getByText('Dewan Pengawas')).toBeTruthy();
+    });
+
     it('sebelum 2FA selesai hanya menampilkan logo dan tombol Keluar', () => {
         page = { url: '/dua-faktor', props: { auth: { isSignedIn: true, user: null, can: [] } } };
         render(<BilahAtas />);

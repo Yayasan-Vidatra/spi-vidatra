@@ -45,7 +45,7 @@ class ErrorPages
         }
 
         try {
-            $page = Inertia::render('Galat', ['status' => $status, ...self::Messages[$status]])->toResponse($request)->setStatusCode($status);
+            $page = Inertia::render('Galat', ['status' => $status, ...self::Messages[$status], 'activeRole' => $this->activeRole($status, $request)])->toResponse($request)->setStatusCode($status);
         } catch (Throwable) {
             // Misalnya manifest Vite belum ada saat deploy: view Blade tetap tampil.
             return $response;
@@ -56,5 +56,16 @@ class ErrorPages
         }
 
         return $page;
+    }
+
+    /**
+     * Peran yang sedang dipakai pemegang dua peran, untuk saran mengganti peran di 403 dan 404. Galat dari router terjadi
+     * sebelum sesi dibaca, jadi tanpa saran.
+     */
+    private function activeRole(int $status, Request $request): ?string
+    {
+        $user = in_array($status, [403, 404], true) && $request->hasSession() ? $request->user() : null;
+
+        return $user !== null && $user->holdsMultipleRoles() ? $user->activeRoleName() : null;
     }
 }

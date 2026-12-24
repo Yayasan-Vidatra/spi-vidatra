@@ -6,6 +6,7 @@ use App\Http\Controllers\AssignmentController;
 use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\DocumentRequest;
+use App\Models\Role;
 use App\Models\Share;
 use App\Models\UnitDivision;
 use App\Models\User;
@@ -45,6 +46,23 @@ class NotificationLinks
             ])
             ->filter()
             ->all();
+    }
+
+    /**
+     * Notifikasi yang halamannya hanya bisa dibuka dengan peran lain yang juga dipegang pengguna (US-56).
+     *
+     * @param  Collection<int, DatabaseNotification>  $notifications
+     * @return array<string, string> notification id → nama peran
+     */
+    public function otherRoles(User $user, Collection $notifications): array
+    {
+        if ($notifications->isEmpty() || ! $user->holdsMultipleRoles()) {
+            return [];
+        }
+
+        return $user->orderedRoles()
+            ->reject(fn (Role $role): bool => $user->hasRole($role->slug))
+            ->reduce(fn (array $names, Role $role): array => $names + array_fill_keys(array_keys($this->targets($user->asRole($role->slug), $notifications)), $role->name), []);
     }
 
     /**

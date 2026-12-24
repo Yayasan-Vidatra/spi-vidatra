@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\ActiveRoleController;
 use App\Http\Controllers\ActiveSessionController;
 use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\AssignmentClosureController;
@@ -43,6 +44,7 @@ use App\Http\Controllers\TwoFactorSetupController;
 use App\Http\Controllers\UnitDivisionController;
 use App\Http\Controllers\UnitDivisionHolderController;
 use App\Http\Middleware\EnsureAccountHasAccess;
+use App\Http\Middleware\EnsureActiveRoleIsChosen;
 use App\Http\Middleware\EnsureConfidentialityStatementAccepted;
 use App\Http\Middleware\EnsureTwoFactorIsVerified;
 use App\Services\FileContentUrl;
@@ -85,7 +87,13 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
         Route::post('/keamanan/pernyataan-kerahasiaan', [ConfidentialityStatementController::class, 'store'])
             ->name('kerahasiaan.store');
 
+        // H-20 untuk pemegang dua peran (US-55, US-56); akun satu peran langsung dialihkan ke Dasbor.
         Route::middleware(EnsureConfidentialityStatementAccepted::class)->group(function () {
+            Route::get('/keamanan/pilih-peran', [ActiveRoleController::class, 'show'])->name('peran.show');
+            Route::post('/keamanan/pilih-peran', [ActiveRoleController::class, 'store'])->name('peran.store');
+        });
+
+        Route::middleware([EnsureConfidentialityStatementAccepted::class, EnsureActiveRoleIsChosen::class])->group(function () {
             Route::get('/dasbor', [DashboardController::class, 'show'])->name('dasbor');
             Route::post('/notifikasi/dibaca', [NotificationReadController::class, 'storeAll'])->name('notifikasi.dibaca-semua');
             Route::get('/notifikasi/{notification}/buka', [NotificationReadController::class, 'show'])

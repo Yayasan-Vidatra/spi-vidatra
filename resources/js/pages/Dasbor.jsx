@@ -382,6 +382,14 @@ function Notifications({ notifications, unreadCount }) {
                                         notification.message
                                     )}
                                 </span>
+                                {notification.other_role && (
+                                    <span className="text-ket text-teks-2">
+                                        Halamannya dibuka sebagai {notification.other_role}.{' '}
+                                        <Link href="/keamanan/pilih-peran" className="tautan">
+                                            Ganti peran
+                                        </Link>
+                                    </span>
+                                )}
                                 <span className="flex flex-wrap items-center justify-between gap-x-3 text-ket text-teks-3">
                                     {formatDateTime(notification.created_at)}
                                     {!notification.is_read && (

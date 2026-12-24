@@ -106,8 +106,8 @@ class ConfidentialityStatementControllerTest extends TestCase
         $this->assertSame([$user->id, $user->id], $logs->pluck('user_id')->all());
         $this->assertEquals(
             [
-                ['version' => 1, 'statement_id' => $first->id, 'is_new_version' => false],
-                ['version' => 2, 'statement_id' => $second->id, 'is_new_version' => true],
+                ['version' => 1, 'statement_id' => $first->id, 'is_new_version' => false, 'active_role' => 'pic-unit'],
+                ['version' => 2, 'statement_id' => $second->id, 'is_new_version' => true, 'active_role' => 'pic-unit'],
             ],
             $logs->pluck('properties')->all(),
         );
