@@ -13,6 +13,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\FileContentController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\FileDeletionRequestController;
+use App\Http\Controllers\FileLinkController;
 use App\Http\Controllers\FileVersionController;
 use App\Http\Controllers\FolderArchiveController;
 use App\Http\Controllers\FolderController;
@@ -117,6 +118,16 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                     Route::post('/folder', [FolderController::class, 'store'])->name('folder.store');
                     Route::patch('/folder/{folder}', [FolderController::class, 'update'])->name('folder.update');
                     Route::post('/folder/{folder}/arsip', [FolderArchiveController::class, 'store'])->name('folder.arsip.store');
+
+                    // Tautan bukti ke dokumen unit (US-51, US-52); tautan dari penugasan lain menghasilkan 404.
+                    Route::get('/folder/{folder}/tautkan', [FileLinkController::class, 'create'])->name('tautan.create');
+                    Route::post('/folder/{folder}/tautan', [FileLinkController::class, 'store'])->name('tautan.store');
+                    Route::patch('/tautan/{fileLink}', [FileLinkController::class, 'update'])
+                        ->whereNumber('fileLink')
+                        ->name('tautan.update');
+                    Route::delete('/tautan/{fileLink}', [FileLinkController::class, 'destroy'])
+                        ->whereNumber('fileLink')
+                        ->name('tautan.destroy');
 
                     // Alamat lama H-07; permintaan dari penugasan lain menghasilkan 404.
                     Route::get('/permintaan', [LegacyRequestUrlController::class, 'assignmentIndex'])->name('permintaan.index');

@@ -8,9 +8,10 @@ import ClassificationBadge from '../../components/ClassificationBadge';
 import DueDate from '../../components/DueDate';
 import Dropzone from '../../components/Dropzone';
 import EmptyState from '../../components/EmptyState';
-import Field, { Input, Select } from '../../components/Field';
+import Field, { Input } from '../../components/Field';
 import { formatBytes, formatDateTime } from '../../components/fileFormat';
-import { descendantIds, folderTree } from '../../components/FolderActions';
+import { DialogForm, FileName, FolderRow, MoveField, RowActions } from '../../components/FolderContents';
+import { descendantIds, folderTree } from '../../components/folderTree';
 import Ikon from '../../components/Ikon';
 import Modal from '../../components/Modal';
 import PageHeader from '../../components/PageHeader';
@@ -21,27 +22,6 @@ import ScanStatusBadge from '../../components/ScanStatusBadge';
 import AppLayout from '../../layouts/AppLayout';
 
 const UploadInputId = 'unggah-berkas';
-
-function RowAction({ children, danger = false, ...props }) {
-    return (
-        <button type="button" className={`min-h-8 cursor-pointer text-isi font-medium hover:underline ${danger ? 'text-bahaya' : 'text-aksen-tua'}`} {...props}>
-            {children}
-        </button>
-    );
-}
-
-/**
- * Nama berkas dengan tautan ke halamannya; tanpa tautan bila isinya tidak boleh dibuka.
- */
-function FileName({ file, className = '' }) {
-    return file.url ? (
-        <Link href={file.url} className={`tautan font-medium break-all ${className}`}>
-            {file.name}
-        </Link>
-    ) : (
-        <span className={`font-medium break-all ${className}`}>{file.name}</span>
-    );
-}
 
 function ItemUpload({ roomUrl, item, maxSizeMb }) {
     return (
@@ -98,15 +78,24 @@ function RequestedItems({ items, isInFolder, roomUrl, maxSizeMb, onAction }) {
                             </div>
                         )}
                         <ReviewNotes item={item} />
+                        {item.evidence_link && (
+                            <p className="text-isi text-teks-2">
+                                Ditautkan ke{' '}
+                                <Link href={item.evidence_link.url} className="tautan font-medium break-words">
+                                    {item.evidence_link.folder}
+                                </Link>{' '}
+                                (versi {item.evidence_link.version_number}).
+                            </p>
+                        )}
                         {item.evidence_file && (
                             <p className="text-isi text-teks-2">
-                                Disalin ke 04 Bukti Unit:{' '}
+                                Salinan lama di folder bukti:{' '}
                                 <Link href={`/berkas/${item.evidence_file.id}`} className="tautan font-medium break-all">
                                     {item.evidence_file.name}
                                 </Link>
                             </p>
                         )}
-                        {item.evidence_copy_pending && <p className="text-isi text-peringatan">Salinan ke 04 tertunda. Sistem mencoba ulang secara otomatis.</p>}
+                        {item.evidence_link_pending && <p className="text-isi text-peringatan">Tautan ke 04 Bukti Unit tertunda. Sistem mencoba lagi secara otomatis.</p>}
                         {item.is_locked && <p className="text-isi text-teks-2">Dokumen sudah diterima SPI dan tidak bisa diganti.</p>}
                         {item.can_review && (
                             <Button size="sm" className="self-start" onClick={() => onAction('review', item)}>
@@ -123,36 +112,6 @@ function RequestedItems({ items, isInFolder, roomUrl, maxSizeMb, onAction }) {
                 ))}
             </ul>
         </section>
-    );
-}
-
-function FolderRow({ folder, roomUrl, onAction }) {
-    return (
-        <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-6 py-3.5 max-md:px-4">
-            <Link href={`${roomUrl}/folder/${folder.id}`} className="flex min-w-0 flex-1 items-center gap-2.5 text-isi font-medium text-aksen-tua hover:underline">
-                <Ikon name="folder" />
-                <span className="min-w-0 break-words">{folder.name}</span>
-                {folder.classification === 'rahasia' && <ClassificationBadge value={folder.classification} label={folder.classification_label} />}
-            </Link>
-            <span className="flex flex-wrap items-center gap-x-4">
-                <span className="text-ket text-teks-3">{folder.file_count} berkas</span>
-                {folder.can.rename && (
-                    <RowAction aria-label={`Ubah nama folder ${folder.name}`} onClick={() => onAction('rename-folder', folder)}>
-                        Ubah nama
-                    </RowAction>
-                )}
-                {folder.can.move && (
-                    <RowAction aria-label={`Pindahkan folder ${folder.name}`} onClick={() => onAction('move-folder', folder)}>
-                        Pindahkan
-                    </RowAction>
-                )}
-                {folder.can.archive && (
-                    <RowAction danger aria-label={`Hapus folder ${folder.name}`} onClick={() => onAction('delete-folder', folder)}>
-                        Hapus
-                    </RowAction>
-                )}
-            </span>
-        </li>
     );
 }
 
@@ -176,71 +135,17 @@ function FileRow({ file, onAction }) {
             </div>
             {item && <ReviewNotes item={item} />}
             <div className="flex flex-wrap gap-x-4 empty:hidden">
-                {item?.can_review && (
-                    <RowAction aria-label={`Periksa ${file.name}`} onClick={() => onAction('review', item)}>
-                        Periksa
-                    </RowAction>
-                )}
-                {item?.can_reopen && (
-                    <RowAction aria-label={`Buka lagi ${file.name}`} onClick={() => onAction('reopen', item)}>
-                        Buka lagi
-                    </RowAction>
-                )}
-                {file.can.tidy && (
-                    <>
-                        <RowAction aria-label={`Ubah nama ${file.name}`} onClick={() => onAction('rename-file', file)}>
-                            Ubah nama
-                        </RowAction>
-                        <RowAction aria-label={`Pindahkan ${file.name}`} onClick={() => onAction('move-file', file)}>
-                            Pindahkan
-                        </RowAction>
-                    </>
-                )}
-                {file.can.delete && (
-                    <RowAction danger aria-label={`Hapus ${file.name}`} onClick={() => onAction('delete-file', file)}>
-                        Hapus
-                    </RowAction>
-                )}
+                <RowActions
+                    actions={[
+                        item?.can_review && { label: 'Periksa', name: file.name, onClick: () => onAction('review', item) },
+                        item?.can_reopen && { label: 'Buka lagi', name: file.name, onClick: () => onAction('reopen', item) },
+                        file.can.tidy && { label: 'Ubah nama', name: file.name, onClick: () => onAction('rename-file', file) },
+                        file.can.tidy && { label: 'Pindahkan', name: file.name, onClick: () => onAction('move-file', file) },
+                        file.can.delete && { label: 'Hapus', name: file.name, danger: true, onClick: () => onAction('delete-file', file) },
+                    ]}
+                />
             </div>
         </li>
-    );
-}
-
-function DialogForm({ action, method, submitLabel, danger = false, onDone, children }) {
-    return (
-        <Form action={action} method={method} options={{ preserveScroll: true }} onSuccess={onDone} className="flex flex-col gap-4">
-            {({ errors, processing }) => (
-                <>
-                    {children}
-                    {Object.values(errors).length > 0 && <Alert>{Object.values(errors)[0]}</Alert>}
-                    <div className="flex flex-wrap gap-2">
-                        <Button type="submit" variant={danger ? 'danger-outline' : 'primary'} disabled={processing}>
-                            {submitLabel}
-                        </Button>
-                        <Button variant="secondary" onClick={onDone}>
-                            Batal
-                        </Button>
-                    </div>
-                </>
-            )}
-        </Form>
-    );
-}
-
-function MoveField({ name, targets }) {
-    return (
-        <Field label="Folder tujuan">
-            <Select name={name} defaultValue="">
-                <option value="" disabled>
-                    Pilih folder tujuan
-                </option>
-                {targets.map((target) => (
-                    <option key={target.id} value={target.id}>
-                        {target.path}
-                    </option>
-                ))}
-            </Select>
-        </Field>
     );
 }
 
@@ -442,7 +347,17 @@ export default function Ruang({ batch, room, isUnitView, items, folder, breadcru
                 ) : (
                     <ul className="divide-y divide-garis-dalam border-t border-garis-dalam">
                         {subfolders.map((subfolder) => (
-                            <FolderRow key={`folder-${subfolder.id}`} folder={subfolder} roomUrl={roomUrl} onAction={openDialog} />
+                            <FolderRow
+                                key={`folder-${subfolder.id}`}
+                                folder={subfolder}
+                                href={`${roomUrl}/folder/${subfolder.id}`}
+                                count={`${subfolder.file_count} berkas`}
+                                actions={[
+                                    subfolder.can.rename && { label: 'Ubah nama', name: `folder ${subfolder.name}`, onClick: () => openDialog('rename-folder', subfolder) },
+                                    subfolder.can.move && { label: 'Pindahkan', name: `folder ${subfolder.name}`, onClick: () => openDialog('move-folder', subfolder) },
+                                    subfolder.can.archive && { label: 'Hapus', name: `folder ${subfolder.name}`, danger: true, onClick: () => openDialog('delete-folder', subfolder) },
+                                ]}
+                            />
                         ))}
                         {files.map((file) => (
                             <FileRow key={file.id} file={file} onAction={openDialog} />

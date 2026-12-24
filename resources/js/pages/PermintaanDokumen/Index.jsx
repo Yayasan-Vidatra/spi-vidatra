@@ -1,12 +1,10 @@
 import { Head, Link } from '@inertiajs/react';
 import { buttonClass } from '../../components/Button';
 import Card from '../../components/Card';
-import DataTable, { CardRow } from '../../components/DataTable';
-import DueDate from '../../components/DueDate';
 import EmptyState from '../../components/EmptyState';
 import Ikon from '../../components/Ikon';
 import PageHeader from '../../components/PageHeader';
-import RequestProgress from '../../components/RequestProgress';
+import RequestBatchTable from '../../components/RequestBatchTable';
 import Tabs from '../../components/Tabs';
 import AppLayout from '../../layouts/AppLayout';
 
@@ -19,7 +17,6 @@ export default function Index({ tab, isUnitView, needsDivision, assignment, batc
         { key: 'aktif', label: 'Aktif', href: `/permintaan-dokumen${query && `?${query}`}` },
         { key: 'arsip', label: 'Arsip', href: `/permintaan-dokumen?tab=arsip${query && `&${query}`}` },
     ];
-    const units = (batch) => `${batch.completed_unit_count} dari ${batch.unit_count} unit selesai`;
     const emptyText = needsDivision
         ? 'Anda belum memegang bidang apa pun, jadi belum ada permintaan yang bisa ditampilkan. Hubungi Kepala SPI agar bidang Anda diatur.'
         : tab === 'arsip'
@@ -58,40 +55,7 @@ export default function Index({ tab, isUnitView, needsDivision, assignment, batc
                 {batches.length === 0 ? (
                     <EmptyState inset icon="dokumen" description={emptyText} />
                 ) : (
-                    <DataTable
-                        rows={batches}
-                        columns={[
-                            {
-                                header: 'Permintaan',
-                                width: '34%',
-                                rowHeader: true,
-                                cell: (batch) => (
-                                    <>
-                                        <Link href={batch.url} className="tautan break-words">
-                                            {batch.name}
-                                        </Link>
-                                        {batch.assignment_code && <div className="mt-0.5 text-ket font-normal break-words text-teks-3">{batch.assignment_code}</div>}
-                                    </>
-                                ),
-                            },
-                            { header: 'Tenggat', className: 'whitespace-nowrap', cell: (batch) => <DueDate date={batch.due_date} isPastDue={batch.is_past_due} status={batch.status} /> },
-                            { header: isUnitView ? 'Status' : 'Unit', className: 'text-teks-2', cell: (batch) => (isUnitView ? batch.status_label : units(batch)) },
-                            { header: 'Kemajuan', cell: (batch) => <RequestProgress progress={batch.progress} /> },
-                        ]}
-                        card={(batch) => (
-                            <CardRow
-                                href={batch.url}
-                                title={batch.name}
-                                meta={
-                                    <>
-                                        Tenggat <DueDate date={batch.due_date} isPastDue={batch.is_past_due} status={batch.status} /> · {isUnitView ? batch.status_label : units(batch)}
-                                    </>
-                                }
-                            >
-                                <RequestProgress progress={batch.progress} />
-                            </CardRow>
-                        )}
-                    />
+                    <RequestBatchTable batches={batches} isUnitView={isUnitView} />
                 )}
             </Card>
         </AppLayout>

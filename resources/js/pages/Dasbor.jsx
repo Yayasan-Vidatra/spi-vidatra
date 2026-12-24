@@ -329,7 +329,7 @@ function SharesReceived({ shares }) {
                                     {share.name} <span className="font-normal text-teks-2">({share.type})</span>
                                 </>
                             }
-                            meta={`Dari ${share.shared_by}${share.assignment_code ? ` · ${share.assignment_code}` : ''} · berlaku sampai ${share.expires_on}`}
+                            meta={`Dari ${share.shared_by}${share.assignment_code ? ` · ${share.assignment_code}` : ''} · berlaku sampai ${formatDate(share.expires_on)}`}
                             aside={<ClassificationBadge value={share.classification} label={share.classification_label} />}
                         />
                     </li>

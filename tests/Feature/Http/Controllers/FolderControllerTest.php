@@ -44,7 +44,7 @@ class FolderControllerTest extends TestCase
             'name' => 'KKA Kas',
         ]);
 
-        $response->assertRedirect(route('penugasan.show', $assignment));
+        $response->assertRedirect(route('penugasan.show', ['assignment' => $assignment, 'folder' => $standardFolder->id]));
         $folder = Folder::query()->where('name', 'KKA Kas')->sole();
         $this->assertSame($standardFolder->id, $folder->parent_id);
         $this->assertSame($assignment->id, $folder->assignment_id);
@@ -145,7 +145,7 @@ class FolderControllerTest extends TestCase
 
         $response = $this->actingAsVerified($auditor)->patch(route('penugasan.folder.update', [$assignment, $folder]), ['name' => 'KKA Baru']);
 
-        $response->assertRedirect(route('penugasan.show', $assignment));
+        $response->assertRedirect(route('penugasan.show', ['assignment' => $assignment, 'folder' => $standardFolder->id]));
         $this->assertSame('KKA Baru', $folder->fresh()->name);
         $this->assertAuditLogged(AuditAction::FolderRenamed, $folder, ['from' => 'KKA Lama', 'to' => 'KKA Baru']);
     }
@@ -168,7 +168,7 @@ class FolderControllerTest extends TestCase
 
         $response = $this->actingAsVerified($auditor)->patch(route('penugasan.folder.update', [$assignment, $folder]), ['parent_id' => $target->id]);
 
-        $response->assertRedirect(route('penugasan.show', $assignment));
+        $response->assertRedirect(route('penugasan.show', ['assignment' => $assignment, 'folder' => $standardFolder->id]));
         $this->assertSame($target->id, $folder->fresh()->parent_id);
         $this->assertAuditLogged(AuditAction::FolderMoved, $folder, ['from_parent_id' => $standardFolder->id, 'to_parent_id' => $target->id]);
     }

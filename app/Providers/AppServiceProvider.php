@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\ApprovalRequest;
 use App\Models\Assignment;
 use App\Models\File;
+use App\Models\FileLink;
 use App\Models\Folder;
 use App\Models\FollowUp;
 use App\Models\Holiday;
@@ -51,6 +52,7 @@ class AppServiceProvider extends ServiceProvider
             'penugasan' => Assignment::class,
             'folder' => Folder::class,
             'berkas' => File::class,
+            'tautan' => FileLink::class,
             'pengguna' => User::class,
             'berbagi' => Share::class,
             'pengajuan' => ApprovalRequest::class,

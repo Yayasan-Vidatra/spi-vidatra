@@ -1,4 +1,4 @@
-import { Form, Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import Alert from '../../components/Alert';
 import Badge from '../../components/Badge';
@@ -15,7 +15,7 @@ import ScanStatusBadge from '../../components/ScanStatusBadge';
 import SharePanel from '../../components/SharePanel';
 import AppLayout from '../../layouts/AppLayout';
 
-function Preview({ preview, file, currentVersion }) {
+function Preview({ preview, file, version }) {
     if (preview) {
         return preview.type === 'pdf' ? (
             <iframe src={preview.url} title={`Pratinjau ${file.name}`} className="h-[70vh] w-full rounded-kontrol border border-garis" />
@@ -26,10 +26,10 @@ function Preview({ preview, file, currentVersion }) {
 
     let message = 'Pratinjau hanya tersedia untuk PDF dan gambar. Unduh berkas untuk membukanya.';
 
-    if (currentVersion?.scan_status === 'menunggu') {
+    if (version?.scan_status === 'menunggu') {
         message = 'Berkas sedang menunggu pemindaian antivirus. Pratinjau dan unduhan tersedia setelah dinyatakan bersih.';
-    } else if (currentVersion?.scan_status === 'terinfeksi') {
-        message = 'Versi terkini terdeteksi mengandung virus dan dikarantina. Berkas ini tidak bisa dibuka atau diunduh.';
+    } else if (version?.scan_status === 'terinfeksi') {
+        message = 'Versi ini terdeteksi mengandung virus dan dikarantina. Berkas ini tidak bisa dibuka atau diunduh.';
     }
 
     return <EmptyState icon="dokumen" description={message} />;
@@ -202,8 +202,11 @@ function AccessHistory({ entries }) {
     );
 }
 
-export default function Show({ file, preview, versions, allowedLabels, accessHistory, sharing, can, deletionRequestPending }) {
+export default function Show({ file, preview, shownVersionId, linkedFrom, versions, allowedLabels, accessHistory, sharing, can, deletionRequestPending }) {
     const currentVersion = versions.find((version) => version.is_current);
+    // Tautan bukti membuka versi yang dipilih, yang bisa lebih lama dari versi terkini (US-52).
+    const shownVersion = versions.find((version) => version.id === shownVersionId) ?? currentVersion;
+    const showsOldVersion = Boolean(shownVersion && currentVersion && shownVersion.id !== currentVersion.id);
     const hasActions = can.delete || can.requestDeletion;
 
     return (
@@ -238,21 +241,36 @@ export default function Show({ file, preview, versions, allowedLabels, accessHis
                 </Alert>
             )}
 
+            {(linkedFrom || showsOldVersion) && (
+                <Alert tone="info" role="note" className="text-isi">
+                    {linkedFrom ? `Anda membuka versi ${shownVersion.number} yang ditautkan di ${linkedFrom}.` : `Anda membuka versi ${shownVersion.number}.`}
+                    {showsOldVersion && (
+                        <>
+                            {' '}
+                            Versi terkini adalah versi {currentVersion.number}.{' '}
+                            <Link href={`/berkas/${file.id}`} className="tautan font-medium">
+                                Buka versi terkini
+                            </Link>
+                        </>
+                    )}
+                </Alert>
+            )}
+
             <div className="flex flex-wrap items-start gap-6">
                 <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
                     <Card>
                         <CardHeader
-                            title="Pratinjau"
+                            title={showsOldVersion ? `Pratinjau versi ${shownVersion.number}` : 'Pratinjau'}
                             actions={
-                                currentVersion?.download_url && (
-                                    <a href={currentVersion.download_url} className={buttonClass({ size: 'sm' })}>
-                                        Unduh versi terkini
+                                shownVersion?.download_url && (
+                                    <a href={shownVersion.download_url} className={buttonClass({ size: 'sm' })}>
+                                        {showsOldVersion ? `Unduh versi ${shownVersion.number}` : 'Unduh versi terkini'}
                                     </a>
                                 )
                             }
                         />
                         <div className="px-6 pb-6 max-md:px-4 max-md:pb-4">
-                            <Preview preview={preview} file={file} currentVersion={currentVersion} />
+                            <Preview preview={preview} file={file} version={shownVersion} />
                         </div>
                     </Card>
 

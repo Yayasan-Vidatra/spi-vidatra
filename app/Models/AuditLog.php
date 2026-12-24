@@ -65,6 +65,7 @@ class AuditLog extends Model
             $subject instanceof Assignment => $subject->id,
             $subject instanceof RequestBatch, $subject instanceof FollowUp => $subject->assignment_id,
             $subject instanceof Folder => $subject->relatedAssignment()?->id,
+            $subject instanceof FileLink => $subject->folder->assignment_id,
             $subject instanceof File => self::assignmentIdOfFolder($subject->folder_id),
             $subject instanceof DocumentRequest => $subject->batch->assignment_id,
             $subject instanceof RequestItem => $subject->documentRequest?->batch->assignment_id,

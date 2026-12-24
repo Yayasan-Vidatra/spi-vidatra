@@ -65,6 +65,7 @@ enum AuditAction: string
     case FolderMoved = 'folder.dipindah';
     case FolderArchived = 'folder.diarsipkan';
     case FolderLabelChanged = 'folder.label_diubah';
+    case StandardFoldersRearranged = 'folder.susunan_diperbarui';
     case FileUploaded = 'berkas.diunggah';
     case FileVersionAdded = 'berkas.versi_baru';
     case FileImported = 'berkas.diimpor';
@@ -72,6 +73,10 @@ enum AuditAction: string
     case FileLabelChanged = 'berkas.label_diubah';
     case FileRenamed = 'berkas.diubah_nama';
     case FileMoved = 'berkas.dipindah';
+    case FileLinked = 'berkas.ditautkan';
+    case FileLinkUpdated = 'berkas.tautan_diperbarui';
+    case FileLinkRemoved = 'berkas.tautan_dilepas';
+    case EvidenceCopiesReplaced = 'berkas.salinan_diganti_tautan';
     case FileViewed = 'berkas.dibuka';
     case FileDownloaded = 'berkas.diunduh';
     case FileReadOnlyViewed = 'berkas.dibaca_baca_saja';
@@ -167,6 +172,7 @@ enum AuditAction: string
             self::FolderRenamed => 'Mengubah nama folder',
             self::FolderMoved => 'Memindah folder',
             self::FolderArchived => 'Mengarsipkan folder',
+            self::StandardFoldersRearranged => 'Menambah folder Daftar Keluaran Audit',
             self::FolderLabelChanged => 'Mengubah label folder',
             self::DocumentRequestCreated => 'Membuat permintaan dokumen',
             self::DocumentRequestExtended => 'Menambah isi permintaan dokumen',
@@ -194,6 +200,10 @@ enum AuditAction: string
             self::FileLabelChanged => 'Mengubah label',
             self::FileRenamed => 'Mengubah nama berkas',
             self::FileMoved => 'Memindahkan berkas',
+            self::FileLinked => 'Menautkan dokumen',
+            self::FileLinkUpdated => 'Memperbarui tautan dokumen',
+            self::FileLinkRemoved => 'Melepas tautan dokumen',
+            self::EvidenceCopiesReplaced => 'Mengganti penyalinan bukti dengan tautan',
             self::FileViewed => 'Membuka pratinjau',
             self::FileDownloaded => 'Mengunduh',
             self::FileReadOnlyViewed => 'Membaca (baca saja, ber-watermark)',

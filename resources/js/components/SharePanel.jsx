@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Alert from './Alert';
 import Button from './Button';
 import Field, { Checkbox, Input, Select } from './Field';
+import { formatDate } from './fileFormat';
 
 function ShareForm({ sharing, onDone }) {
     const { recipients } = sharing;
@@ -138,7 +139,7 @@ export default function SharePanel({ sharing, kartu = false }) {
                                 <span className="font-medium break-words">{share.recipient}</span>
                                 <span className="text-ket text-teks-3">
                                     {share.permission_label}
-                                    {share.allow_download && ' · boleh unduh'} · sampai {share.expires_on} · {share.status_label} · oleh {share.shared_by}
+                                    {share.allow_download && ' · boleh unduh'} · sampai {formatDate(share.expires_on)} · {share.status_label} · oleh {share.shared_by}
                                 </span>
                             </span>
                             {share.can_revoke && (

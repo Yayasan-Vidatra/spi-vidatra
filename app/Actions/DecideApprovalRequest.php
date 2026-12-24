@@ -107,12 +107,14 @@ class DecideApprovalRequest
             ApprovalType::UbahPengaturan => $this->settingChanges->refusal($approvalRequest->payload),
             ApprovalType::HapusPermanen => match (true) {
                 ! $subject->trashed() => 'Berkas sudah tidak di Tempat Sampah.',
+                $subject->links()->exists() => File::LinkedMessage,
                 ! $subject->isReadyForPurge() => 'Berkas belum 30 hari di Tempat Sampah.',
                 ! $this->folderAcceptsChanges($subject) => 'Folder berkas terkunci, terarsip, atau penugasannya ditutup.',
                 default => null,
             },
             ApprovalType::HapusBerkas => match (true) {
                 $subject->trashed() => 'Berkas sudah di Tempat Sampah.',
+                $subject->links()->exists() => File::LinkedMessage,
                 ! $this->folderAcceptsChanges($subject) => 'Folder berkas terkunci, terarsip, atau penugasannya ditutup.',
                 default => null,
             },

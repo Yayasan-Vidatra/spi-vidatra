@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Berkas di sebuah folder (US-09). Isi, ukuran, hash, dan status pindai ada per versi di FileVersion.
@@ -25,20 +26,39 @@ use Illuminate\Support\Str;
 class File extends Model
 {
     /**
-     * Relasi yang dimuat bersama berkas agar asal-usul salinan di "04 Bukti Unit" bisa ditampilkan tanpa N+1.
+     * Relasi yang dimuat bersama berkas agar asal-usul salinan lama di "04 Bukti Unit" bisa ditampilkan tanpa N+1.
      *
      * @var list<string>
      */
     public const array EvidenceSourceRelations = [
         'evidenceSource.documentRequest.batch.assignment',
         'evidenceSource.acceptedVersion.uploader:id,name',
+        'evidenceSource.evidenceVersion.uploader:id,name',
         'evidenceSource.reviewer:id,name',
     ];
+
+    public const string LinkedMessage = 'Dokumen ini ditautkan sebagai bukti di penugasan, sehingga tidak bisa dihapus.';
 
     /** @use HasFactory<FileFactory> */
     use HasFactory;
 
     use SoftDeletes;
+
+    /**
+     * Penjaga terakhir untuk semua jalur, ke Tempat Sampah maupun permanen: berkas yang ditautkan tidak pernah dihapus (US-52).
+     */
+    protected static function booted(): void
+    {
+        static::deleting(function (File $file): void {
+            // Berkasnya dikunci dulu, seperti saat ditautkan, lalu tautannya dibaca dengan kunci sehingga yang baru
+            // di-commit ikut terlihat.
+            File::withTrashed()->whereKey($file->id)->lockForUpdate()->value('id');
+
+            if ($file->links()->sharedLock()->exists()) {
+                throw ValidationException::withMessages(['file' => self::LinkedMessage]);
+            }
+        });
+    }
 
     /**
      * Get the attributes that should be cast.
@@ -78,13 +98,23 @@ class File extends Model
     }
 
     /**
-     * Slot permintaan yang versi diterimanya disalin menjadi berkas ini di "04 Bukti Unit" (US-17).
+     * Slot permintaan yang versi diterimanya disalin menjadi berkas ini di "04 Bukti Unit", sebelum bukti ditautkan (US-53).
      *
      * @return HasOne<RequestItem, $this>
      */
     public function evidenceSource(): HasOne
     {
         return $this->hasOne(RequestItem::class, 'evidence_file_id');
+    }
+
+    /**
+     * Tautan bukti ke versi mana pun dari berkas ini (US-51).
+     *
+     * @return HasMany<FileLink, $this>
+     */
+    public function links(): HasMany
+    {
+        return $this->hasMany(FileLink::class);
     }
 
     /**

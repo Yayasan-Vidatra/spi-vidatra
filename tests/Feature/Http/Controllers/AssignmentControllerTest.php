@@ -3,10 +3,12 @@
 namespace Tests\Feature\Http\Controllers;
 
 use App\Enums\AuditAction;
+use App\Enums\FolderPurpose;
 use App\Enums\RoleSlug;
 use App\Enums\ScanStatus;
 use App\Models\Assignment;
 use App\Models\AuditLog;
+use App\Models\DocumentRequest;
 use App\Models\File;
 use App\Models\Folder;
 use App\Models\FolderTemplate;
@@ -36,8 +38,9 @@ class AssignmentControllerTest extends TestCase
         '03 Kertas Kerja',
         '04 Bukti Unit',
         '05 Temuan dan Tanggapan',
-        '06 Laporan',
-        '07 Tindak Lanjut',
+        '06 Daftar Keluaran Audit',
+        '07 Laporan',
+        '08 Tindak Lanjut',
     ];
 
     /**
@@ -77,7 +80,7 @@ class AssignmentControllerTest extends TestCase
         $this->assertSame($headOfSpi->id, $assignment->created_by);
         $this->assertSame(self::StandardFolderNames, $assignment->folders()->orderBy('id')->pluck('name')->all());
         $this->assertSame(['internal'], $assignment->folders()->pluck('classification')->map->value->unique()->values()->all());
-        $this->assertSame(7, $assignment->folders()->whereNotNull('folder_template_id')->whereNull('parent_id')->count());
+        $this->assertSame(8, $assignment->folders()->whereNotNull('folder_template_id')->whereNull('parent_id')->count());
         $this->assertAuditLogged(AuditAction::AssignmentCreated, $assignment, ['code' => $assignment->code, 'unit' => 'SMP'], $headOfSpi);
     }
 
@@ -111,13 +114,13 @@ class AssignmentControllerTest extends TestCase
 
     public function test_standard_folders_follow_the_templates_stored_in_the_database(): void
     {
-        FolderTemplate::query()->where('sort_order', 7)->update(['name' => '07 Pemantauan Rekomendasi']);
+        FolderTemplate::query()->where('sort_order', 8)->update(['name' => '08 Pemantauan Rekomendasi']);
         $headOfSpi = $this->userWithRole(RoleSlug::KepalaSpi);
 
         $assignment = $this->createAssignmentAs($headOfSpi);
 
-        $this->assertTrue($assignment->folders()->where('name', '07 Pemantauan Rekomendasi')->exists());
-        $this->assertFalse($assignment->folders()->where('name', '07 Tindak Lanjut')->exists());
+        $this->assertTrue($assignment->folders()->where('name', '08 Pemantauan Rekomendasi')->exists());
+        $this->assertFalse($assignment->folders()->where('name', '08 Tindak Lanjut')->exists());
     }
 
     public function test_team_lead_becomes_a_member_and_the_assignment_is_logged(): void
@@ -421,7 +424,7 @@ class AssignmentControllerTest extends TestCase
             ->where('uploadRules.allowed_extensions', config('berkas.allowed_extensions')));
     }
 
-    public function test_room_selects_the_first_top_level_folder_by_default(): void
+    public function test_room_opens_on_the_list_of_folders_without_a_selection(): void
     {
         $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
         $assignment = Assignment::factory()->withAuditor($auditor)->create();
@@ -430,7 +433,12 @@ class AssignmentControllerTest extends TestCase
 
         $response = $this->actingAsVerified($auditor)->get(route('penugasan.show', $assignment));
 
-        $response->assertInertia(fn (Assert $page) => $page->where('selectedFolder.id', $planning->id));
+        $response->assertInertia(fn (Assert $page) => $page
+            ->where('tab', 'dokumen')
+            ->where('selectedFolder', null)
+            ->where('folders.0.id', $planning->id)
+            ->where('folders.0.description', 'Surat tugas, program kerja audit')
+            ->where('folders.0.file_count', 0));
     }
 
     public function test_room_does_not_select_a_confidential_folder_or_list_rahasia_files_for_auditor_without_access(): void
@@ -445,7 +453,11 @@ class AssignmentControllerTest extends TestCase
         $response = $this->actingAsVerified($auditor)->get(route('penugasan.show', ['assignment' => $assignment, 'folder' => $confidentialFolder->id]));
 
         $response->assertInertia(fn (Assert $page) => $page
-            ->where('selectedFolder.id', $folder->id)
+            ->where('selectedFolder', null)
+            ->has('folders', 1)
+            ->where('folders.0.id', $folder->id)
+            ->where('folders.0.file_count', 1));
+        $this->get(route('penugasan.show', ['assignment' => $assignment, 'folder' => $folder->id]))->assertInertia(fn (Assert $page) => $page
             ->has('selectedFolder.files', 1)
             ->where('selectedFolder.files.0.name', 'Umum.pdf'));
     }
@@ -457,11 +469,58 @@ class AssignmentControllerTest extends TestCase
         $folder = Folder::factory()->for($assignment)->locked()->create();
         File::factory()->for($folder)->withVersion()->create(['original_name' => 'Laporan Final.pdf']);
 
-        $response = $this->actingAsVerified($headOfSpi)->get(route('penugasan.show', $assignment));
+        $response = $this->actingAsVerified($headOfSpi)->get(route('penugasan.show', ['assignment' => $assignment, 'folder' => $folder->id]));
 
         $response->assertInertia(fn (Assert $page) => $page
             ->where('selectedFolder.can.upload', false)
             ->where('selectedFolder.is_locked', true)
             ->where('selectedFolder.files.0.name', 'Laporan Final.pdf'));
+    }
+
+    public function test_requests_of_the_assignment_show_the_same_rows_in_the_tab_in_folder_02_and_in_the_menu(): void
+    {
+        $auditor = $this->userWithRole(RoleSlug::AuditorSpi);
+        $assignment = Assignment::factory()->withAuditor($auditor)->create();
+        $requestsFolder = Folder::factory()->for($assignment)->forPurpose(FolderPurpose::PermintaanDokumen)->create();
+        File::factory()->for($requestsFolder)->withVersion()->create(['original_name' => 'Berkas lama.pdf']);
+        $open = DocumentRequest::factory()->forAssignment($assignment)->create()->batch;
+        $done = DocumentRequest::factory()->forAssignment($assignment)->completed()->create(['due_date' => '2026-01-05'])->batch;
+        DocumentRequest::factory()->create();
+        $menuRow = $this->actingAsVerified($auditor)->get(route('permintaan-dokumen.index', ['penugasan' => $assignment->id]))->inertiaProps('batches.0');
+
+        $this->get(route('penugasan.show', ['assignment' => $assignment, 'tab' => 'permintaan']))->assertInertia(fn (Assert $page) => $page
+            ->where('tab', 'permintaan')
+            ->has('requests', 2)
+            ->where('requests.0', $menuRow)
+            ->where('requests.0.id', $open->id)
+            ->where('requests.1.id', $done->id)
+            ->where('can.createRequest', true));
+        $this->get(route('penugasan.show', ['assignment' => $assignment, 'folder' => $requestsFolder->id]))->assertInertia(fn (Assert $page) => $page
+            ->where('tab', 'dokumen')
+            ->where('requestsFolderId', $requestsFolder->id)
+            ->where('requests.0', $menuRow)
+            ->where('requestCount', 2)
+            ->where('selectedFolder.files.0.name', 'Berkas lama.pdf'));
+        $this->get(route('penugasan.show', $assignment))->assertInertia(fn (Assert $page) => $page->where('requests', []));
+    }
+
+    public function test_tab_comes_from_the_address_and_an_unknown_one_opens_the_documents(): void
+    {
+        $assignment = Assignment::factory()->create();
+        $this->actingAsVerified($this->userWithRole(RoleSlug::DewanPengawas));
+
+        foreach (['tim' => 'tim', 'tindak-lanjut' => 'tindak-lanjut', 'lainnya' => 'dokumen'] as $query => $tab) {
+            $this->get(route('penugasan.show', ['assignment' => $assignment, 'tab' => $query]))
+                ->assertInertia(fn (Assert $page) => $page->where('tab', $tab)->where('can.createRequest', false));
+        }
+    }
+
+    public function test_requests_cannot_be_started_from_a_closed_assignment(): void
+    {
+        $assignment = Assignment::factory()->closed()->create();
+
+        $this->actingAsVerified($this->userWithRole(RoleSlug::KepalaSpi))
+            ->get(route('penugasan.show', ['assignment' => $assignment, 'tab' => 'permintaan']))
+            ->assertInertia(fn (Assert $page) => $page->where('can.createRequest', false));
     }
 }

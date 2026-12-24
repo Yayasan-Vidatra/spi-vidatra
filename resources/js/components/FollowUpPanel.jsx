@@ -4,6 +4,7 @@ import Badge from './Badge';
 import Button from './Button';
 import Card, { CardHeader, FormPanel } from './Card';
 import Field, { Input, Select, Textarea } from './Field';
+import { formatDate } from './fileFormat';
 
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Makassar' });
 
@@ -92,7 +93,7 @@ function CompleteForm({ assignmentId, followUp, onDone }) {
 
 function StatusBadge({ followUp }) {
     if (followUp.completed_on) {
-        return <Badge tone="sukses">Selesai {followUp.completed_on}</Badge>;
+        return <Badge tone="sukses">Selesai {formatDate(followUp.completed_on)}</Badge>;
     }
 
     if (followUp.is_overdue) {
@@ -139,7 +140,7 @@ export default function FollowUpPanel({ assignmentId, followUps, types, canManag
                                 <span className="flex min-w-0 flex-col gap-0.5">
                                     <span className="font-medium">{followUp.label}</span>
                                     <span className="text-ket text-teks-3">
-                                        {followUp.delivered_label} {followUp.delivered_on} · tenggat {followUp.due_on} ({followUp.term_label})
+                                        {followUp.delivered_label} {formatDate(followUp.delivered_on)} · tenggat {formatDate(followUp.due_on)} ({followUp.term_label})
                                     </span>
                                 </span>
                                 <StatusBadge followUp={followUp} />

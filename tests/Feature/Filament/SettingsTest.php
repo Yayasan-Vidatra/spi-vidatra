@@ -184,7 +184,7 @@ class SettingsTest extends TestCase
                 'templates' => $templates->reject(fn (array $template): bool => $template['id'] === $requestsTemplate->id)->values()->all(),
                 'reason' => 'Ringkas.',
             ])
-            ->assertHasFormErrors(['templates' => "Templat \"{$requestsTemplate->name}\" dipakai modul permintaan dokumen dan tidak bisa dihapus."]);
+            ->assertHasFormErrors(['templates' => "Templat \"{$requestsTemplate->name}\" dipakai aplikasi dan tidak bisa dihapus."]);
 
         $usedTemplate = Folder::factory()->standard()->create()->template;
 

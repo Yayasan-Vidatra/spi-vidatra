@@ -127,10 +127,9 @@ class RequestItemReopenControllerTest extends TestCase
         $this->assertSame(2, $accepted->version_number);
         $this->review(RequestItemStatus::Diterima);
         $this->assertRoomStatus(DocumentRequestStatus::Selesai);
-        $copy = $this->item()->evidenceFile;
-        $this->assertSame($this->evidenceFolder->id, $copy->folder_id);
-        $this->assertSame(1, $copy->versions()->count());
-        $this->assertStringContainsString("diterima {$this->auditor->name}", $this->item()->evidenceProvenance());
+        $link = $this->evidenceFolder->fileLinks()->sole();
+        $this->assertSame($accepted->id, $link->file_version_id);
+        $this->assertNull($link->newerAcceptedVersion());
 
         $this->reopen()->assertInertiaFlash('success', '"Laporan kas" dibuka lagi. Unit diberi tahu untuk memperbaikinya.');
         $item = $this->item();
@@ -138,7 +137,7 @@ class RequestItemReopenControllerTest extends TestCase
         $this->assertSame($accepted->id, $item->accepted_version_id);
         $this->assertNull($item->correction_due_date);
         $this->assertRoomStatus(DocumentRequestStatus::Terbuka);
-        $this->assertStringContainsString('dibuka lagi untuk diperbaiki', $item->evidenceProvenance());
+        $this->assertTrue($link->fresh()->isDocumentReopened());
         $this->assertAuditLogged(AuditAction::RequestItemReopened, $item, [
             'document_request_id' => $this->room->id,
             'unit' => 'SMP',
@@ -156,9 +155,11 @@ class RequestItemReopenControllerTest extends TestCase
         $this->review(RequestItemStatus::Diterima);
         $this->assertRoomStatus(DocumentRequestStatus::Selesai);
         $this->assertSame($corrected->id, $this->item()->accepted_version_id);
-        // Salinan di 04 mendapat versi baru; versi lamanya tetap ada.
-        $this->assertSame($copy->id, $this->item()->evidence_file_id);
-        $this->assertSame([1, 2], $copy->versions()->orderBy('version_number')->pluck('version_number')->all());
+        // Tautan di 04 tetap ke versi yang dulu diterima, dan auditor melihat ada versi yang lebih baru (US-52).
+        $link = $this->evidenceFolder->fileLinks()->sole();
+        $this->assertSame($accepted->id, $link->file_version_id);
+        $this->assertTrue($link->newerAcceptedVersion()->is($corrected));
+        $this->assertNull($this->item()->evidence_file_id);
         $this->assertSame(3, $this->item()->file->versions()->count());
         $this->artisan('log:verifikasi')->assertSuccessful();
     }

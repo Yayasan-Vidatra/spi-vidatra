@@ -2,6 +2,7 @@ import { Head, Link } from '@inertiajs/react';
 import Card from '../../components/Card';
 import ClassificationBadge from '../../components/ClassificationBadge';
 import EmptyState from '../../components/EmptyState';
+import { formatDate } from '../../components/fileFormat';
 import Ikon from '../../components/Ikon';
 import PageHeader from '../../components/PageHeader';
 import AppLayout from '../../layouts/AppLayout';
@@ -38,7 +39,7 @@ export default function Index({ shares }) {
                             </div>
                             <p className="text-ket text-teks-3">
                                 {share.assignment_code && `${share.assignment_code} · `}
-                                Hak {share.permission_label} · sampai {share.expires_on} · dibagikan {share.shared_by}
+                                Hak {share.permission_label} · sampai {formatDate(share.expires_on)} · dibagikan {share.shared_by}
                             </p>
                             {share.files.length > 0 && (
                                 <ul className="flex flex-col gap-1.5 border-l-2 border-garis-dalam pl-3">

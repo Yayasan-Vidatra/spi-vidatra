@@ -1117,7 +1117,7 @@ Tugas terjadwal:
 - `persetujuan:batalkan-kedaluwarsa` setiap jam: pengajuan H-09 yang tidak diputuskan dalam 7 hari dibatalkan, dicatat, dan pengajunya diberi tahu (US-22).
 - `berbagi:akhiri-kedaluwarsa` setiap hari pukul 00.05 WITA: share yang lewat tanggal kedaluwarsanya ditandai Kedaluwarsa dan dicatat di log audit (US-19). Akses sendiri sudah berhenti saat tanggalnya lewat; perintah ini bisa dijalankan manual.
 - `berkas:periksa-enkripsi` setiap 5 menit: berkas yang isinya belum mengikuti label lebih dari 10 menit (misalnya karena worker mati atau masih kode lama) dijadwalkan ulang, dicatat di log audit (`berkas.enkripsi_dijadwalkan_ulang`) dan log aplikasi (US-12). Jika peringatan ini sering muncul, periksa queue worker.
-- `permintaan:periksa-salinan` setiap 15 menit: salinan slot Diterima ke "04 Bukti Unit" yang tertahan dijadwalkan ulang (US-17).
+- `permintaan:susulkan-tautan` setiap 15 menit: dokumen Diterima yang belum bisa ditautkan ke "04 Bukti Unit" (misalnya karena foldernya terkunci atau diarsipkan) ditautkan begitu foldernya bisa menerima (US-53). Dokumen yang ditautkan tidak bisa dihapus lewat jalur mana pun selama tautannya ada.
 - `permintaan:kirim-pengingat` setiap hari pukul 07.00 WITA: pengingat tenggat H-3 (3 hari kerja) dan hari-H ke PIC unit, di aplikasi dan lewat surel (US-18, US-30).
 - `permintaan:eskalasi` dan `tindak-lanjut:eskalasi` pada hari kerja pukul 07.00 WITA: slot dan tindak lanjut yang melewati tenggat Piagam diteruskan ke Dewan Pengawas (F-21).
 - `cadangan:jalankan` setiap hari pukul 01.30 WITA dan `cadangan:uji-pulihkan` pada 1 Januari, April, Juli, dan Oktober pukul 03.00 WITA, keduanya di latar (bagian Cadangan).

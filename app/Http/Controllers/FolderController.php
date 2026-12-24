@@ -14,6 +14,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
 
 /**
  * Membuat, mengubah nama, memindahkan, dan mengubah label subfolder penugasan (US-07).
@@ -56,12 +57,16 @@ class FolderController extends Controller
             ]);
         });
 
-        return redirect()->route('penugasan.show', $assignment);
+        Inertia::flash('success', "Folder \"{$request->string('name')->trim()}\" dibuat.");
+
+        return $this->toFolder($assignment, $parent->id);
     }
 
     public function update(UpdateFolderRequest $request, Assignment $assignment, Folder $folder): RedirectResponse
     {
         $folder->setRelation('assignment', $assignment);
+        // Kembali ke daftar tempat folder itu tampil saat diubah.
+        $listedIn = $folder->parent_id;
 
         DB::transaction(function () use ($request, $assignment, $folder): void {
             if ($request->has('name')) {
@@ -77,7 +82,18 @@ class FolderController extends Controller
             }
         });
 
-        return redirect()->route('penugasan.show', $assignment);
+        Inertia::flash('success', match (true) {
+            $request->has('parent_id') => 'Folder dipindahkan.',
+            $request->has('classification') => 'Label folder diubah.',
+            default => 'Nama folder diubah.',
+        });
+
+        return $this->toFolder($assignment, $listedIn);
+    }
+
+    private function toFolder(Assignment $assignment, ?int $folderId): RedirectResponse
+    {
+        return redirect()->route('penugasan.show', ['assignment' => $assignment, ...($folderId === null ? [] : ['folder' => $folderId])]);
     }
 
     private function rename(Folder $folder, string $name): void

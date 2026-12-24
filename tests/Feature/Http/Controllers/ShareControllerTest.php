@@ -319,9 +319,10 @@ class ShareControllerTest extends TestCase
         Folder::factory()->for($assignment)->create();
         Share::factory()->of($shared)->toUser($recipient)->create();
 
-        $response = $this->actingAsVerified($recipient)->get(route('penugasan.show', $assignment));
+        $response = $this->actingAsVerified($recipient)->get(route('penugasan.show', ['assignment' => $assignment, 'folder' => $shared->id, 'tab' => 'tim']));
 
         $response->assertInertia(fn (Assert $page) => $page
+            ->where('tab', 'dokumen')
             ->has('folders', 1)
             ->where('folders.0.id', $shared->id)
             ->where('members', [])

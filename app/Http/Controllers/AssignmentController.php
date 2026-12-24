@@ -16,9 +16,11 @@ use App\Models\Assignment;
 use App\Models\AssignmentMember;
 use App\Models\Folder;
 use App\Models\FollowUp;
+use App\Models\RequestBatch;
 use App\Models\Unit;
 use App\Models\User;
 use App\Services\FolderFileList;
+use App\Services\RequestBatchRows;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -29,10 +31,21 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * H-04 Penugasan dan H-05 Ruang Penugasan (US-05 sampai US-08).
+ * H-04 Penugasan dan H-05 Ruang Penugasan (US-05 sampai US-08) dengan empat tab: Dokumen, Permintaan, Tim, dan Tindak Lanjut
+ * (US-54).
  */
 class AssignmentController extends Controller
 {
+    public const string DocumentTab = 'dokumen';
+
+    public const string RequestTab = 'permintaan';
+
+    public const string TeamTab = 'tim';
+
+    public const string FollowUpTab = 'tindak-lanjut';
+
+    private const array Tabs = [self::DocumentTab, self::RequestTab, self::TeamTab, self::FollowUpTab];
+
     public function index(Request $request): Response
     {
         Gate::authorize('viewAny', Assignment::class);
@@ -86,7 +99,7 @@ class AssignmentController extends Controller
         return redirect()->route('penugasan.show', $assignment);
     }
 
-    public function show(Request $request, Assignment $assignment, FolderFileList $folderFileList): Response
+    public function show(Request $request, Assignment $assignment, FolderFileList $folderFileList, RequestBatchRows $requestRows): Response
     {
         $user = $request->user();
         // Penerima share folder hanya melihat folder yang dibagikan, tanpa daftar auditor dan permintaan (US-19).
@@ -98,11 +111,16 @@ class AssignmentController extends Controller
         $canManageMembers = $user->can('manageMembers', $assignment);
         $activeFolders = $visibleFolders->reject->isArchived()->values();
 
-        // Daftar berkas folder yang dipilih (US-09); tanpa pilihan, folder teratas pertama.
-        $selectedFolder = $activeFolders->firstWhere('id', $request->integer('folder'))
-            ?? $activeFolders->firstWhere('parent_id', null);
+        // Penerima share hanya melihat folder yang dibagikan, tanpa tab lain.
+        $tab = $canViewDetails && in_array($request->query('tab'), self::Tabs, true) ? $request->query('tab') : self::DocumentTab;
+
+        // Folder yang dibuka (US-09); tanpa pilihan, atau bila foldernya tidak boleh dilihat, daftar folder teratas.
+        $selectedFolder = $tab === self::DocumentTab ? $activeFolders->firstWhere('id', $request->integer('folder')) : null;
+        $requestsFolder = $canViewDetails ? $activeFolders->first(fn (Folder $folder): bool => $folder->template?->purpose === FolderPurpose::PermintaanDokumen) : null;
+        $showsRequests = $tab === self::RequestTab || ($selectedFolder !== null && $selectedFolder->is($requestsFolder));
 
         return Inertia::render('Penugasan/Show', [
+            'tab' => $tab,
             'assignment' => [
                 'id' => $assignment->id,
                 'code' => $assignment->code,
@@ -117,8 +135,10 @@ class AssignmentController extends Controller
                 'reopen_request_pending' => $assignment->isClosed() && ApprovalRequest::isPendingFor(ApprovalType::BukaKunciPenugasan, $assignment),
                 'team_lead' => $assignment->teamLead?->name,
             ],
-            // Folder 02 tidak lagi memuat permintaan baru; H-05 menautkannya ke Permintaan Dokumen.
-            'requestsFolderId' => $canViewDetails ? $activeFolders->first(fn (Folder $folder): bool => $folder->template?->purpose === FolderPurpose::PermintaanDokumen)?->id : null,
+            'requestsFolderId' => $requestsFolder?->id,
+            // Permintaan terkait, dari data yang sama dengan menu Permintaan Dokumen (US-50).
+            'requests' => $showsRequests ? $requestRows->forAssignment($assignment, $user) : [],
+            'requestCount' => $canViewDetails ? RequestBatch::query()->where('assignment_id', $assignment->id)->visibleTo($user)->count() : 0,
             'folders' => $activeFolders->map(fn (Folder $folder): array => $this->folderData($folder, $user)),
             'selectedFolder' => $selectedFolder === null ? null : $folderFileList->forFolder($selectedFolder, $user),
             'uploadRules' => $folderFileList->uploadRules(),
@@ -158,6 +178,7 @@ class AssignmentController extends Controller
                 'reopen' => $user->can('reopen', $assignment),
                 'manageMembers' => $canManageMembers,
                 'viewDetails' => $canViewDetails,
+                'createRequest' => $canViewDetails && $user->can('create', RequestBatch::class) && RequestBatch::linkableAssignments($user)->contains($assignment),
             ],
         ]);
     }
@@ -200,7 +221,17 @@ class AssignmentController extends Controller
      */
     private function visibleFolders(Assignment $assignment, User $user): Collection
     {
-        $folders = $assignment->folders()->with('template')->orderBy('name')->get();
+        $canViewDetails = $user->can('view', $assignment);
+        $seesConfidential = $user->can('accessConfidential', $assignment);
+        $folders = $assignment->folders()
+            ->with('template')
+            ->withCount([
+                // Jumlah berkas Rahasia tidak diungkap kepada yang tidak bisa membukanya.
+                'files' => fn (Builder $files) => $files->unless($seesConfidential, fn (Builder $visible) => $visible->where('classification', '!=', Classification::Rahasia)),
+                'fileLinks' => fn (Builder $links) => $links->unless($canViewDetails, fn (Builder $hidden) => $hidden->whereRaw('1 = 0')),
+            ])
+            ->orderBy('name')
+            ->get();
         $foldersById = $folders->keyBy('id');
 
         foreach ($folders as $folder) {
@@ -226,6 +257,10 @@ class AssignmentController extends Controller
             'id' => $folder->id,
             'parent_id' => $folder->parent_id,
             'name' => $folder->name,
+            // Kegunaan folder baku, dari templatnya; dipakai di daftar folder dan saat foldernya kosong.
+            'description' => $folder->template?->description,
+            'file_count' => $folder->files_count,
+            'link_count' => $folder->file_links_count,
             'classification' => $folder->classification->value,
             'classification_label' => $folder->classification->label(),
             'is_protected' => $folder->isProtected(),

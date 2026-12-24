@@ -45,7 +45,7 @@ export default function Buat({ units, assignments, defaultAssignmentId, defaultU
                             <Input type="date" min={today} value={data.due_date} onChange={(event) => setData('due_date', event.target.value)} />
                             <DueDateWarning date={data.due_date} holidays={holidays} />
                         </Field>
-                        <Field label="Penugasan terkait (opsional)" hint="Dokumen yang diterima disalin ke 04 Bukti Unit." error={errors.assignment_id}>
+                        <Field label="Penugasan terkait (opsional)" hint="Dokumen yang diterima ditautkan ke 04 Bukti Unit." error={errors.assignment_id}>
                             <Select value={data.assignment_id} onChange={(event) => setData('assignment_id', event.target.value)}>
                                 <option value="">Tidak terkait penugasan</option>
                                 {assignments.map((assignment) => (

@@ -9,7 +9,7 @@ export default function Tabs({ items, active, onSelect, label, variant = 'segmen
     const itemClass = (isActive) =>
         isSegmented
             ? `flex h-9 cursor-pointer items-center rounded-tab px-3.5 text-isi whitespace-nowrap ${isActive ? 'bg-permukaan font-medium text-teks' : 'text-teks-2 hover:text-teks'}`
-            : `-mb-px mr-5 flex h-kontrol cursor-pointer items-center border-b-2 px-1 whitespace-nowrap ${isActive ? 'border-aksen text-teks' : 'border-transparent text-teks-2 hover:text-teks'}`;
+            : `-mb-px mr-5 flex max-md:mr-1.5 h-kontrol cursor-pointer items-center border-b-2 px-1 whitespace-nowrap ${isActive ? 'border-aksen text-teks' : 'border-transparent text-teks-2 hover:text-teks'}`;
     const containerClass = isSegmented
         ? 'inline-flex max-w-full gap-1 overflow-x-auto rounded-kontrol bg-netral-latar p-1'
         : 'flex gap-1 overflow-x-auto border-b border-garis text-isi font-medium';

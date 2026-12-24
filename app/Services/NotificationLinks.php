@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Http\Controllers\AssignmentController;
 use App\Models\Assignment;
 use App\Models\AuditLog;
 use App\Models\DocumentRequest;
@@ -39,7 +40,7 @@ class NotificationLinks
                     isset($notification->data['audit_log_page']) => $user->can('viewAny', AuditLog::class) ? route('log-audit.index') : null,
                     isset($notification->data['division_page']) => $user->can('manage', UnitDivision::class) ? route('bidang-pic.index') : null,
                     isset($notification->data['document_request_id']) => $this->requestUrl($user, $documentRequests->get($notification->data['document_request_id'])),
-                    default => $this->assignmentUrl($user, $assignments->get($notification->data['assignment_id'] ?? null)),
+                    default => $this->assignmentUrl($user, $assignments->get($notification->data['assignment_id'] ?? null), $notification->data),
                 },
             ])
             ->filter()
@@ -59,9 +60,22 @@ class NotificationLinks
         };
     }
 
-    private function assignmentUrl(User $user, ?Assignment $assignment): ?string
+    /**
+     * Langsung ke tab atau folder yang dibicarakan notifikasinya.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function assignmentUrl(User $user, ?Assignment $assignment, array $data): ?string
     {
-        return $assignment !== null && $user->can('view', $assignment) ? route('penugasan.show', $assignment) : null;
+        if ($assignment === null || $user->cannot('view', $assignment)) {
+            return null;
+        }
+
+        return route('penugasan.show', ['assignment' => $assignment, ...match (true) {
+            isset($data['follow_up_id']) => ['tab' => AssignmentController::FollowUpTab],
+            isset($data['folder_id']) => ['folder' => $data['folder_id']],
+            default => [],
+        }]);
     }
 
     private function requestUrl(User $user, ?DocumentRequest $documentRequest): ?string

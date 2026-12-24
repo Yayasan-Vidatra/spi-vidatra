@@ -9,6 +9,7 @@ use App\Services\AuditLogger;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
 
 /**
  * Mengarsipkan subfolder penugasan beserta seluruh isinya (US-07).
@@ -32,6 +33,8 @@ class FolderArchiveController extends Controller
             ]);
         });
 
-        return redirect()->route('penugasan.show', $assignment);
+        Inertia::flash('success', "Folder \"{$folder->name}\" beserta isinya diarsipkan.");
+
+        return redirect()->route('penugasan.show', ['assignment' => $assignment, ...($folder->parent_id === null ? [] : ['folder' => $folder->parent_id])]);
     }
 }

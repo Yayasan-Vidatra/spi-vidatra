@@ -36,7 +36,7 @@ class AssignmentMemberController extends Controller
             ]);
         });
 
-        return redirect()->route('penugasan.show', $assignment);
+        return redirect()->route('penugasan.show', ['assignment' => $assignment, 'tab' => AssignmentController::TeamTab]);
     }
 
     public function update(UpdateAssignmentMemberRequest $request, Assignment $assignment, AssignmentMember $member): RedirectResponse
@@ -56,7 +56,7 @@ class AssignmentMemberController extends Controller
             });
         }
 
-        return redirect()->route('penugasan.show', $assignment);
+        return redirect()->route('penugasan.show', ['assignment' => $assignment, 'tab' => AssignmentController::TeamTab]);
     }
 
     public function destroy(Assignment $assignment, AssignmentMember $member): RedirectResponse
@@ -79,6 +79,6 @@ class AssignmentMemberController extends Controller
             ]);
         });
 
-        return redirect()->route('penugasan.show', $assignment);
+        return redirect()->route('penugasan.show', ['assignment' => $assignment, 'tab' => AssignmentController::TeamTab]);
     }
 }

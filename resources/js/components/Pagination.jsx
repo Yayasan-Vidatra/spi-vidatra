@@ -4,9 +4,10 @@ import { Fragment } from 'react';
 const pageButton = 'flex h-10 items-center rounded-kontrol border px-3.5 text-isi';
 
 /**
- * Kaki tabel untuk hasil paginate() Laravel: posisi halaman di kiri, Sebelumnya, nomor halaman (≥768px), dan Berikutnya.
+ * Kaki tabel untuk hasil paginate() Laravel: posisi halaman di kiri, Sebelumnya, nomor halaman (≥768px), dan Berikutnya. Dengan
+ * `preserveState`, isian halaman seperti pilihan yang sudah dicentang tetap ada saat halamannya berganti.
  */
-export default function Pagination({ paginator, summary }) {
+export default function Pagination({ paginator, summary, preserveState = false }) {
     if (!paginator || paginator.last_page <= 1) {
         return null;
     }
@@ -20,6 +21,7 @@ export default function Pagination({ paginator, summary }) {
             <Link
                 href={link.url}
                 preserveScroll
+                preserveState={preserveState}
                 aria-current={link.active ? 'page' : undefined}
                 className={`${pageButton} ${extra} ${link.active ? 'border-aksen bg-aksen-tint font-medium text-aksen-tua' : 'border-garis-kontrol bg-permukaan text-teks hover:bg-netral-latar'}`}
             >

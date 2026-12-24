@@ -11,6 +11,7 @@ use App\Http\Requests\UpdateFileRequest;
 use App\Models\ApprovalRequest;
 use App\Models\AuditLog;
 use App\Models\File;
+use App\Models\FileLink;
 use App\Models\FileVersion;
 use App\Models\Folder;
 use App\Models\User;
@@ -52,7 +53,9 @@ class FileController extends Controller
         $folder = $file->folder;
         $file->loadMissing(File::EvidenceSourceRelations);
         $versions = $file->versions()->with(['uploader', 'restoredFrom'])->orderByDesc('version_number')->get();
-        $currentVersion = $versions->firstWhere('id', $file->current_version_id);
+        // Tautan bukti membuka versi yang dipilih, bukan yang terkini (US-52).
+        $shownVersion = $versions->firstWhere('id', $request->integer('versi')) ?? $versions->firstWhere('id', $file->current_version_id);
+        $link = $this->linkOpenedFrom($request, $file);
 
         return Inertia::render('Berkas/Show', [
             'file' => [
@@ -61,16 +64,18 @@ class FileController extends Controller
                 'classification' => $file->classification->value,
                 'classification_label' => $file->classification->label(),
                 'folder_path' => $this->folderPath($folder),
-                'folder_url' => $this->folderFileList->folderUrl($folder),
+                'folder_url' => $this->folderFileList->folderUrl($link->folder ?? $folder),
                 // Kode penugasan tidak ditampilkan ke unit.
                 'assignment_code' => $user->can('viewAny', File::class) ? $folder->relatedAssignment()?->code : null,
                 'is_locked' => $folder->is_locked || $folder->isArchived(),
                 'provenance' => $file->evidenceSource?->evidenceProvenance(),
             ],
-            'preview' => $currentVersion !== null && $user->can('preview', [$file, $currentVersion])
+            'shownVersionId' => $shownVersion?->id,
+            'linkedFrom' => $link === null ? null : "{$link->folder->assignment->code} / {$link->folder->name}",
+            'preview' => $shownVersion !== null && $user->can('preview', [$file, $shownVersion])
                 ? [
-                    'url' => route('berkas.versi.pratinjau', [$file, $currentVersion]),
-                    'type' => $currentVersion->mime_type === 'application/pdf' ? 'pdf' : 'image',
+                    'url' => route('berkas.versi.pratinjau', [$file, $shownVersion]),
+                    'type' => $shownVersion->mime_type === 'application/pdf' ? 'pdf' : 'image',
                 ]
                 : null,
             'versions' => $versions->map(fn (FileVersion $version): array => [
@@ -159,6 +164,16 @@ class FileController extends Controller
         Inertia::flash('success', "Berkas {$file->original_name} dipindah ke Tempat Sampah. ".($file->folder->isRequestFolder() ? 'Kepala SPI' : 'Kepala SPI atau Dewan Pengawas').' bisa memulihkannya.');
 
         return redirect()->to($this->folderFileList->folderUrl($file->folder));
+    }
+
+    /**
+     * Tautan bukti yang dipakai untuk membuka halaman ini, bila pengguna boleh melihatnya.
+     */
+    private function linkOpenedFrom(Request $request, File $file): ?FileLink
+    {
+        $link = $request->filled('tautan') ? $file->links()->with('folder.assignment')->find($request->integer('tautan')) : null;
+
+        return $link !== null && $request->user()->can('view', $link) ? $link : null;
     }
 
     private function folderPath(Folder $folder): string

@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Model;
 
 /**
  * Templat subfolder baku penugasan (Rancangan 9.1). Diisi FolderTemplateSeeder. `purpose` sengaja tidak
- * fillable: menandai subfolder yang dipakai modul permintaan dokumen (FolderPurpose).
+ * fillable: menandai subfolder yang dikenali aplikasi (FolderPurpose).
  */
 #[Fillable(['name', 'description', 'default_classification', 'sort_order'])]
 class FolderTemplate extends Model

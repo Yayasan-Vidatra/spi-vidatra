@@ -5,7 +5,7 @@ import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import Field, { Input, Textarea } from '../../components/Field';
-import { formatDateTime } from '../../components/fileFormat';
+import { formatDate, formatDateTime } from '../../components/fileFormat';
 import PageHeader from '../../components/PageHeader';
 import Tabs from '../../components/Tabs';
 import AppLayout from '../../layouts/AppLayout';
@@ -167,7 +167,7 @@ export default function Index({ requests, shares }) {
                                             {share.assignment_code && <Detail label="Penugasan">{share.assignment_code}</Detail>}
                                             <Detail label="Kepada">{share.recipient}</Detail>
                                             <Detail label="Hak">{share.permission_label}</Detail>
-                                            <Detail label="Sampai">{share.expires_on}</Detail>
+                                            <Detail label="Sampai">{formatDate(share.expires_on)}</Detail>
                                             <Detail label="Diajukan oleh">{share.shared_by}</Detail>
                                             <Detail label="Waktu pengajuan">{formatDateTime(share.requested_at)}</Detail>
                                         </dl>
