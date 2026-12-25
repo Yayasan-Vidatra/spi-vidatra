@@ -126,7 +126,7 @@ export default function Tautkan({ assignment, folder, items, units, filters, max
                 <Pagination paginator={items} preserveState />
             </Card>
 
-            <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-3 border-t border-garis bg-permukaan px-1 py-3 max-lg:bottom-nav-hp">
+            <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-3 border-t border-garis bg-permukaan px-1 py-3 max-lg:bottom-[calc(var(--spacing-nav-hp)+env(safe-area-inset-bottom))]">
                 {error && <Alert>{error}</Alert>}
                 <div className="flex flex-wrap items-center gap-3">
                     <Button disabled={selected.length === 0 || selected.length > maxItems || form.processing} onClick={submit}>

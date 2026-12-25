@@ -118,7 +118,7 @@ export default function FollowUpPanel({ assignmentId, followUps, types, canManag
                 actions={
                     canManage &&
                     open !== 'new' && (
-                        <Button variant="ghost" onClick={() => setOpen('new')}>
+                        <Button size="sm" onClick={() => setOpen('new')}>
                             Catat tindak lanjut
                         </Button>
                     )

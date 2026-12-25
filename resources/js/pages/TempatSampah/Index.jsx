@@ -1,127 +1,89 @@
-import { Form, Head } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { useState } from 'react';
-import Button from '../../components/Button';
-import Card from '../../components/Card';
+import { RowMenu } from '../../components/ActionMenu';
+import Badge from '../../components/Badge';
 import ClassificationBadge from '../../components/ClassificationBadge';
-import DataTable, { CardRow } from '../../components/DataTable';
 import EmptyState from '../../components/EmptyState';
 import Field, { Textarea } from '../../components/Field';
-import { formatDateTime } from '../../components/fileFormat';
+import { formatDay } from '../../components/fileFormat';
+import { ContentList, ContentRow, DialogForm, FileName } from '../../components/FolderContents';
 import Modal from '../../components/Modal';
 import PageHeader from '../../components/PageHeader';
 import Pagination from '../../components/Pagination';
+import { FileTile } from '../../components/Penanda';
+import Penjelasan from '../../components/Penjelasan';
 import AppLayout from '../../layouts/AppLayout';
 
-function TrashActions({ file }) {
-    const [isConfirmingPurge, setIsConfirmingPurge] = useState(false);
-    const close = () => setIsConfirmingPurge(false);
-
-    if (!file.can.restore && !file.can.forceDelete) {
-        return null;
-    }
-
+function TrashRow({ file, onPurge }) {
     return (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-            {file.can.restore && (
-                <Form action={`/tempat-sampah/${file.id}/pulihkan`} method="post">
-                    {({ processing }) => (
-                        <button type="submit" disabled={processing} className="tautan min-h-8 cursor-pointer text-isi font-medium">
-                            Pulihkan
-                        </button>
-                    )}
-                </Form>
-            )}
-            {file.can.forceDelete && file.can.purgeRequestPending && <span className="text-ket text-teks-2">Pengajuan hapus permanen menunggu persetujuan Dewan Pengawas</span>}
-            {file.can.forceDelete && !file.can.purgeRequestPending && (
+        <ContentRow
+            icon={<FileTile name={file.name} />}
+            title={<FileName file={{ name: file.name }} className="text-isi-besar" />}
+            meta={[file.assignment_code, file.folder, file.version_number && `v${file.version_number}`].filter(Boolean).join(' · ')}
+            badges={
                 <>
-                    <button type="button" onClick={() => setIsConfirmingPurge(true)} className="min-h-8 cursor-pointer text-isi font-medium text-bahaya hover:underline">
-                        Ajukan hapus permanen
-                    </button>
-                    <Modal open={isConfirmingPurge} onClose={close} title="Ajukan hapus permanen">
-                        <Form action={`/tempat-sampah/${file.id}`} method="delete" className="flex flex-col gap-4" onSuccess={close}>
-                            {({ errors, processing }) => (
-                                <>
-                                    <Field
-                                        label="Alasan hapus permanen (wajib). Isi dan semua versinya dihapus setelah disetujui Dewan Pengawas dan tidak bisa dikembalikan."
-                                        error={errors.reason}
-                                    >
-                                        <Textarea name="reason" rows={3} maxLength={500} />
-                                    </Field>
-                                    <div className="flex flex-wrap gap-2">
-                                        <Button type="submit" variant="danger-outline" disabled={processing}>
-                                            Kirim pengajuan
-                                        </Button>
-                                        <Button variant="secondary" onClick={close}>
-                                            Batal
-                                        </Button>
-                                    </div>
-                                </>
-                            )}
-                        </Form>
-                    </Modal>
+                    {file.classification === 'rahasia' && <ClassificationBadge value={file.classification} label={file.classification_label} />}
+                    {file.is_ready_for_purge ? <Badge tone="bahaya">Siap dihapus permanen</Badge> : <Badge>Bisa dihapus permanen mulai {formatDay(file.ready_for_purge_at)}</Badge>}
+                    {file.is_in_closed_assignment && <Badge>Penugasan ditutup</Badge>}
+                    {file.can.forceDelete && file.can.purgeRequestPending && <Badge tone="peringatan">Menunggu persetujuan hapus permanen</Badge>}
                 </>
-            )}
-        </div>
-    );
-}
-
-function DeletedInfo({ file }) {
-    return (
-        <>
-            Dihapus {file.deleted_by ? `oleh ${file.deleted_by} ` : ''}
-            {formatDateTime(file.deleted_at)} ·{' '}
-            {file.is_ready_for_purge ? <span className="font-medium text-bahaya">Siap dihapus permanen</span> : `siap dihapus permanen mulai ${formatDateTime(file.ready_for_purge_at)}`}
-            {file.is_in_closed_assignment && ' · penugasan ditutup'}
-        </>
-    );
-}
-
-const locationOf = (file) => `${file.assignment_code ? `${file.assignment_code} · ` : ''}${file.folder}`;
-
-function FileName({ file }) {
-    return (
-        <span className="flex flex-wrap items-center gap-2">
-            <span className="break-all">{file.name}</span>
-            <ClassificationBadge value={file.classification} label={file.classification_label} />
-            {file.version_number && <span className="text-ket font-normal text-teks-3">v{file.version_number}</span>}
-        </span>
+            }
+            source={file.deleted_by ?? '-'}
+            date={formatDay(file.deleted_at)}
+            menu={
+                <RowMenu
+                    name={file.name}
+                    actions={[
+                        file.can.restore && { label: 'Pulihkan', icon: 'pulihkan', onClick: () => router.post(`/tempat-sampah/${file.id}/pulihkan`) },
+                        file.can.forceDelete && !file.can.purgeRequestPending && { label: 'Ajukan hapus permanen', icon: 'sampah', danger: true, onClick: () => onPurge(file) },
+                    ]}
+                />
+            }
+        />
     );
 }
 
 export default function Index({ files, retentionDays }) {
+    const [purged, setPurged] = useState(null);
+    const close = () => setPurged(null);
+
     return (
         <AppLayout>
             <Head title="Tempat Sampah" />
-            <PageHeader
-                title="Tempat Sampah"
-                description={`Kepala SPI dan Dewan Pengawas bisa memulihkan berkas terhapus. Setelah ${retentionDays} hari berkas berstatus siap dihapus permanen dan baru saat itu Kepala SPI atau Dewan Pengawas bisa mengajukan hapus permanen, yang berlaku setelah disetujui anggota Dewan Pengawas lain; tidak ada penghapusan otomatis. Berkas dari penugasan yang ditutup tetap di sini sampai penugasan dibuka kembali.`}
-            />
+            <PageHeader title="Tempat Sampah" description="Berkas yang dihapus tersimpan di sini dan bisa dipulihkan Kepala SPI atau Dewan Pengawas. Tidak ada penghapusan otomatis." />
+            <Penjelasan title="Kapan berkas bisa dihapus permanen?">
+                <p>
+                    Setelah {retentionDays} hari berkas berstatus siap dihapus permanen. Baru saat itu Kepala SPI atau Dewan Pengawas bisa mengajukannya, dan penghapusan berlaku setelah disetujui
+                    anggota Dewan Pengawas lain.
+                </p>
+                <p>Berkas dari penugasan yang ditutup tetap di sini sampai penugasan dibuka kembali.</p>
+            </Penjelasan>
 
-            <Card>
-                {files.data.length === 0 ? (
-                    <EmptyState inset description="Tempat Sampah kosong." />
-                ) : (
-                    <DataTable
-                        density="sedang"
-                        rows={files.data}
-                        columns={[
-                            { header: 'Nama', width: '30%', rowHeader: true, cell: (file) => <FileName file={file} /> },
-                            { header: 'Lokasi', width: '22%', cell: locationOf },
-                            { header: 'Dihapus', width: '28%', className: 'text-ket text-teks-2', cell: (file) => <DeletedInfo file={file} /> },
-                            { header: 'Aksi', width: '20%', cell: (file) => <TrashActions file={file} /> },
-                        ]}
-                        card={(file) => (
-                            <CardRow title={<FileName file={file} />} meta={locationOf(file)}>
-                                <span className="text-ket text-teks-3">
-                                    <DeletedInfo file={file} />
-                                </span>
-                                <TrashActions file={file} />
-                            </CardRow>
-                        )}
-                    />
+            {files.data.length === 0 ? (
+                <EmptyState inset icon="sampah" description="Tempat Sampah kosong." />
+            ) : (
+                <div>
+                    <ContentList sourceLabel="Dihapus oleh" dateLabel="Dihapus">
+                        {files.data.map((file) => (
+                            <TrashRow key={file.id} file={file} onPurge={setPurged} />
+                        ))}
+                    </ContentList>
+                    <Pagination paginator={files} />
+                </div>
+            )}
+
+            <Modal open={purged !== null} onClose={close} title="Ajukan hapus permanen">
+                {purged && (
+                    <DialogForm action={`/tempat-sampah/${purged.id}`} method="delete" submitLabel="Kirim pengajuan" danger onDone={close}>
+                        <p className="text-isi leading-normal break-words text-teks-2">
+                            Isi {purged.name} dan semua versinya dihapus setelah disetujui Dewan Pengawas, dan tidak bisa dikembalikan.
+                        </p>
+                        <Field label="Alasan (wajib)">
+                            <Textarea name="reason" rows={3} maxLength={500} />
+                        </Field>
+                    </DialogForm>
                 )}
-                <Pagination paginator={files} />
-            </Card>
+            </Modal>
         </AppLayout>
     );
 }

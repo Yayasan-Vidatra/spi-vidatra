@@ -40,12 +40,17 @@ describe('DataTable', () => {
         expect(within(cards).getByRole('link', { name: /2026-02-SD-Audit Aset/ }).getAttribute('href')).toBe('/penugasan/2');
     });
 
-    it('tetap tabel dengan gulir mendatar bila scroll dipakai, tanpa kartu', () => {
-        const { container } = render(<DataTable columns={columns} rows={rows} card={() => null} scroll minWidth={820} />);
+    it('bergulir mendatar bila scroll dipakai, dengan kartu di HP hanya bila ada', () => {
+        const { container, rerender } = render(<DataTable columns={columns} rows={rows} scroll minWidth={820} />);
 
         expect(container.querySelector('[data-tampilan="kartu"]')).toBeNull();
+        expect(container.firstChild.className).not.toContain('max-md:hidden');
         expect(container.firstChild.className).toContain('overflow-x-auto');
         expect(screen.getByRole('table').parentElement.style.minWidth).toBe('820px');
+
+        rerender(<DataTable columns={columns} rows={rows} card={(row) => <CardRow title={row.code} />} scroll minWidth={820} />);
+        expect(container.querySelector('[data-tampilan="gulir"]').className).toContain('max-md:hidden');
+        expect(container.querySelector('[data-tampilan="kartu"]').children).toHaveLength(2);
     });
 
     it('tanpa render kartu, tabel tidak disembunyikan di HP', () => {

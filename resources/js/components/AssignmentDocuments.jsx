@@ -8,8 +8,8 @@ import Card from './Card';
 import ClassificationBadge from './ClassificationBadge';
 import Dropzone from './Dropzone';
 import EmptyState from './EmptyState';
-import EncryptionStatusBadge from './EncryptionStatusBadge';
 import Field, { Input, Select } from './Field';
+import { DeleteFileForm, FileEntryDetails, FileRow } from './FileEntries';
 import { formatBytes, formatDate, formatDateTime, formatDay } from './fileFormat';
 import { ContentList, ContentRow, DetailPanel, DialogForm, FileDetails, FileName, FolderRow, hasRoomForPanel, MoveField } from './FolderContents';
 import { descendantIds, folderTree } from './folderTree';
@@ -17,7 +17,6 @@ import Ikon from './Ikon';
 import Modal from './Modal';
 import { FileTile, UnitBadge } from './Penanda';
 import RequestBatchTable from './RequestBatchTable';
-import ScanStatusBadge from './ScanStatusBadge';
 import SharePanel from './SharePanel';
 
 const UploadInputId = 'unggah-berkas';
@@ -87,36 +86,6 @@ function LinkRow({ item: link, isSelected, onAction, onSelect }) {
     );
 }
 
-function FileRow({ item: file, isSelected, onAction, onSelect }) {
-    return (
-        <ContentRow
-            icon={<FileTile name={file.name} />}
-            title={<FileName file={{ ...file, url: `/berkas/${file.id}` }} className="text-isi-besar" />}
-            meta={`v${file.version_number} · ${formatBytes(file.size)}${file.provenance ? ` · ${file.provenance}` : ''}`}
-            badges={
-                <>
-                    {file.classification === 'rahasia' && <ClassificationBadge value={file.classification} label={file.classification_label} />}
-                    {file.scan_status !== 'bersih' && <ScanStatusBadge value={file.scan_status} label={file.scan_status_label} />}
-                    <EncryptionStatusBadge value={file.encryption_status} label={file.encryption_status_label} />
-                </>
-            }
-            source={file.uploader}
-            date={formatDay(file.uploaded_at)}
-            menu={
-                <RowMenu
-                    name={file.name}
-                    actions={[
-                        { label: 'Rincian', icon: 'dokumen', onClick: onSelect },
-                        file.can.delete && { label: 'Hapus', icon: 'sampah', danger: true, onClick: () => onAction('delete-file', file) },
-                    ]}
-                />
-            }
-            isSelected={isSelected}
-            onSelect={onSelect}
-        />
-    );
-}
-
 /**
  * Rincian dokumen unit atau berkas yang dipilih di daftar, dengan tindakan yang sama seperti menu barisnya.
  */
@@ -168,31 +137,7 @@ function EntryDetails({ entry, onAction }) {
         );
     }
 
-    return (
-        <FileDetails
-            file={item}
-            facts={[
-                ['Diunggah', `${item.uploader}, ${formatDateTime(item.uploaded_at)}`],
-                ['Asal', item.provenance],
-                ['Versi', `Versi ${item.version_number}`],
-                ['Ukuran', formatBytes(item.size)],
-                ['Label', item.classification_label],
-                ['Antivirus', item.scan_status_label],
-            ]}
-            actions={
-                <>
-                    <Link href={`/berkas/${item.id}`} className={buttonClass()}>
-                        Buka
-                    </Link>
-                    {item.can.delete && (
-                        <Button variant="danger-outline" aria-label={`Hapus ${item.name}`} onClick={() => onAction('delete-file', item)}>
-                            Hapus
-                        </Button>
-                    )}
-                </>
-            }
-        />
-    );
+    return <FileEntryDetails file={item} onAction={onAction} />;
 }
 
 /**
@@ -250,15 +195,7 @@ function ActionDialog({ dialog, folder, assignmentUrl, tree, onAction, onDone })
                 </DialogForm>
             ),
         }),
-        'delete-file': () => ({
-            title: 'Hapus berkas ini?',
-            body: (
-                <DialogForm action={`/berkas/${target.id}`} method="delete" submitLabel="Ya, hapus" danger onDone={onDone}>
-                    <p className="text-isi break-all text-teks-2">{target.name}</p>
-                    <p className="text-ket text-teks-3">Berkas masuk Tempat Sampah dan bisa dipulihkan Kepala SPI atau Dewan Pengawas.</p>
-                </DialogForm>
-            ),
-        }),
+        'delete-file': () => ({ title: 'Hapus berkas ini?', body: <DeleteFileForm file={target} onDone={onDone} /> }),
         'update-link': () => ({
             title: `Pakai versi ${target.newer_version_number}?`,
             body: (

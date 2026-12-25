@@ -28,7 +28,7 @@ export default function Login() {
             <section className="flex min-w-0 flex-[999_1_460px] flex-col gap-7">
                 <Logo besar />
                 <span className="self-start rounded-full bg-aksen-tint px-3 py-1 text-ket font-medium text-aksen-tua">Satuan Pengawasan Internal</span>
-                <h1 className="max-w-[620px] text-hero leading-[1.15] font-semibold tracking-judul max-lg:text-hero-tablet max-md:text-h1">
+                <h1 className="max-w-[620px] text-hero leading-[1.15] font-extrabold tracking-judul max-lg:text-hero-tablet max-md:text-h1">
                     Ruang kerja dokumen audit internal Yayasan Vidatra
                 </h1>
                 <p className="max-w-[560px] text-judul leading-[1.6] text-teks-2">
@@ -40,7 +40,7 @@ export default function Login() {
                             <span className="text-aksen">
                                 <Ikon name={feature.icon} size={22} />
                             </span>
-                            <span className="text-isi-besar font-semibold">{feature.title}</span>
+                            <span className="text-isi-besar font-bold">{feature.title}</span>
                             <span className="text-isi leading-normal text-teks-2">{feature.text}</span>
                         </div>
                     ))}
@@ -52,7 +52,7 @@ export default function Login() {
                 className="flex min-w-0 flex-[1_1_360px] flex-col gap-5 rounded-kartu border border-garis bg-permukaan p-8 md:max-w-kartu-sempit max-md:px-5 max-md:py-6"
             >
                 <div className="flex flex-col gap-1.5">
-                    <h2 id="judul-masuk" className="text-h2 font-semibold">
+                    <h2 id="judul-masuk" className="text-h2 font-bold">
                         Masuk
                     </h2>
                     <p className="text-isi leading-normal text-teks-2">Gunakan akun Google @vidatra.sch.id Anda.</p>
@@ -63,7 +63,7 @@ export default function Login() {
                 {/* Tautan biasa, bukan <Link>: alur OAuth harus berpindah halaman penuh ke Google. */}
                 <a
                     href="/auth/google/redirect"
-                    className="flex h-12 items-center justify-center gap-2.5 rounded-kontrol border border-garis-kontrol bg-permukaan text-isi-besar font-medium text-teks hover:bg-netral-latar"
+                    className="flex h-12 items-center justify-center gap-2.5 rounded-full border border-garis-kontrol bg-permukaan text-isi-besar font-semibold text-teks hover:bg-netral-latar"
                 >
                     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
                         <path fill="#4285F4" d="M22.5 12.3c0-.8-.1-1.5-.2-2.2H12v4.2h5.9c-.3 1.4-1 2.5-2.2 3.3v2.7h3.6c2-1.9 3.2-4.7 3.2-8z" />

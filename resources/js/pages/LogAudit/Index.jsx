@@ -1,12 +1,14 @@
 import { Form, Head, usePoll } from '@inertiajs/react';
-import { useEffect } from 'react';
-import Alert from '../../components/Alert';
+import { useEffect, useState } from 'react';
 import Button, { buttonClass } from '../../components/Button';
-import Card, { CardHeader } from '../../components/Card';
+import Card from '../../components/Card';
 import DataTable from '../../components/DataTable';
 import EmptyState from '../../components/EmptyState';
 import Field, { Input, Radio, Select, Textarea } from '../../components/Field';
 import { formatDateTime } from '../../components/fileFormat';
+import FilterForm from '../../components/FilterForm';
+import Ikon from '../../components/Ikon';
+import Modal from '../../components/Modal';
 import PageHeader from '../../components/PageHeader';
 import Pagination from '../../components/Pagination';
 import AppLayout from '../../layouts/AppLayout';
@@ -114,6 +116,11 @@ const propertyLabels = {
     moved_shares: 'Berbagi dipindah',
     moved_approval_requests: 'Pengajuan dipindah',
     revoked_confidential_shares: 'Berbagi Rahasia dicabut',
+    recipient: 'Penerima',
+    shareable: 'Yang dibagikan',
+    expires_on: 'Berlaku sampai',
+    permission: 'Hak',
+    allow_download: 'Boleh unduh',
 };
 
 const hashPattern = /^[0-9a-f]{40,}$/i;
@@ -210,10 +217,10 @@ function exportUrl(filters) {
 }
 
 function Filters({ filters, options }) {
+    const activeCount = Object.values(filters).filter((value) => value !== null && value !== undefined && value !== '').length;
+
     return (
-        <Form action="/log-audit" method="get" className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] items-end gap-3 border-b border-garis-dalam px-6 py-4 max-md:p-4">
-            {({ errors }) => (
-                <>
+        <FilterForm action="/log-audit" activeCount={activeCount} resetHref="/log-audit">
                     <Field kecil label="Pengguna">
                         <Select name="user_id" defaultValue={filters.user_id ?? ''}>
                             <option value="">Semua</option>
@@ -254,22 +261,33 @@ function Filters({ filters, options }) {
                     <Field kecil label="Sampai">
                         <Input type="date" name="to" defaultValue={filters.to ?? ''} />
                     </Field>
-                    <Button type="submit" variant="aksen-outline">
-                        Terapkan
-                    </Button>
-                    {Object.values(errors).length > 0 && <Alert className="col-span-full">{Object.values(errors)[0]}</Alert>}
-                </>
-            )}
-        </Form>
+        </FilterForm>
     );
 }
 
-function StatusCard({ title, children }) {
+const statusTones = {
+    sukses: { box: 'bg-sukses-latar', text: 'text-sukses' },
+    peringatan: { box: 'bg-peringatan-latar', text: 'text-peringatan' },
+    bahaya: { box: 'bg-bahaya-latar', text: 'text-bahaya' },
+};
+
+/**
+ * Satu keadaan log: kesimpulannya besar, buktinya di bawah, dan cara kerjanya terlipat.
+ */
+function StatusCard({ title, tone, summary, detail, about, children }) {
+    const { box, text } = statusTones[tone];
+
     return (
-        <Card padded className="text-isi leading-normal">
-            <CardHeader inset title={title} />
-            {children}
-        </Card>
+        <section aria-label={title} className={`flex min-w-0 flex-col gap-2 rounded-kartu p-5 text-isi leading-normal max-md:p-4 ${box}`}>
+            <h2 className={`text-ket font-semibold ${text}`}>{title}</h2>
+            <p className={`text-judul leading-snug font-bold break-words ${text}`}>{summary}</p>
+            {detail && <p className="break-words text-teks-2">{detail}</p>}
+            {children && <div className="flex flex-col items-start gap-3 pt-1.5">{children}</div>}
+            <details className="mt-auto pt-1 text-ket text-teks-2">
+                <summary className="w-fit cursor-pointer py-1 font-semibold">Cara kerjanya</summary>
+                <div className="flex flex-col gap-1.5 pt-1">{about}</div>
+            </details>
+        </section>
     );
 }
 
@@ -287,23 +305,24 @@ function Verification({ lastVerification, verificationRunning }) {
         return stop;
     }, [verificationRunning]);
 
+    const isBroken = lastVerification !== null && !lastVerification.is_valid;
+
     return (
-        <StatusCard title="Verifikasi rantai hash">
-            <p className="text-teks-2">Setiap baris menyimpan hash baris sebelumnya. Baris yang diubah, dihapus, atau disisipkan membuat rantai putus.</p>
-            {lastVerification && (
-                <p className={lastVerification.is_valid ? 'font-medium text-sukses' : 'font-medium text-bahaya'}>
-                    Terakhir {formatDateTime(lastVerification.occurred_at)} oleh {lastVerification.user}:{' '}
-                    {lastVerification.is_valid ? `utuh (${lastVerification.checked_rows} baris)` : `putus di baris ${lastVerification.broken_at_id}`}
-                </p>
-            )}
+        <StatusCard
+            title="Verifikasi rantai hash"
+            tone={lastVerification === null ? 'peringatan' : isBroken ? 'bahaya' : 'sukses'}
+            summary={lastVerification === null ? 'Belum pernah diverifikasi' : isBroken ? `Putus di baris ${lastVerification.broken_at_id}` : `Utuh (${lastVerification.checked_rows} baris)`}
+            detail={lastVerification && `Terakhir ${formatDateTime(lastVerification.occurred_at)} oleh ${lastVerification.user}.`}
+            about={<p>Setiap baris menyimpan hash baris sebelumnya. Baris yang diubah, dihapus, atau disisipkan membuat rantai putus.</p>}
+        >
             {verificationRunning ? (
-                <Alert tone="info" className="text-isi">
+                <p role="status" className="font-medium">
                     Sedang memverifikasi di antrean, dimulai {formatDateTime(verificationRunning.started_at)} oleh {verificationRunning.user}. Hasilnya tampil di sini setelah selesai.
-                </Alert>
+                </p>
             ) : (
                 <Form action="/log-audit/verifikasi" method="post">
                     {({ processing }) => (
-                        <Button type="submit" size="sm" disabled={processing}>
+                        <Button type="submit" size="sm" variant="secondary" disabled={processing}>
                             Verifikasi sekarang
                         </Button>
                     )}
@@ -314,60 +333,98 @@ function Verification({ lastVerification, verificationRunning }) {
 }
 
 function DailyCopy({ dailyCopy }) {
+    const { last } = dailyCopy;
+
     return (
-        <StatusCard title="Salinan harian ke luar server">
-            <p className="text-teks-2">
-                Pukul 00.15 WITA log hari sebelumnya disalin ke Shared Drive ({dailyCopy.drive_configured ? 'aktif' : 'belum dikonfigurasi'}) dan hash ujung rantai dikirim ke:{' '}
-                {dailyCopy.recipients.length > 0 ? dailyCopy.recipients.join(', ') : 'belum ada penerima'}.
-            </p>
-            <p className="text-teks-2">Perubahan penerima diajukan Super Admin dan disetujui Dewan Pengawas di H-09.</p>
-            {dailyCopy.last && (
-                <p className={dailyCopy.last.failed ? 'font-medium text-bahaya' : 'font-medium text-sukses'}>
-                    Terakhir {formatDateTime(dailyCopy.last.occurred_at)} untuk log {dailyCopy.last.date}:{' '}
-                    {dailyCopy.last.failed ? `bermasalah (${dailyCopy.last.problems.join(' ')})` : `berhasil, unggah ${dailyCopy.last.upload}`}
-                </p>
-            )}
-        </StatusCard>
+        <StatusCard
+            title="Salinan harian ke luar server"
+            tone={last === null ? 'peringatan' : last.failed ? 'bahaya' : 'sukses'}
+            summary={last === null ? 'Belum ada salinan' : last.failed ? `Bermasalah untuk log ${last.date}` : `Berhasil untuk log ${last.date}`}
+            detail={last && `${formatDateTime(last.occurred_at)}: ${last.failed ? last.problems.join(' ') : `unggah ${last.upload}`}.`}
+            about={
+                <>
+                    <p>
+                        Pukul 00.15 WITA log hari sebelumnya disalin ke Shared Drive ({dailyCopy.drive_configured ? 'aktif' : 'belum dikonfigurasi'}) dan hash ujung rantai dikirim ke:{' '}
+                        {dailyCopy.recipients.length > 0 ? dailyCopy.recipients.join(', ') : 'belum ada penerima'}.
+                    </p>
+                    <p>Perubahan penerima diajukan Super Admin dan disetujui Dewan Pengawas di Persetujuan.</p>
+                </>
+            }
+        />
     );
 }
 
 function GoogleReview({ googleReview }) {
+    const [isOpen, setIsOpen] = useState(false);
+    const close = () => setIsOpen(false);
+    const { last } = googleReview;
+
     return (
-        <StatusCard title="Tinjauan log admin Google">
-            <p className="text-teks-2">Tiap 3 bulan Dewan Pengawas meninjau log admin Google Workspace di Google Admin Console lalu mencatat hasilnya di sini.</p>
-            {googleReview.last ? (
-                <p>
-                    Terakhir {googleReview.last.reviewed_on} oleh {googleReview.last.user}: {googleReview.last.has_findings ? 'ada temuan' : 'tidak ada temuan'}. {googleReview.last.notes}
-                </p>
-            ) : (
-                <p>Belum ada catatan tinjauan.</p>
-            )}
-            {googleReview.is_overdue && (
-                <Alert tone="peringatan" className="text-isi">
-                    Tinjauan sudah lewat 3 bulan atau belum pernah dicatat.
-                </Alert>
-            )}
-            <Form action="/log-audit/tinjauan-google" method="post" className="flex flex-col gap-3 border-t border-garis-dalam pt-4" resetOnSuccess>
-                {({ errors, processing }) => (
-                    <>
-                        <Field kecil label="Tanggal tinjauan" error={errors.reviewed_on}>
-                            <Input type="date" name="reviewed_on" />
-                        </Field>
-                        <fieldset className="flex flex-wrap gap-x-5">
-                            <legend className="sr-only">Temuan</legend>
-                            <Radio name="has_findings" value="0" defaultChecked label="Tidak ada temuan" />
-                            <Radio name="has_findings" value="1" label="Ada temuan" />
-                        </fieldset>
-                        <Field kecil label="Catatan hasil tinjauan (wajib, tersimpan di log audit)" error={errors.notes}>
-                            <Textarea name="notes" rows={3} maxLength={2000} />
-                        </Field>
-                        <Button type="submit" size="sm" className="self-start" disabled={processing}>
-                            Catat hasil tinjauan
-                        </Button>
-                    </>
-                )}
-            </Form>
+        <StatusCard
+            title="Tinjauan log admin Google"
+            tone={googleReview.is_overdue ? 'peringatan' : last?.has_findings ? 'bahaya' : 'sukses'}
+            summary={googleReview.is_overdue ? 'Perlu ditinjau' : last.has_findings ? 'Ada temuan' : 'Tidak ada temuan'}
+            detail={last ? `Terakhir ${last.reviewed_on} oleh ${last.user}: ${last.has_findings ? 'ada temuan' : 'tidak ada temuan'}. ${last.notes}` : 'Belum ada catatan tinjauan.'}
+            about={<p>Tiap 3 bulan Dewan Pengawas meninjau log admin Google Workspace di Google Admin Console lalu mencatat hasilnya di sini.</p>}
+        >
+            <Button size="sm" variant="secondary" onClick={() => setIsOpen(true)}>
+                Catat hasil tinjauan
+            </Button>
+            <Modal open={isOpen} onClose={close} title="Catat hasil tinjauan">
+                <Form action="/log-audit/tinjauan-google" method="post" className="flex flex-col gap-4" onSuccess={close}>
+                    {({ errors, processing }) => (
+                        <>
+                            <Field label="Tanggal tinjauan" error={errors.reviewed_on}>
+                                <Input type="date" name="reviewed_on" />
+                            </Field>
+                            <fieldset className="flex flex-wrap gap-x-5">
+                                <legend className="sr-only">Temuan</legend>
+                                <Radio name="has_findings" value="0" defaultChecked label="Tidak ada temuan" />
+                                <Radio name="has_findings" value="1" label="Ada temuan" />
+                            </fieldset>
+                            <Field label="Catatan hasil tinjauan (wajib, tersimpan di log audit)" error={errors.notes}>
+                                <Textarea name="notes" rows={3} maxLength={2000} />
+                            </Field>
+                            <div className="flex flex-wrap gap-2">
+                                <Button type="submit" disabled={processing}>
+                                    Simpan
+                                </Button>
+                                <Button variant="secondary" onClick={close}>
+                                    Batal
+                                </Button>
+                            </div>
+                        </>
+                    )}
+                </Form>
+            </Modal>
         </StatusCard>
+    );
+}
+
+/**
+ * Satu baris log di HP.
+ */
+function LogCard({ log }) {
+    return (
+        <div className="flex flex-col gap-1.5 px-4 py-3.5 text-isi">
+            <span className="font-semibold break-words">{log.action_label}</span>
+            <span className="break-words">
+                <Subject subject={log.subject} />
+            </span>
+            <span className="text-ket text-teks-3">
+                {log.user}
+                {log.active_role && ` sebagai ${log.active_role}`} · {formatDateTime(log.occurred_at)}
+                {log.ip_address && ` · IP ${log.ip_address}`}
+            </span>
+            {Object.keys(log.properties ?? {}).some((key) => key !== 'active_role') && (
+                <details className="text-ket [overflow-wrap:anywhere]">
+                    <summary className="tautan w-fit cursor-pointer py-1 font-semibold">Rincian</summary>
+                    <div className="pt-1">
+                        <Properties properties={log.properties} values={log.property_values} />
+                    </div>
+                </details>
+            )}
+        </div>
     );
 }
 
@@ -384,23 +441,24 @@ export default function Index({ logs, filters, options, lastVerification, verifi
                 title="Log Audit"
                 description="Log hanya bisa ditambah; tidak ada yang bisa mengubah atau menghapusnya dari aplikasi."
                 actions={
-                    <a href={exportUrl(filters)} className={buttonClass({ variant: 'secondary', full: true })}>
+                    <a href={exportUrl(filters)} className={buttonClass({ variant: 'secondary' })}>
+                        <Ikon name="unduh" />
                         Ekspor CSV
                     </a>
                 }
             />
 
             {hasStatus && (
-                <section aria-label="Status log audit" className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] items-start gap-4 max-md:grid-cols-1">
+                <section aria-label="Status log audit" className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-4 max-md:grid-cols-1 max-md:gap-3">
                     {can.oversee && <Verification lastVerification={lastVerification} verificationRunning={verificationRunning} />}
                     {dailyCopy && <DailyCopy dailyCopy={dailyCopy} />}
                     {googleReview && <GoogleReview googleReview={googleReview} />}
                 </section>
             )}
 
-            <Card>
-                <Filters filters={filters} options={options} />
+            <Filters key={JSON.stringify(filters)} filters={filters} options={options} />
 
+            <Card className="overflow-hidden">
                 {logs.data.length === 0 ? (
                     <EmptyState inset description="Tidak ada log yang cocok." />
                 ) : (
@@ -410,15 +468,16 @@ export default function Index({ logs, filters, options, lastVerification, verifi
                         density="padat"
                         caption="Log audit"
                         rows={logs.data}
+                        card={(log) => <LogCard log={log} />}
                         columns={[
                             { header: 'Waktu', width: '13%', className: 'whitespace-nowrap', cell: (log) => formatDateTime(log.occurred_at) },
                             { header: 'Pengguna', width: '13%', cell: (log) => <Actor log={log} /> },
                             { header: 'Aksi', width: '16%', cell: (log) => log.action_label },
-                            { header: 'Objek', width: '29%', cell: (log) => <Subject subject={log.subject} /> },
+                            { header: 'Objek', width: '23%', cell: (log) => <Subject subject={log.subject} /> },
                             { header: 'IP', width: '9%', className: 'whitespace-nowrap', cell: (log) => log.ip_address ?? '-' },
                             {
                                 header: 'Rincian',
-                                width: '20%',
+                                width: '26%',
                                 className: '[overflow-wrap:anywhere]',
                                 cell: (log) => <Properties properties={log.properties} values={log.property_values} />,
                             },

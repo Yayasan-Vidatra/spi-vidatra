@@ -7,32 +7,32 @@
     <meta name="robots" content="noindex, nofollow">
     <title>{{ $message['title'] }} - Folder Kerja SPI</title>
     <link rel="icon" type="image/png" href="/images/logo-vidatra.png">
-    {{-- Tanpa @vite agar galat tetap tampil walau hasil build rusak; Inter dipakai bila manifest font terbaca. --}}
+    {{-- Tanpa @vite agar galat tetap tampil walau hasil build rusak; Plus Jakarta Sans dipakai bila manifest font terbaca. --}}
     {{ rescue(fn () => \Illuminate\Support\Facades\Vite::fonts(), '', false) }}
     {{-- Nilai dari token resources/css/app.css, ditulis ulang karena halaman ini tidak memuat CSS hasil build. --}}
     <style nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">
         * { box-sizing: border-box; }
-        body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: #f7f8fa; color: #111827; font-family: Inter, ui-sans-serif, system-ui, sans-serif; }
+        body { margin: 0; min-height: 100vh; display: flex; flex-direction: column; background: #e9effb; color: #14213d; font-family: 'Plus Jakarta Sans', 'Segoe UI', ui-sans-serif, system-ui, sans-serif; }
         a { text-decoration: none; }
         .wrap { width: 100%; max-width: 1200px; margin: 0 auto; padding-left: 32px; padding-right: 32px; }
-        header, footer { background: #fff; border-bottom: 1px solid #e5e7eb; }
-        footer { border-bottom: 0; border-top: 1px solid #e5e7eb; }
+        header, footer { background: #fff; border-bottom: 1px solid #dce4f3; }
+        footer { border-bottom: 0; border-top: 1px solid #dce4f3; }
         header .wrap { min-height: 64px; display: flex; align-items: center; }
-        .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; color: #111827; }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 15px; color: #14213d; }
         .brand img { width: 36px; height: 36px; object-fit: contain; }
         main { flex: 1; display: flex; flex-direction: column; align-items: center; padding-top: 64px; padding-bottom: 64px; }
-        .card { width: 100%; max-width: 440px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 32px; display: flex; flex-direction: column; gap: 20px; }
-        .icon { width: 48px; height: 48px; border-radius: 12px; background: #e8eefa; color: #003399; display: flex; align-items: center; justify-content: center; }
+        .card { width: 100%; max-width: 440px; background: #fff; border: 1px solid #dce4f3; border-radius: 20px; padding: 32px; display: flex; flex-direction: column; gap: 20px; }
+        .icon { width: 48px; height: 48px; border-radius: 12px; background: #dfe8fb; color: #003399; display: flex; align-items: center; justify-content: center; }
         .heading { display: flex; flex-direction: column; gap: 6px; }
-        .code { font-size: 13px; color: #6b7280; }
-        h1 { margin: 0; font-size: 22px; font-weight: 600; }
-        p { margin: 0; font-size: 14px; line-height: 1.5; color: #4b5563; }
+        .code { font-size: 13px; color: #51607a; }
+        h1 { margin: 0; font-size: 22px; font-weight: 700; }
+        p { margin: 0; font-size: 14px; line-height: 1.5; color: #3d4b66; }
         .actions { display: flex; flex-wrap: wrap; gap: 8px; }
-        .button { flex: 1; height: 44px; padding: 0 18px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500; }
+        .button { flex: 1; height: 44px; padding: 0 20px; border-radius: 999px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; }
         .primary { background: #003399; color: #fff; }
-        .primary:hover { background: #002a80; }
-        .secondary { border: 1px solid #d1d5db; color: #111827; background: #fff; }
-        footer .wrap { padding-top: 20px; padding-bottom: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; color: #6b7280; }
+        .primary:hover { background: #00266f; }
+        .secondary { border: 1px solid #b3c0da; color: #14213d; background: #fff; }
+        footer .wrap { padding-top: 20px; padding-bottom: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; font-size: 13px; color: #51607a; }
         @media (max-width: 1023px) { .wrap { padding-left: 24px; padding-right: 24px; } }
         @media (max-width: 767px) { .wrap { padding-left: 16px; padding-right: 16px; } .card { padding: 24px 20px; } }
     </style>

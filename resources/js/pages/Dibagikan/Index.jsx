@@ -1,11 +1,34 @@
 import { Head, Link } from '@inertiajs/react';
-import Card from '../../components/Card';
 import ClassificationBadge from '../../components/ClassificationBadge';
 import EmptyState from '../../components/EmptyState';
 import { formatDate } from '../../components/fileFormat';
-import Ikon from '../../components/Ikon';
+import { ContentList, ContentRow, FileName } from '../../components/FolderContents';
 import PageHeader from '../../components/PageHeader';
+import { FileTile, FolderIkon } from '../../components/Penanda';
 import AppLayout from '../../layouts/AppLayout';
+
+/**
+ * Berkas di dalam folder yang dibagikan, untuk penerima yang tidak bisa membuka foldernya.
+ */
+function SharedFiles({ files }) {
+    return (
+        <ul className="flex flex-col gap-1">
+            {files.map((file) => (
+                <li key={file.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-isi">
+                    <FileTile name={file.name} size="kecil" />
+                    {file.url ? (
+                        <Link href={file.url} className="min-w-0 font-semibold [overflow-wrap:anywhere] text-teks hover:text-aksen-tua hover:underline">
+                            {file.name}
+                        </Link>
+                    ) : (
+                        <span className="min-w-0 font-semibold [overflow-wrap:anywhere]">{file.name}</span>
+                    )}
+                    {file.note && <span className="text-ket text-teks-3">{file.note}</span>}
+                </li>
+            ))}
+        </ul>
+    );
+}
 
 /**
  * H-10 Dibagikan kepada Saya (US-19, US-21): folder dan berkas yang sedang dibagikan, sampai tanggal kedaluwarsanya.
@@ -18,51 +41,26 @@ export default function Index({ shares }) {
             <PageHeader title="Dibagikan kepada Saya" description="Akses berakhir otomatis setelah tanggal kedaluwarsa." />
 
             {shares.length === 0 ? (
-                <EmptyState icon="folder" description="Belum ada folder atau berkas yang dibagikan kepada Anda." />
+                <EmptyState inset icon="bagikan" description="Belum ada folder atau berkas yang dibagikan kepada Anda." />
             ) : (
-                <Card as="ul" className="divide-y divide-garis-dalam">
+                <ContentList sourceLabel="Dibagikan oleh" dateLabel="Sampai">
                     {shares.map((share) => (
-                        <li key={share.id} className="flex flex-col gap-2 px-6 py-4 text-isi max-md:px-4">
-                            <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-teks-3">
-                                    <Ikon name={share.type === 'folder' ? 'folder' : 'dokumen'} />
-                                </span>
-                                {share.url ? (
-                                    <Link href={share.url} className="tautan font-medium break-all">
-                                        {share.name}
-                                    </Link>
-                                ) : (
-                                    <span className="font-medium break-all">{share.name}</span>
-                                )}
-                                <span className="text-ket text-teks-3">{share.type === 'folder' ? 'Folder' : 'Berkas'}</span>
-                                <ClassificationBadge value={share.classification} label={share.classification_label} />
-                            </div>
-                            <p className="text-ket text-teks-3">
-                                {share.assignment_code && `${share.assignment_code} · `}
-                                Hak {share.permission_label} · sampai {formatDate(share.expires_on)} · dibagikan {share.shared_by}
-                            </p>
-                            {share.files.length > 0 && (
-                                <ul className="flex flex-col gap-1.5 border-l-2 border-garis-dalam pl-3">
-                                    {share.files.map((file) => (
-                                        <li key={file.id} className="flex flex-wrap items-center gap-x-2">
-                                            {file.url ? (
-                                                <Link href={file.url} className="tautan break-all">
-                                                    {file.name}
-                                                </Link>
-                                            ) : (
-                                                <span className="break-all">{file.name}</span>
-                                            )}
-                                            {file.note && <span className="text-ket text-teks-3">{file.note}</span>}
-                                        </li>
-                                    ))}
-                                </ul>
-                            )}
+                        <ContentRow
+                            key={share.id}
+                            icon={share.type === 'folder' ? <FolderIkon size={36} /> : <FileTile name={share.name} />}
+                            title={<FileName file={share} className="text-isi-besar" />}
+                            meta={[share.type === 'folder' ? 'Folder' : 'Berkas', `Hak ${share.permission_label}`, share.assignment_code].filter(Boolean).join(' · ')}
+                            badges={share.classification === 'rahasia' && <ClassificationBadge value={share.classification} label={share.classification_label} />}
+                            source={share.shared_by}
+                            date={formatDate(share.expires_on)}
+                        >
+                            {share.files.length > 0 && <SharedFiles files={share.files} />}
                             {share.type === 'folder' && share.url === null && share.files.length === 0 && (
                                 <p className="text-ket text-teks-3">Folder ini belum berisi berkas yang bisa dibaca.</p>
                             )}
-                        </li>
+                        </ContentRow>
                     ))}
-                </Card>
+                </ContentList>
             )}
         </AppLayout>
     );

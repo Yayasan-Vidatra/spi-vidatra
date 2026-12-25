@@ -1,10 +1,9 @@
 import { Head, useForm } from '@inertiajs/react';
-import Button from '../../components/Button';
-import Card from '../../components/Card';
 import DueDateWarning from '../../components/DueDateWarning';
 import Field, { Input, Select, Textarea } from '../../components/Field';
+import { FormFooter, FormSection } from '../../components/FormSection';
 import PageHeader from '../../components/PageHeader';
-import { initialContent, toPayload } from '../../components/requestContent';
+import { contentSummary, initialContent, toPayload } from '../../components/requestContent';
 import RequestContentFields from '../../components/RequestContentFields';
 import AppLayout from '../../layouts/AppLayout';
 
@@ -35,8 +34,8 @@ export default function Buat({ units, assignments, defaultAssignmentId, defaultU
                 description="Setiap unit mendapat ruangnya sendiri dengan satu folder per bidang. Pemegang bidang dan kepala unit diberi tahu."
             />
 
-            <Card padded className="max-w-[760px]">
-                <form onSubmit={submit} className="flex flex-col gap-5">
+            <form onSubmit={submit} className="flex max-w-[820px] flex-col gap-8">
+                <FormSection number={1} title="Permintaannya">
                     <Field label="Nama permintaan" error={errors.name}>
                         <Input value={data.name} maxLength={150} placeholder="Laporan keuangan semester 1" onChange={(event) => setData('name', event.target.value)} />
                     </Field>
@@ -45,7 +44,7 @@ export default function Buat({ units, assignments, defaultAssignmentId, defaultU
                             <Input type="date" min={today} value={data.due_date} onChange={(event) => setData('due_date', event.target.value)} />
                             <DueDateWarning date={data.due_date} holidays={holidays} />
                         </Field>
-                        <Field label="Penugasan terkait (opsional)" hint="Dokumen yang diterima ditautkan ke 04 Bukti Unit." error={errors.assignment_id}>
+                        <Field label="Penugasan terkait (opsional)" hint="Dokumen yang diterima masuk ke 04 Bukti Unit." error={errors.assignment_id}>
                             <Select value={data.assignment_id} onChange={(event) => setData('assignment_id', event.target.value)}>
                                 <option value="">Tidak terkait penugasan</option>
                                 {assignments.map((assignment) => (
@@ -59,21 +58,20 @@ export default function Buat({ units, assignments, defaultAssignmentId, defaultU
                     <Field label="Keterangan (opsional)" error={errors.description}>
                         <Textarea value={data.description} rows={2} maxLength={1000} onChange={(event) => setData('description', event.target.value)} />
                     </Field>
+                </FormSection>
 
-                    <RequestContentFields
-                        units={units}
-                        formatGroups={formatGroups}
-                        maxItems={maxItems}
-                        content={data.content}
-                        onChange={(changes) => setData((current) => ({ ...current, content: { ...current.content, ...changes } }))}
-                        errors={errors}
-                    />
+                <RequestContentFields
+                    firstNumber={2}
+                    units={units}
+                    formatGroups={formatGroups}
+                    maxItems={maxItems}
+                    content={data.content}
+                    onChange={(changes) => setData((current) => ({ ...current, content: { ...current.content, ...changes } }))}
+                    errors={errors}
+                />
 
-                    <Button type="submit" full className="self-start" disabled={processing}>
-                        Buat permintaan
-                    </Button>
-                </form>
-            </Card>
+                <FormFooter submitLabel="Buat permintaan" cancelHref="/permintaan-dokumen" processing={processing} summary={contentSummary(data.content)} />
+            </form>
         </AppLayout>
     );
 }

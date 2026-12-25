@@ -1,12 +1,14 @@
 import { Form, Head } from '@inertiajs/react';
 import { useState } from 'react';
 import Alert from '../../components/Alert';
+import { Person } from '../../components/Avatar';
 import Badge from '../../components/Badge';
 import Button from '../../components/Button';
 import EmptyState from '../../components/EmptyState';
 import Field, { Input, Textarea } from '../../components/Field';
 import { formatDate, formatDateTime } from '../../components/fileFormat';
 import PageHeader from '../../components/PageHeader';
+import Penjelasan from '../../components/Penjelasan';
 import Tabs from '../../components/Tabs';
 import AppLayout from '../../layouts/AppLayout';
 
@@ -20,7 +22,7 @@ function DecisionForm({ action, needsSubstituteReason }) {
         >
             {({ errors, processing }) => (
                 <>
-                    <h3 className="text-isi-besar font-semibold">Keputusan Anda</h3>
+                    <h3 className="text-judul font-bold">Keputusan Anda</h3>
                     <Field label="Kode 6 digit dari aplikasi autentikator" error={errors.code}>
                         <Input kode="sedang" name="code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} placeholder="000000" />
                     </Field>
@@ -57,7 +59,7 @@ function Detail({ label, wide = false, children }) {
     return (
         <div className={wide ? 'col-span-full' : ''}>
             <dt className="text-ket text-teks-3">{label}</dt>
-            <dd className="mt-1 break-words">{children}</dd>
+            <dd className="mt-1 font-medium break-words">{children}</dd>
         </div>
     );
 }
@@ -73,7 +75,7 @@ function ApprovalCard({ badge, expiresAt, title, details, decision }) {
                     {badge}
                     {expiresAt && <span className="text-ket text-peringatan">Batal otomatis {formatDateTime(expiresAt)}</span>}
                 </div>
-                <h2 className="text-[19px] font-semibold break-words">{title}</h2>
+                <h2 className="text-h2 leading-snug font-bold break-words">{title}</h2>
                 {details}
             </div>
             {decision}
@@ -94,11 +96,18 @@ export default function Index({ requests, shares }) {
             <Head title="Persetujuan" />
             <PageHeader
                 title="Persetujuan"
-                description="Pengajuan diputuskan Ketua Dewan Pengawas. Anggota lain memutuskan sebagai pengganti bila Ketua berhalangan (dengan alasan, Ketua diberi tahu), atau tanpa alasan pengganti bila pengajuannya dari Ketua atau atas akun Ketua. Pengaju dan pemilik akun yang diajukan tidak bisa memutuskan. Pengajuan batal bila tidak diputuskan dalam 7 hari; berbagi batal pada tanggal kedaluwarsanya."
+                description="Pengajuan diputuskan Ketua Dewan Pengawas, dengan kode dari aplikasi autentikator."
             />
+            <Penjelasan title="Siapa yang memutuskan, dan sampai kapan?">
+                <p>
+                    Anggota lain memutuskan sebagai pengganti bila Ketua berhalangan (dengan alasan, Ketua diberi tahu), atau tanpa alasan pengganti bila pengajuannya dari Ketua atau atas akun
+                    Ketua. Pengaju dan pemilik akun yang diajukan tidak bisa memutuskan.
+                </p>
+                <p>Pengajuan batal bila tidak diputuskan dalam 7 hari; berbagi batal pada tanggal kedaluwarsanya.</p>
+            </Penjelasan>
 
             {isEmpty ? (
-                <EmptyState description="Tidak ada pengajuan yang menunggu." />
+                <EmptyState inset description="Tidak ada pengajuan yang menunggu." />
             ) : (
                 <>
                     <Tabs
@@ -120,7 +129,7 @@ export default function Index({ requests, shares }) {
                                 <ApprovalCard
                                     key={request.id}
                                     badge={
-                                        <Badge tone="aksen" className="font-medium">
+                                        <Badge tone="aksen" size="md">
                                             {request.type_label}
                                         </Badge>
                                     }
@@ -129,7 +138,9 @@ export default function Index({ requests, shares }) {
                                     details={
                                         <>
                                             <dl className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-x-6 gap-y-3.5 text-isi">
-                                                <Detail label="Diajukan oleh">{request.requested_by}</Detail>
+                                                <Detail label="Diajukan oleh">
+                                                    <Person name={request.requested_by} />
+                                                </Detail>
                                                 <Detail label="Waktu pengajuan">{formatDateTime(request.requested_at)}</Detail>
                                                 <Detail label="Alasan" wide>
                                                     {request.reason}
@@ -168,7 +179,9 @@ export default function Index({ requests, shares }) {
                                             <Detail label="Kepada">{share.recipient}</Detail>
                                             <Detail label="Hak">{share.permission_label}</Detail>
                                             <Detail label="Sampai">{formatDate(share.expires_on)}</Detail>
-                                            <Detail label="Diajukan oleh">{share.shared_by}</Detail>
+                                            <Detail label="Diajukan oleh">
+                                                <Person name={share.shared_by} />
+                                            </Detail>
                                             <Detail label="Waktu pengajuan">{formatDateTime(share.requested_at)}</Detail>
                                         </dl>
                                     }

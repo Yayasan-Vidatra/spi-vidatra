@@ -2,8 +2,8 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import Alert from '../../components/Alert';
 import AssignmentDocuments, { pickFiles, trailOf } from '../../components/AssignmentDocuments';
+import Avatar from '../../components/Avatar';
 import Badge from '../../components/Badge';
-import { initialsOf } from '../../components/BilahAtas';
 import Button, { buttonClass } from '../../components/Button';
 import Card, { CardHeader } from '../../components/Card';
 import ClassificationBadge from '../../components/ClassificationBadge';
@@ -96,7 +96,7 @@ function MemberPanel({ assignment, members, availableAuditors, canManage }) {
                 <ul className="flex flex-col gap-4">
                     {members.map((member) => (
                         <li key={member.id} className="flex gap-3 text-isi">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-aksen-tint text-ket font-semibold text-aksen-tua">{initialsOf(member.name)}</span>
+                            <Avatar name={member.name} />
                             <span className="flex min-w-0 flex-col gap-0.5">
                                 <span className="font-medium break-words">
                                     {member.name}

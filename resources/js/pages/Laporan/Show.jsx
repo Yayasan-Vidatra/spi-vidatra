@@ -1,7 +1,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { useId } from 'react';
 import Alert from '../../components/Alert';
-import { initialsOf } from '../../components/BilahAtas';
+import Avatar from '../../components/Avatar';
 import { buttonClass } from '../../components/Button';
 import Card from '../../components/Card';
 import ClassificationBadge from '../../components/ClassificationBadge';
@@ -156,9 +156,7 @@ function CompactSection({ section }) {
                         <ul className="flex flex-col gap-3.5">
                             {table.rows.map((cells, row) => (
                                 <li key={row} className="flex items-start gap-3">
-                                    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-aksen-tint text-ket font-bold text-aksen-tua">
-                                        {initialsOf(cells[0].text)}
-                                    </span>
+                                    <Avatar name={cells[0].text} />
                                     <span className="flex min-w-0 flex-col gap-0.5">
                                         <span className="font-semibold">
                                             <Cell cell={cells[0]} />

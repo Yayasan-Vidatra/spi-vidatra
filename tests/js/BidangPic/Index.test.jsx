@@ -1,9 +1,12 @@
+import { router } from '@inertiajs/react';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Index from '../../../resources/js/pages/BidangPic/Index';
 
 vi.mock('@inertiajs/react', () => ({
     Head: () => null,
+    router: { patch: vi.fn() },
+    Link: ({ children, href }) => <a href={href}>{children}</a>,
     Form: ({ children, action, method }) => <form data-action={`${method} ${action}`}>{typeof children === 'function' ? children({ errors: {}, processing: false }) : children}</form>,
 }));
 vi.mock('../../../resources/js/layouts/AppLayout', () => ({ default: ({ children }) => <main>{children}</main> }));
@@ -25,6 +28,7 @@ function unitWith(attributes = {}) {
     };
 }
 
+const openMenu = (name) => fireEvent.click(screen.getByRole('button', { name: `Tindakan untuk ${name}` }));
 const rowOf = (name) => screen.getByRole('heading', { name }).closest('li');
 
 describe('Bidang PIC', () => {
@@ -40,15 +44,28 @@ describe('Bidang PIC', () => {
     it('bidang kepala unit tidak punya tombol Nonaktifkan dan Hapus, bidang berpemegang tidak punya tombol Hapus', () => {
         render(<Index units={[unitWith()]} />);
 
-        expect(within(rowOf('Kepala Sekolah')).queryByRole('button', { name: 'Nonaktifkan' })).toBeNull();
-        expect(within(rowOf('Kepala Sekolah')).queryByRole('button', { name: 'Hapus' })).toBeNull();
-        expect(within(rowOf('Sarpras')).queryByRole('button', { name: 'Hapus' })).toBeNull();
+        openMenu('Kepala Sekolah');
+        expect(within(rowOf('Kepala Sekolah')).getByRole('button', { name: 'Ganti nama Kepala Sekolah' })).toBeTruthy();
+        expect(within(rowOf('Kepala Sekolah')).queryByRole('button', { name: /Nonaktifkan|Hapus/ })).toBeNull();
+        openMenu('Sarpras');
+        expect(within(rowOf('Sarpras')).getByRole('button', { name: 'Nonaktifkan Sarpras' })).toBeTruthy();
+        expect(within(rowOf('Sarpras')).queryByRole('button', { name: /Hapus/ })).toBeNull();
+    });
+
+    it('bidang nonaktif bisa diaktifkan lagi dari menunya', () => {
+        render(<Index units={[unitWith({ divisions: [{ id: 11, name: 'Sarpras', is_head: false, is_active: false, holders: [] }] })]} />);
+
+        openMenu('Sarpras');
+        fireEvent.click(screen.getByRole('button', { name: 'Aktifkan Sarpras' }));
+
+        expect(router.patch.mock.calls[0].slice(0, 2)).toEqual(['/bidang-pic/11', { is_active: true }]);
     });
 
     it('konfirmasi menonaktifkan menyebut jumlah pemegang', () => {
         render(<Index units={[unitWith()]} />);
 
-        fireEvent.click(within(rowOf('Sarpras')).getByRole('button', { name: 'Nonaktifkan' }));
+        openMenu('Sarpras');
+        fireEvent.click(screen.getByRole('button', { name: 'Nonaktifkan Sarpras' }));
 
         expect(screen.getByText(/masih punya 1 pemegang: Rina/)).toBeTruthy();
         expect(screen.getByText('Ya, nonaktifkan').closest('form').dataset.action).toBe('patch /bidang-pic/11');
@@ -57,7 +74,7 @@ describe('Bidang PIC', () => {
     it('pilihan pemegang hanya PIC unit yang belum memegang bidang itu', () => {
         render(<Index units={[unitWith()]} />);
 
-        fireEvent.click(within(rowOf('Sarpras')).getByRole('button', { name: 'Tambah pemegang' }));
+        fireEvent.click(within(rowOf('Sarpras')).getByRole('button', { name: 'Tambah pemegang Sarpras' }));
 
         expect(screen.getAllByRole('option', { hidden: true }).map((option) => option.textContent)).toEqual(['Pilih PIC', 'Budi (budi@vidatra.sch.id)']);
     });

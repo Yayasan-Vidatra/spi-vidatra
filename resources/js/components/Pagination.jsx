@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Fragment } from 'react';
 
-const pageButton = 'flex h-10 items-center rounded-kontrol border px-3.5 text-isi';
+const pageButton = 'flex h-10 items-center rounded-full border px-4 text-isi';
 
 /**
  * Kaki tabel untuk hasil paginate() Laravel: posisi halaman di kiri, Sebelumnya, nomor halaman (≥768px), dan Berikutnya. Dengan
@@ -23,7 +23,7 @@ export default function Pagination({ paginator, summary, preserveState = false }
                 preserveScroll
                 preserveState={preserveState}
                 aria-current={link.active ? 'page' : undefined}
-                className={`${pageButton} ${extra} ${link.active ? 'border-aksen bg-aksen-tint font-medium text-aksen-tua' : 'border-garis-kontrol bg-permukaan text-teks hover:bg-netral-latar'}`}
+                className={`${pageButton} ${extra} ${link.active ? 'border-aksen bg-aksen-tint font-bold text-aksen-tua' : 'border-garis-kontrol bg-permukaan text-teks hover:bg-netral-latar'}`}
             >
                 {label}
             </Link>

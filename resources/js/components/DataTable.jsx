@@ -8,8 +8,8 @@ const densities = {
 
 /**
  * Tabel data (≥768px) yang berganti kartu bertumpuk di bawah 768px. Kolom: `{ header, width, cell(row), rowHeader,
- * className }`; `card(row)` menggambar satu kartu HP (lihat CardRow). Dengan `scroll`, tabel tetap tabel di semua
- * lebar dan bergulir mendatar di dalam kartu (log audit), selebar minimal `minWidth`.
+ * className }`; `card(row)` menggambar satu kartu HP (lihat CardRow). Dengan `scroll`, tabelnya bergulir
+ * mendatar di dalam kartu (log audit), selebar minimal `minWidth`; tanpa `card`, tabel itu juga dipakai di HP.
  */
 export default function DataTable({ columns, rows, rowKey = (row) => row.id, card, scroll = false, minWidth = 820, density = 'lapang', topBorder = false, caption }) {
     const inline = density === 'padat' ? 'px-3 first:pl-6 last:pr-6' : 'px-6';
@@ -53,12 +53,23 @@ export default function DataTable({ columns, rows, rowKey = (row) => row.id, car
         </table>
     );
 
+    const cards = card && (
+        <ul data-tampilan="kartu" className={`divide-y divide-garis-dalam md:hidden ${topBorder ? 'border-t border-garis-dalam' : ''}`}>
+            {rows.map((row) => (
+                <li key={rowKey(row)}>{card(row)}</li>
+            ))}
+        </ul>
+    );
+
     if (scroll) {
         // min-width pada <table> tidak dijamin dihormati browser; pembungkus blok yang menahan lebarnya.
         return (
-            <div data-tampilan="gulir" className="overflow-x-auto">
-                <div style={{ minWidth }}>{table}</div>
-            </div>
+            <>
+                <div data-tampilan="gulir" className={`overflow-x-auto ${card ? 'max-md:hidden' : ''}`}>
+                    <div style={{ minWidth }}>{table}</div>
+                </div>
+                {card && cards}
+            </>
         );
     }
 
@@ -71,11 +82,7 @@ export default function DataTable({ columns, rows, rowKey = (row) => row.id, car
             <div data-tampilan="tabel" className="max-md:hidden">
                 {table}
             </div>
-            <ul data-tampilan="kartu" className={`divide-y divide-garis-dalam md:hidden ${topBorder ? 'border-t border-garis-dalam' : ''}`}>
-                {rows.map((row) => (
-                    <li key={rowKey(row)}>{card(row)}</li>
-                ))}
-            </ul>
+            {cards}
         </>
     );
 }

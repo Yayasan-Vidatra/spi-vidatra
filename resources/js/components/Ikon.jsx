@@ -78,6 +78,8 @@ const paths = {
             <circle cx="12" cy="13" r="3.5" />
         </>
     ),
+    saring: <path d="M4 6h16M7 12h10M10 18h4" />,
+    pulihkan: <path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v5h5" />,
     tindakan: (
         <>
             <circle cx="12" cy="5" r="1" />

@@ -531,7 +531,7 @@ function tasksOf({ pendingApprovals, awaitingReview, outdatedLinks, overdueItems
             count,
             eyebrow: 'Menunggu keputusan',
             title: `${count} pengajuan perlu diputuskan`,
-            note: `${pendingApprovals.requests} pengajuan akun dan penugasan, ${pendingApprovals.shares} berbagi Rahasia`,
+            note: `${pendingApprovals.requests} pengajuan, ${pendingApprovals.shares} berbagi isi Rahasia`,
             action: 'Buka Persetujuan',
             href: pendingApprovals.url,
         });

@@ -1,6 +1,7 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import Alert from '../../components/Alert';
+import { Person } from '../../components/Avatar';
 import Badge from '../../components/Badge';
 import Button, { buttonClass } from '../../components/Button';
 import Card, { CardHeader } from '../../components/Card';
@@ -9,8 +10,10 @@ import EmptyState from '../../components/EmptyState';
 import EncryptionStatusBadge from '../../components/EncryptionStatusBadge';
 import Field, { Select, Textarea } from '../../components/Field';
 import { formatBytes, formatDateTime } from '../../components/fileFormat';
+import Ikon from '../../components/Ikon';
 import Modal from '../../components/Modal';
 import PageHeader from '../../components/PageHeader';
+import { FileTile } from '../../components/Penanda';
 import ScanStatusBadge from '../../components/ScanStatusBadge';
 import SharePanel from '../../components/SharePanel';
 import AppLayout from '../../layouts/AppLayout';
@@ -18,9 +21,9 @@ import AppLayout from '../../layouts/AppLayout';
 function Preview({ preview, file, version }) {
     if (preview) {
         return preview.type === 'pdf' ? (
-            <iframe src={preview.url} title={`Pratinjau ${file.name}`} className="h-[70vh] w-full rounded-kontrol border border-garis" />
+            <iframe src={preview.url} title={`Pratinjau ${file.name}`} className="h-[70vh] w-full rounded-kartu border border-garis" />
         ) : (
-            <img src={preview.url} alt={`Pratinjau ${file.name}`} className="max-h-[70vh] w-auto max-w-full rounded-kontrol border border-garis" />
+            <img src={preview.url} alt={`Pratinjau ${file.name}`} className="max-h-[70vh] w-auto max-w-full rounded-kartu border border-garis" />
         );
     }
 
@@ -65,17 +68,20 @@ function VersionRow({ file, version }) {
     return (
         <li className="flex flex-col gap-1.5 py-3 text-isi first:pt-0 last:pb-0">
             <div className="flex flex-wrap items-center gap-2">
-                <span className="font-medium">Versi {version.number}</span>
+                <span className="font-bold">Versi {version.number}</span>
                 {version.is_current && <Badge tone="aksen">Terkini</Badge>}
-                <ScanStatusBadge value={version.scan_status} label={version.scan_status_label} />
+                {version.scan_status !== 'bersih' && <ScanStatusBadge value={version.scan_status} label={version.scan_status_label} />}
                 <EncryptionStatusBadge value={version.encryption_status} label={version.encryption_status_label} />
             </div>
             <p className="text-teks-2">
                 {version.uploader} · {formatDateTime(version.uploaded_at)} · {formatBytes(version.size)}
                 {version.restored_from && ` · dipulihkan dari versi ${version.restored_from}`}
             </p>
-            <p className="font-mono text-chip break-all text-teks-3">SHA-256 {version.sha256}</p>
             {version.is_encrypted && <p className="text-ket text-teks-2">Disimpan terenkripsi (AES-256)</p>}
+            <details className="text-ket text-teks-3">
+                <summary className="w-fit cursor-pointer">Sidik berkas (SHA-256)</summary>
+                <p className="pt-1 font-mono text-chip break-all">{version.sha256}</p>
+            </details>
             <div className="flex flex-wrap items-center gap-x-4">
                 {version.download_url && (
                     <a href={version.download_url} className="tautan flex min-h-8 items-center text-ket font-medium">
@@ -185,15 +191,11 @@ function AccessHistory({ entries }) {
             ) : (
                 <ul className="flex flex-col divide-y divide-garis-dalam text-isi">
                     {entries.map((entry) => (
-                        <li key={entry.id} className="flex flex-col gap-0.5 py-2.5 first:pt-0 last:pb-0">
-                            <span>
-                                <span className="font-medium">{entry.user}</span> · {entry.action_label}
-                                {entry.version && ` (versi ${entry.version})`}
-                            </span>
-                            <span className="text-ket text-teks-3">
-                                {formatDateTime(entry.occurred_at)}
-                                {entry.ip_address && ` · IP ${entry.ip_address}`}
-                            </span>
+                        <li key={entry.id} className="py-3 first:pt-0 last:pb-0">
+                            <Person
+                                name={entry.user}
+                                detail={`${entry.action_label}${entry.version ? ` (versi ${entry.version})` : ''} · ${formatDateTime(entry.occurred_at)}${entry.ip_address ? ` · IP ${entry.ip_address}` : ''}`}
+                            />
                         </li>
                     ))}
                 </ul>
@@ -214,7 +216,12 @@ export default function Show({ file, preview, shownVersionId, linkedFrom, versio
             <Head title={file.name} />
             <PageHeader
                 back={{ href: file.folder_url, label: 'Kembali ke folder' }}
-                title={<span className="break-all">{file.name}</span>}
+                title={
+                    <span className="flex items-center gap-3">
+                        <FileTile name={file.name} />
+                        <span className="min-w-0 [overflow-wrap:anywhere]">{file.name}</span>
+                    </span>
+                }
                 badge={<ClassificationBadge value={file.classification} label={file.classification_label} />}
                 description={
                     <>
@@ -225,8 +232,15 @@ export default function Show({ file, preview, shownVersionId, linkedFrom, versio
                     </>
                 }
                 actions={
-                    hasActions && (
+                    (hasActions || shownVersion?.download_url) && (
                         <>
+                            {shownVersion?.download_url && (
+                                // Unduhan, bukan kunjungan Inertia.
+                                <a href={shownVersion.download_url} className={buttonClass()}>
+                                    <Ikon name="unduh" />
+                                    {showsOldVersion ? `Unduh versi ${shownVersion.number}` : 'Unduh versi terkini'}
+                                </a>
+                            )}
                             {can.delete && <DeleteFile file={file} />}
                             {can.requestDeletion && <RequestDeletion file={file} isPending={deletionRequestPending} />}
                         </>
@@ -258,28 +272,17 @@ export default function Show({ file, preview, shownVersionId, linkedFrom, versio
 
             <div className="flex flex-wrap items-start gap-6">
                 <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
-                    <Card>
-                        <CardHeader
-                            title={showsOldVersion ? `Pratinjau versi ${shownVersion.number}` : 'Pratinjau'}
-                            actions={
-                                shownVersion?.download_url && (
-                                    <a href={shownVersion.download_url} className={buttonClass({ size: 'sm' })}>
-                                        {showsOldVersion ? `Unduh versi ${shownVersion.number}` : 'Unduh versi terkini'}
-                                    </a>
-                                )
-                            }
-                        />
-                        <div className="px-6 pb-6 max-md:px-4 max-md:pb-4">
-                            <Preview preview={preview} file={file} version={shownVersion} />
-                        </div>
-                    </Card>
+                    <section aria-labelledby="pratinjau" className="flex flex-col gap-3">
+                        <h2 id="pratinjau" className="text-judul font-bold">
+                            {showsOldVersion ? `Pratinjau versi ${shownVersion.number}` : 'Pratinjau'}
+                        </h2>
+                        <Preview preview={preview} file={file} version={shownVersion} />
+                    </section>
 
                     {accessHistory && <AccessHistory entries={accessHistory} />}
                 </div>
 
                 <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-6">
-                    <SharePanel sharing={sharing} kartu />
-
                     {can.changeLabel && allowedLabels.length > 1 && (
                         <Card padded>
                             <CardHeader inset title="Label" />
@@ -295,6 +298,8 @@ export default function Show({ file, preview, shownVersionId, linkedFrom, versio
                             ))}
                         </ul>
                     </Card>
+
+                    <SharePanel sharing={sharing} kartu />
                 </div>
             </div>
         </AppLayout>

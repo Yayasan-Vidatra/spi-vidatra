@@ -21,7 +21,7 @@ class ErrorPages
      */
     public const array Messages = [
         403 => ['title' => 'Akses ditolak', 'description' => 'Anda tidak memiliki izin untuk membuka halaman ini. Bila menurut Anda ini keliru, hubungi Kepala SPI atau Super Admin.'],
-        404 => ['title' => 'Halaman tidak ditemukan', 'description' => 'Halaman yang Anda cari tidak ada atau sudah dipindahkan. Periksa alamatnya, atau kembali ke dasbor.'],
+        404 => ['title' => 'Halaman tidak ditemukan', 'description' => 'Halaman yang Anda cari tidak ada atau sudah dipindahkan. Periksa alamatnya, atau kembali ke beranda.'],
         419 => ['title' => 'Sesi berakhir', 'description' => 'Halaman ini terlalu lama dibuka sehingga sesinya berakhir. Muat ulang halaman, atau masuk lagi bila diminta.'],
         429 => ['title' => 'Terlalu banyak permintaan', 'description' => 'Anda mengirim terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar, lalu coba lagi.'],
         500 => ['title' => 'Terjadi kesalahan', 'description' => 'Terjadi kesalahan di server. Coba lagi beberapa saat lagi; bila masih terjadi, hubungi Super Admin.'],

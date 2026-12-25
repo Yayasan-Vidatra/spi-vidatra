@@ -42,7 +42,7 @@ class RestoreTestCompleted extends Notification implements ShouldQueueAfterCommi
         return (new MailMessage)
             ->subject($this->passed ? 'Folder Kerja SPI: uji pulihkan cadangan berhasil' : 'Folder Kerja SPI: uji pulihkan cadangan GAGAL')
             ->line($this->summary)
-            ->line('Tinjau hasilnya di dasbor dan di Log Audit (aksi Cadangan).')
+            ->line('Tinjau hasilnya di beranda dan di Log Audit (aksi Cadangan).')
             ->action('Buka Log Audit', route('log-audit.index'));
     }
 
