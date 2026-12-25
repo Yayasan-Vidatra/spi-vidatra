@@ -6,6 +6,7 @@ use App\Http\Controllers\ApprovalController;
 use App\Http\Controllers\AssignmentClosureController;
 use App\Http\Controllers\AssignmentController;
 use App\Http\Controllers\AssignmentMemberController;
+use App\Http\Controllers\AssignmentReportController;
 use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\Auth\GoogleController;
@@ -26,6 +27,7 @@ use App\Http\Controllers\ReadOnlyFileController;
 use App\Http\Controllers\RequestAdditionController;
 use App\Http\Controllers\RequestBatchController;
 use App\Http\Controllers\RequestBatchDueDateController;
+use App\Http\Controllers\RequestBatchReportController;
 use App\Http\Controllers\RequestFileController;
 use App\Http\Controllers\RequestFolderController;
 use App\Http\Controllers\RequestItemReopenController;
@@ -110,12 +112,18 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                 ->whereNumber('assignment')
                 ->name('penugasan.show');
 
+            // H-19 laporan penugasan (US-59, US-60); daftarnya untuk Pengurus Yayasan.
+            Route::get('/laporan/penugasan', [AssignmentReportController::class, 'index'])->name('laporan.penugasan.index');
+
             // Scoped binding: auditor atau folder dari penugasan lain menghasilkan 404.
             Route::prefix('penugasan/{assignment}')
                 ->whereNumber('assignment')
                 ->name('penugasan.')
                 ->scopeBindings()
                 ->group(function () {
+                    Route::get('/laporan', [AssignmentReportController::class, 'show'])->name('laporan');
+                    Route::get('/laporan/pdf', [AssignmentReportController::class, 'export'])->middleware('throttle:berkas-unduh')->name('laporan.pdf');
+
                     Route::post('/penutupan', [AssignmentClosureController::class, 'store'])->name('penutupan.store');
                     Route::delete('/penutupan', [AssignmentClosureController::class, 'destroy'])->name('penutupan.destroy');
 
@@ -165,6 +173,8 @@ Route::middleware(['auth', EnsureAccountHasAccess::class])->group(function () {
                     Route::get('/buat', [RequestBatchController::class, 'create'])->name('create');
                     Route::post('/', [RequestBatchController::class, 'store'])->name('store');
                     Route::get('/{batch}', [RequestBatchController::class, 'show'])->name('show');
+                    Route::get('/{batch}/laporan', [RequestBatchReportController::class, 'show'])->name('laporan');
+                    Route::get('/{batch}/laporan/pdf', [RequestBatchReportController::class, 'export'])->middleware('throttle:berkas-unduh')->name('laporan.pdf');
                     Route::get('/{batch}/tambah', [RequestAdditionController::class, 'create'])->name('tambah.create');
                     Route::post('/{batch}/tambah', [RequestAdditionController::class, 'store'])->name('tambah.store');
                     Route::patch('/{batch}/tenggat', [RequestBatchDueDateController::class, 'update'])->name('tenggat.update');

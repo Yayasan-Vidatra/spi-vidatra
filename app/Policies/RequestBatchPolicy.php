@@ -52,6 +52,24 @@ class RequestBatchPolicy
             || ($batch->assignment !== null && Gate::forUser($user)->allows('accessConfidential', $batch->assignment));
     }
 
+    /**
+     * Laporan gabungan (US-58): tim SPI dan Dewan Pengawas, serta Pengurus Yayasan yang membacanya di layar. PIC tidak.
+     */
+    public function viewReport(User $user, RequestBatch $batch): Response
+    {
+        return $this->viewAsTeam($user, $batch) || ($user->isRequestReader() && $this->view($user, $batch)->allowed())
+            ? Response::allow()
+            : Response::denyAsNotFound();
+    }
+
+    /**
+     * Ekspor PDF (US-60) tidak untuk Pengurus Yayasan.
+     */
+    public function exportReport(User $user, RequestBatch $batch): Response
+    {
+        return $this->viewAsTeam($user, $batch) ? Response::allow() : Response::denyAsNotFound();
+    }
+
     public function create(User $user): bool
     {
         return $user->hasRole(RoleSlug::KepalaSpi) || $user->hasRole(RoleSlug::AuditorSpi);

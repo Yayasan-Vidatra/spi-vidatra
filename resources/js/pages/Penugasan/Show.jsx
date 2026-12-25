@@ -210,7 +210,16 @@ export default function Show({
                     </>
                 }
                 // key: pasang ulang saat status berubah agar konfirmasi tutup tidak tersisa setelah tutup atau buka kembali.
-                actions={<ClosureControls key={assignment.status} assignment={assignment} can={can} />}
+                actions={
+                    <>
+                        {can.viewDetails && (
+                            <Link href={`${url}/laporan`} className={buttonClass({ variant: 'secondary' })}>
+                                Lihat laporan
+                            </Link>
+                        )}
+                        <ClosureControls key={assignment.status} assignment={assignment} can={can} />
+                    </>
+                }
             />
 
             {isClosed && (

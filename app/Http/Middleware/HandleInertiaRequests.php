@@ -74,6 +74,7 @@ class HandleInertiaRequests extends Middleware
                     'viewGeneralFolders' => $user->can('viewAnyGeneral', Folder::class),
                     'searchFiles' => $user->can('viewAny', File::class),
                     'viewDocumentRequests' => $user->can('viewAny', RequestBatch::class),
+                    'viewAssignmentReports' => $user->can('viewReportList', Assignment::class),
                     'viewSharedWithMe' => $user->can('viewSharedWithMe', Share::class),
                     'viewApprovals' => $user->can('viewApprovals', Share::class),
                     'viewAuditLog' => $user->can('viewAny', AuditLog::class),

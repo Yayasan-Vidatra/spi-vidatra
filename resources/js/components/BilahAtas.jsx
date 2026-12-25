@@ -10,6 +10,7 @@ const navigation = [
     { label: 'Dasbor', href: '/dasbor', isAllowed: () => true },
     { label: 'Permintaan Dokumen', href: '/permintaan-dokumen', isAllowed: (can) => can.viewDocumentRequests },
     { label: 'Penugasan', href: '/penugasan', isAllowed: (can) => can.viewAssignments },
+    { label: 'Laporan Penugasan', href: '/laporan/penugasan', isAllowed: (can) => can.viewAssignmentReports },
     { label: 'Persetujuan', href: '/persetujuan', isAllowed: (can) => can.viewApprovals },
     { label: 'Log Audit', href: '/log-audit', isAllowed: (can) => can.viewAuditLog },
     { label: 'Regulasi dan Templat', href: '/folder-umum', isAllowed: (can) => can.viewGeneralFolders },

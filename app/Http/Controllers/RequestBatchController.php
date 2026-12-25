@@ -121,7 +121,7 @@ class RequestBatchController extends Controller
             'maxReasonLength' => UpdateRequestBatchDueDateRequest::MaxReasonLength,
             'today' => now(config('app.business_timezone'))->toDateString(),
             'holidays' => $canConduct ? Holiday::upcomingDescriptions() : [],
-            'can' => ['conduct' => $canConduct],
+            'can' => ['conduct' => $canConduct, 'viewReport' => $user->can('viewReport', $batch)],
         ]);
     }
 

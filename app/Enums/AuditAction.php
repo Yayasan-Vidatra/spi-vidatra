@@ -61,6 +61,8 @@ enum AuditAction: string
     case FollowUpCompleted = 'penugasan.tindak_lanjut_selesai';
     case FollowUpEscalated = 'penugasan.tindak_lanjut_dieskalasi';
     case FollowUpEscalationResolved = 'penugasan.eskalasi_tindak_lanjut_selesai';
+    case AssignmentReportViewed = 'penugasan.laporan_dibuka';
+    case AssignmentReportExported = 'penugasan.laporan_diekspor';
     case FolderCreated = 'folder.dibuat';
     case FolderRenamed = 'folder.diubah_nama';
     case FolderMoved = 'folder.dipindah';
@@ -102,6 +104,8 @@ enum AuditAction: string
     case RequestItemEscalated = 'permintaan.slot_dieskalasi';
     case DocumentRequestEscalated = 'permintaan.ruang_dieskalasi';
     case RequestItemEscalationResolved = 'permintaan.eskalasi_selesai';
+    case RequestReportViewed = 'permintaan.laporan_dibuka';
+    case RequestReportExported = 'permintaan.laporan_diekspor';
     case ShareCreated = 'berbagi.dibuat';
     case ShareApproved = 'berbagi.disetujui';
     case ShareRejected = 'berbagi.ditolak';
@@ -170,6 +174,8 @@ enum AuditAction: string
             self::FollowUpCompleted => 'Menandai tindak lanjut selesai',
             self::FollowUpEscalated => 'Mengeskalasi tindak lanjut',
             self::FollowUpEscalationResolved => 'Eskalasi tindak lanjut selesai',
+            self::AssignmentReportViewed => 'Membuka laporan penugasan',
+            self::AssignmentReportExported => 'Mengekspor laporan penugasan',
             self::FolderCreated => 'Membuat folder',
             self::FolderRenamed => 'Mengubah nama folder',
             self::FolderMoved => 'Memindah folder',
@@ -189,6 +195,8 @@ enum AuditAction: string
             self::RequestItemEscalated => 'Mengeskalasi slot permintaan',
             self::DocumentRequestEscalated => 'Mengeskalasi unit yang belum selesai',
             self::RequestItemEscalationResolved => 'Eskalasi permintaan selesai',
+            self::RequestReportViewed => 'Membuka laporan permintaan',
+            self::RequestReportExported => 'Mengekspor laporan permintaan',
             self::ShareCreated => 'Membagikan',
             self::ShareApproved => 'Menyetujui berbagi',
             self::ShareRejected => 'Menolak berbagi',

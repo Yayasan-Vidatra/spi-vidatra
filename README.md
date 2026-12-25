@@ -1047,6 +1047,13 @@ Laporan yang dibagikan ke Pengurus Yayasan, PIC Unit, dan Peninjau Tamu dibaca p
 - Ghostscript dijalankan dengan `-dSAFER`, hanya untuk halaman yang diminta, 110 dpi, dan dihentikan setelah 20 detik (`config/berkas.php`, `read_only`). Isi berkas Rahasia didekripsi sementara ke `storage/app/baca-saja/` dan langsung dihapus setelah render; folder ini harus milik pengguna PHP-FPM aplikasi ini saja.
 - Bila Ghostscript tidak ada, halaman baca saja menampilkan pesan dan log aplikasi mencatat `Ghostscript tidak ditemukan di "..."`.
 
+### PDF laporan gabungan (US-60)
+
+- Laporan permintaan dan penugasan diekspor ke PDF dengan `barryvdh/laravel-dompdf`, langsung saat diminta dan tanpa menyimpan salinan di server. Tidak ada program tambahan yang perlu dipasang; ekstensi `php-xml` dan `php-mbstring` sudah ada di `deploy/install.sh`.
+- Metrik huruf disimpan di `storage/framework/cache/dompdf` dan dibuat ulang sendiri bila terhapus. PHP, JavaScript, dan alamat luar di dalam dokumen dimatikan (`config/dompdf.php`).
+- Satu PDF paling banyak 600 baris, karena seluruh dokumen disusun di memori dan `memory_limit` server 256M. Laporan yang lebih besar tetap bisa dibaca di layar. Batasnya di `App\Services\Reports\ReportPdf::MaxRows`.
+- Pengurus Yayasan membaca laporan di layar dengan watermark, tanpa ekspor, selama `PENGURUS_BACA_PERMINTAAN=true`.
+
 ### Queue worker
 
 Pemindaian antivirus berjalan lewat antrean. Tanpa worker, semua berkas tetap **Menunggu pindai**. `deploy/install.sh` memasang program Supervisor `spi-vidatra-worker` (log di `/var/log/supervisor/spi-vidatra-worker.log`) yang menjalankan:

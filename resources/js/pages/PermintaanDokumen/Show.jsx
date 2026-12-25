@@ -110,13 +110,19 @@ export default function Show({ batch, rooms, maxReasonLength, today, holidays, c
                     </>
                 }
                 actions={
-                    can.conduct &&
                     !isEditingDueDate && (
                         <>
-                            <Button variant="secondary" onClick={() => setIsEditingDueDate(true)}>
-                                Ubah tenggat
-                            </Button>
-                            {!batch.is_past_due && (
+                            {can.viewReport && (
+                                <Link href={`/permintaan-dokumen/${batch.id}/laporan`} className={buttonClass({ variant: 'secondary' })}>
+                                    Lihat laporan
+                                </Link>
+                            )}
+                            {can.conduct && (
+                                <Button variant="secondary" onClick={() => setIsEditingDueDate(true)}>
+                                    Ubah tenggat
+                                </Button>
+                            )}
+                            {can.conduct && !batch.is_past_due && (
                                 <Link href={`/permintaan-dokumen/${batch.id}/tambah`} className={buttonClass({ variant: 'secondary' })}>
                                     Tambah unit atau dokumen
                                 </Link>
