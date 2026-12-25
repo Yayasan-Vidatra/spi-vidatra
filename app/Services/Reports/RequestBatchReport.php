@@ -22,7 +22,7 @@ use Illuminate\Support\Collection;
  *
  * @phpstan-type Cell array{text: string, notes: list<string>, tone: string|null, url: string|null}
  * @phpstan-type Table array{title: string|null, notes: list<string>, columns: list<string>, rows: list<list<Cell>>, empty: string|null}
- * @phpstan-type Report array{kind: string, title: string, has_confidential: bool, facts: list<array{label: string, value: string}>, totals: list<array{label: string, value: string}>, totals_note: string|null, sections: list<array{title: string, tables: list<Table>}>}
+ * @phpstan-type Report array{kind: string, title: string, has_confidential: bool, facts: list<array{label: string, value: string}>, totals: list<array{label: string, value: string}>, totals_note: string|null, progress?: array<string, int>, sections: list<array{title: string, tables: list<Table>}>}
  */
 class RequestBatchReport
 {
@@ -62,6 +62,8 @@ class RequestBatchReport
             ])),
             'totals' => $this->totals($rooms),
             'totals_note' => $hiddenCount === 0 ? null : "Angka ini termasuk {$hiddenCount} dokumen Rahasia yang nama dan rinciannya tidak ditampilkan.",
+            // Angka mentah untuk bilah kemajuan di layar; PDF memakai totals.
+            'progress' => $this->progress->of($rooms),
             'sections' => [
                 ['title' => 'Dokumen per unit', 'tables' => $rooms->map(fn (DocumentRequest $room): array => $this->roomTable($room, $visibleItems->get($room->id), $seesReviewers))->values()->all()],
                 ['title' => 'Keterlambatan', 'tables' => [$this->latenessTable($rooms, $openRooms, $visibleItems)]],

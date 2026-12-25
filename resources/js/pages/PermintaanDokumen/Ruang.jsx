@@ -1,117 +1,126 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import Alert from '../../components/Alert';
+import { RowMenu } from '../../components/ActionMenu';
 import Badge from '../../components/Badge';
-import Button from '../../components/Button';
-import Card, { CardHeader } from '../../components/Card';
+import Button, { buttonClass } from '../../components/Button';
+import Card from '../../components/Card';
 import ClassificationBadge from '../../components/ClassificationBadge';
 import DueDate from '../../components/DueDate';
 import Dropzone from '../../components/Dropzone';
 import EmptyState from '../../components/EmptyState';
 import Field, { Input } from '../../components/Field';
-import { formatBytes, formatDateTime } from '../../components/fileFormat';
-import { DialogForm, FileName, FolderRow, MoveField, RowActions } from '../../components/FolderContents';
+import { formatBytes, formatDateTime, formatDay } from '../../components/fileFormat';
+import { ContentList, ContentRow, DialogForm, FileName, FolderRow, MoveField } from '../../components/FolderContents';
 import { descendantIds, folderTree } from '../../components/folderTree';
 import Ikon from '../../components/Ikon';
+import ItemUpload from '../../components/ItemUpload';
 import Modal from '../../components/Modal';
 import PageHeader from '../../components/PageHeader';
-import RequestItemCard from '../../components/RequestItemCard';
+import { FileTile, UnitBadge } from '../../components/Penanda';
 import RequestItemStatusBadge from '../../components/RequestItemStatusBadge';
+import RequestProgress from '../../components/RequestProgress';
 import { ReopenForm, ReviewForm, ReviewNotes } from '../../components/RequestReview';
 import ScanStatusBadge from '../../components/ScanStatusBadge';
 import AppLayout from '../../layouts/AppLayout';
 
 const UploadInputId = 'unggah-berkas';
 
-function ItemUpload({ roomUrl, item, maxSizeMb }) {
-    return (
-        <Form action={`${roomUrl}/dokumen/${item.id}`} method="post" resetOnSuccess options={{ preserveScroll: true }} className="flex flex-col gap-2 border-t border-garis-dalam pt-4">
-            {({ errors, processing, progress }) => (
-                <>
-                    <div className="flex flex-wrap items-center gap-3">
-                        <input
-                            type="file"
-                            name="file"
-                            accept={item.accept}
-                            aria-label={`Berkas untuk ${item.name}`}
-                            className="min-w-0 max-w-full text-isi file:mr-3 file:h-10 file:cursor-pointer file:rounded-kontrol file:border file:border-garis-kontrol file:bg-permukaan file:px-3.5 file:text-isi file:font-medium hover:file:bg-netral-latar"
-                        />
-                        <Button type="submit" size="sm" full disabled={processing}>
-                            {item.file ? 'Unggah versi baru' : 'Unggah'}
-                        </Button>
-                        {progress && <span className="text-ket text-teks-3">{progress.percentage}%</span>}
-                    </div>
-                    <p className="text-ket text-teks-3">
-                        Format: {item.formats.join(', ')} · Maksimal {maxSizeMb} MB
-                    </p>
-                    {errors.file && <Alert>{errors.file}</Alert>}
-                </>
-            )}
-        </Form>
-    );
-}
+const unitOrder = ['perlu_perbaikan', 'menunggu', 'diunggah', 'diterima'];
 
 /**
- * Daftar dokumen yang diminta dengan status dan tombol unggah masing-masing (US-43).
+ * Warna kartu dokumen di sisi unit, supaya yang masih harus dikerjakan langsung terlihat.
  */
-function RequestedItems({ items, isInFolder, roomUrl, maxSizeMb, onAction }) {
+const unitCardClass = (item) => {
+    if (item.status === 'perlu_perbaikan') {
+        return 'bg-peringatan-latar [&_[role=note]]:bg-permukaan';
+    }
+
+    if (item.status === 'menunggu') {
+        return item.is_overdue ? 'bg-bahaya-latar' : 'border-2 border-dashed border-garis-putus';
+    }
+
+    return 'border border-garis';
+};
+
+/**
+ * Satu dokumen yang diminta dengan status, catatan, dan tindakannya (US-43, US-44). Memeriksa dan membuka lagi berlangsung
+ * di tempat, di bawah dokumennya.
+ */
+function RequestedItem({ item, meta, isUnitView, roomUrl, maxSizeMb, maxNoteLength, isReviewing, onAction, onReviewed }) {
+    const isPending = item.can_upload && item.status !== 'diunggah';
+
     return (
-        <section aria-labelledby="dokumen-diminta" className="flex flex-col gap-4">
-            <h2 id="dokumen-diminta" className="text-judul font-semibold">
-                Dokumen yang diminta
-            </h2>
-            <ul className="flex flex-col gap-4">
-                {items.map((item) => (
-                    <RequestItemCard
-                        key={item.id}
-                        item={item}
-                        meta={isInFolder ? undefined : `Bidang ${item.division}`}
-                        aside={item.is_submitted_late && <span className="text-ket text-bahaya">Diunggah terlambat</span>}
-                    >
-                        {item.file && (
-                            <div className="flex flex-wrap items-center gap-2 text-isi">
-                                <FileName file={item.file} />
-                                <span className="text-teks-2">
-                                    v{item.file.version_number} · {item.file.uploader} · {formatDateTime(item.submitted_at)}
-                                </span>
-                                <ScanStatusBadge value={item.file.scan_status} label={item.file.scan_status_label} />
-                            </div>
-                        )}
-                        <ReviewNotes item={item} />
-                        {item.evidence_link && (
-                            <p className="text-isi text-teks-2">
-                                Ditautkan ke{' '}
-                                <Link href={item.evidence_link.url} className="tautan font-medium break-words">
-                                    {item.evidence_link.folder}
-                                </Link>{' '}
-                                (versi {item.evidence_link.version_number}).
-                            </p>
-                        )}
-                        {item.evidence_file && (
-                            <p className="text-isi text-teks-2">
-                                Salinan lama di folder bukti:{' '}
-                                <Link href={`/berkas/${item.evidence_file.id}`} className="tautan font-medium break-all">
-                                    {item.evidence_file.name}
-                                </Link>
-                            </p>
-                        )}
-                        {item.evidence_link_pending && <p className="text-isi text-peringatan">Tautan ke 04 Bukti Unit tertunda. Sistem mencoba lagi secara otomatis.</p>}
-                        {item.is_locked && <p className="text-isi text-teks-2">Dokumen sudah diterima SPI dan tidak bisa diganti.</p>}
-                        {item.can_review && (
-                            <Button size="sm" className="self-start" onClick={() => onAction('review', item)}>
-                                Periksa
-                            </Button>
-                        )}
-                        {item.can_reopen && (
-                            <Button size="sm" variant="secondary" className="self-start" aria-label={`Buka lagi ${item.name}`} onClick={() => onAction('reopen', item)}>
-                                Buka lagi
-                            </Button>
-                        )}
-                        {item.can_upload && <ItemUpload roomUrl={roomUrl} item={item} maxSizeMb={maxSizeMb} />}
-                    </RequestItemCard>
+        <li className={isUnitView ? `flex flex-col gap-3.5 rounded-kartu p-5 max-md:p-4 ${unitCardClass(item)}` : 'flex flex-col gap-3.5 px-5 py-4 max-md:px-4'}>
+            <div className="flex flex-wrap items-center gap-x-3.5 gap-y-3">
+                {item.file ? (
+                    <FileTile name={item.file.name} />
+                ) : (
+                    <span aria-hidden="true" className="flex h-[42px] w-[38px] shrink-0 items-center justify-center rounded-lembar border-2 border-dashed border-garis-putus text-teks-redup">
+                        <Ikon name="dokumen" size={18} />
+                    </span>
+                )}
+                <div className="flex min-w-0 flex-[1_1_200px] flex-col gap-0.5">
+                    <h3 className="text-isi-besar font-bold break-words">{item.name}</h3>
+                    {item.description && <p className="text-isi leading-normal text-teks-2">{item.description}</p>}
+                    <p className="text-ket text-teks-3">
+                        {[meta, item.file && `versi ${item.file.version_number} dari ${item.file.uploader}, ${formatDateTime(item.submitted_at)}`].filter(Boolean).join(' · ')}
+                    </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    {item.is_submitted_late && <span className="text-ket font-medium text-bahaya">Diunggah terlambat</span>}
+                    {item.file && item.file.scan_status !== 'bersih' && <ScanStatusBadge value={item.file.scan_status} label={item.file.scan_status_label} />}
+                    <RequestItemStatusBadge status={item.status} label={item.status_label} isOverdue={item.is_overdue} />
+                    {item.file?.url && (
+                        <Link href={item.file.url} aria-label={`Buka ${item.file.name}`} className={buttonClass({ variant: 'secondary', size: 'sm' })}>
+                            Buka
+                        </Link>
+                    )}
+                    {item.can_reopen && (
+                        <Button size="sm" variant="secondary" aria-label={`Buka lagi ${item.name}`} onClick={() => onAction('reopen', item)}>
+                            Buka lagi
+                        </Button>
+                    )}
+                    {item.can_review && !isReviewing && (
+                        <Button size="sm" aria-label={`Periksa ${item.name}`} onClick={() => onAction('review', item)}>
+                            Periksa
+                        </Button>
+                    )}
+                </div>
+            </div>
+            <ReviewNotes item={item} />
+            {item.evidence_link && (
+                <p className="text-ket text-teks-2">
+                    Dipakai di{' '}
+                    <Link href={item.evidence_link.url} className="tautan font-semibold break-words">
+                        {item.evidence_link.folder}
+                    </Link>{' '}
+                    (versi {item.evidence_link.version_number}).
+                </p>
+            )}
+            {item.evidence_file && (
+                <p className="text-ket text-teks-2">
+                    Salinan lama di folder bukti:{' '}
+                    <Link href={`/berkas/${item.evidence_file.id}`} className="tautan font-semibold break-all">
+                        {item.evidence_file.name}
+                    </Link>
+                </p>
+            )}
+            {item.evidence_link_pending && <p className="text-ket text-peringatan">Penambahan ke 04 Bukti Unit tertunda. Sistem mencoba lagi secara otomatis.</p>}
+            {item.is_locked && isUnitView && <p className="text-ket text-teks-2">Dokumen sudah diterima SPI dan tidak bisa diganti.</p>}
+            {item.can_upload &&
+                (isPending ? (
+                    <ItemUpload url={`${roomUrl}/dokumen/${item.id}`} item={item} maxSizeMb={maxSizeMb} />
+                ) : (
+                    <details className="text-isi">
+                        <summary className="tautan w-fit cursor-pointer py-1 font-semibold">Ganti dengan versi baru</summary>
+                        <div className="pt-3">
+                            <ItemUpload url={`${roomUrl}/dokumen/${item.id}`} item={item} maxSizeMb={maxSizeMb} />
+                        </div>
+                    </details>
                 ))}
-            </ul>
-        </section>
+            {isReviewing && item.can_review && <ReviewForm roomUrl={roomUrl} item={item} maxNoteLength={maxNoteLength} onDone={onReviewed} />}
+        </li>
     );
 }
 
@@ -119,33 +128,71 @@ function FileRow({ file, onAction }) {
     const { item } = file;
 
     return (
-        <li className="flex flex-col gap-2 px-6 py-3.5 max-md:px-4">
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
-                    <FileName file={file} className="text-isi" />
-                    <span className="text-ket text-teks-3">
-                        v{file.version_number} · {formatBytes(file.size)} · {file.uploader} · {formatDateTime(file.uploaded_at)}
-                    </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+        <ContentRow
+            icon={<FileTile name={file.name} />}
+            title={<FileName file={file} className="text-isi-besar" />}
+            meta={`v${file.version_number} · ${formatBytes(file.size)}`}
+            badges={
+                <>
                     {file.classification === 'rahasia' && <ClassificationBadge value={file.classification} label={file.classification_label} />}
-                    <ScanStatusBadge value={file.scan_status} label={file.scan_status_label} />
+                    {file.scan_status !== 'bersih' && <ScanStatusBadge value={file.scan_status} label={file.scan_status_label} />}
                     {item && <RequestItemStatusBadge status={item.status} label={item.status_label} />}
-                </div>
-            </div>
-            {item && <ReviewNotes item={item} />}
-            <div className="flex flex-wrap gap-x-4 empty:hidden">
-                <RowActions
+                </>
+            }
+            source={file.uploader}
+            date={formatDay(file.uploaded_at)}
+            menu={
+                <RowMenu
+                    name={file.name}
                     actions={[
-                        item?.can_review && { label: 'Periksa', name: file.name, onClick: () => onAction('review', item) },
-                        item?.can_reopen && { label: 'Buka lagi', name: file.name, onClick: () => onAction('reopen', item) },
-                        file.can.tidy && { label: 'Ubah nama', name: file.name, onClick: () => onAction('rename-file', file) },
-                        file.can.tidy && { label: 'Pindahkan', name: file.name, onClick: () => onAction('move-file', file) },
-                        file.can.delete && { label: 'Hapus', name: file.name, danger: true, onClick: () => onAction('delete-file', file) },
+                        item?.can_review && { label: 'Periksa', icon: 'centang', onClick: () => onAction('review-file', item) },
+                        item?.can_reopen && { label: 'Buka lagi', onClick: () => onAction('reopen', item) },
+                        file.can.tidy && { label: 'Ubah nama', onClick: () => onAction('rename-file', file) },
+                        file.can.tidy && { label: 'Pindahkan', icon: 'folder', onClick: () => onAction('move-file', file) },
+                        file.can.delete && { label: 'Hapus', icon: 'sampah', danger: true, onClick: () => onAction('delete-file', file) },
                     ]}
                 />
-            </div>
-        </li>
+            }
+        >
+            {item && <ReviewNotes item={item} />}
+        </ContentRow>
+    );
+}
+
+/**
+ * Unit lain di permintaan yang sama (≥1024px), supaya auditor berpindah unit tanpa kembali.
+ */
+function RoomRail({ rooms, activeId }) {
+    return (
+        <nav aria-label="Unit di permintaan ini" className="flex w-[280px] shrink-0 flex-col gap-3 max-lg:hidden">
+            {rooms.map((room) => {
+                const isCurrent = room.id === activeId;
+                const body = (
+                    <>
+                        <span className="flex items-center gap-3">
+                            <UnitBadge unit={room.unit} besar hias />
+                            <span className="flex min-w-0 flex-col">
+                                <span className="text-isi-besar font-bold break-words">{room.unit}</span>
+                                <span className="text-ket text-teks-3">{room.status_label}</span>
+                            </span>
+                        </span>
+                        <RequestProgress progress={room.progress} />
+                    </>
+                );
+                const className = `flex flex-col gap-3 rounded-kartu border-2 p-4 text-teks ${isCurrent ? 'border-aksen bg-permukaan-redup' : 'border-garis'}`;
+
+                return room.url ? (
+                    <Link key={room.id} href={room.url} aria-current={isCurrent ? 'page' : undefined} className={`${className} ${isCurrent ? '' : 'hover:border-garis-putus hover:bg-permukaan-redup'}`}>
+                        {body}
+                    </Link>
+                ) : (
+                    <div key={room.id} className={className}>
+                        {body}
+                        <span className="text-ket text-teks-3">Isinya Rahasia.</span>
+                    </div>
+                );
+            })}
+        </nav>
     );
 }
 
@@ -229,7 +276,7 @@ function ActionDialog({ dialog, folder, room, roomUrl, divisionFolders, reopenRu
                 </DialogForm>
             ),
         }),
-        review: () => ({
+        'review-file': () => ({
             title: `Periksa ${target?.name}`,
             body: <ReviewForm roomUrl={roomUrl} item={target} maxNoteLength={maxNoteLength} onDone={onDone} />,
         }),
@@ -258,41 +305,49 @@ function ActionDialog({ dialog, folder, room, roomUrl, divisionFolders, reopenRu
 }
 
 /**
- * H-17 ruang satu unit (US-39 sampai US-44): daftar dokumen yang diminta, folder bidang, lalu isi folder.
+ * H-17 ruang satu unit (US-39 sampai US-44): dokumen yang diminta, folder bidang, lalu isi folder. Tim SPI juga melihat daftar
+ * unit di permintaan yang sama.
  */
-export default function Ruang({ batch, room, isUnitView, items, folder, breadcrumb, subfolders, files, divisionFolders, uploadRules, maxNoteLength, today, holidays }) {
+export default function Ruang({ batch, room, rooms = [], isUnitView, items, folder, breadcrumb, subfolders, files, divisionFolders, uploadRules, maxNoteLength, today, holidays }) {
     const [dialog, setDialog] = useState(null);
+    const [reviewedId, setReviewedId] = useState(null);
     const roomUrl = `/permintaan-dokumen/${batch.id}/ruang/${room.id}`;
     const openDialog = (type, target = null) => setDialog({ type, target });
+    const closeReview = () => setReviewedId(null);
+    const onItemAction = (type, item) => (type === 'review' ? setReviewedId(item.id) : openDialog(type, item));
     const pickFiles = () => document.getElementById(UploadInputId)?.click();
     const isEmpty = subfolders.length === 0 && files.length === 0;
+    const acceptedCount = items.filter((item) => item.status === 'diterima').length;
 
     const trail = [
         { label: 'Permintaan Dokumen', href: '/permintaan-dokumen' },
-        { label: batch.name, href: isUnitView ? undefined : `/permintaan-dokumen/${batch.id}` },
-        { label: room.unit, href: folder ? roomUrl : undefined },
-        ...breadcrumb.map((entry, index) => ({ label: entry.name, href: index < breadcrumb.length - 1 ? `${roomUrl}/folder/${entry.id}` : undefined })),
+        { label: batch.name, href: isUnitView ? (folder ? roomUrl : undefined) : `/permintaan-dokumen/${batch.id}` },
+        ...(isUnitView ? [] : [{ label: room.unit, href: folder ? roomUrl : undefined }]),
+        ...breadcrumb.slice(0, -1).map((entry) => ({ label: entry.name, href: `${roomUrl}/folder/${entry.id}` })),
     ];
-
-    const createButtons = folder && (
-        <>
-            {folder.can.createSubfolder && (
-                <Button size="sm" variant="secondary" onClick={() => openDialog('new-folder')}>
-                    <Ikon name="tambah" />
-                    Folder baru
-                </Button>
-            )}
-            {folder.can.upload && (
-                <Button size="sm" onClick={pickFiles}>
-                    <Ikon name="unggah" />
-                    Unggah berkas
-                </Button>
-            )}
-        </>
-    );
+    const newActions = [
+        folder?.can.upload && { label: 'Unggah berkas', icon: 'unggah', onClick: pickFiles },
+        folder?.can.createSubfolder && { label: 'Folder baru', icon: 'folder', onClick: () => openDialog('new-folder') },
+    ];
+    // Unit melihat yang masih harus dikerjakan lebih dulu; tim SPI memakai urutan permintaannya.
+    const orderedItems = isUnitView ? [...items].sort((first, second) => unitOrder.indexOf(first.status) - unitOrder.indexOf(second.status)) : items;
+    const itemList = orderedItems.map((item) => (
+        <RequestedItem
+            key={item.id}
+            item={item}
+            meta={folder ? undefined : `Bidang ${item.division}`}
+            isUnitView={isUnitView}
+            roomUrl={roomUrl}
+            maxSizeMb={uploadRules.max_size_mb}
+            maxNoteLength={maxNoteLength}
+            isReviewing={reviewedId === item.id}
+            onAction={onItemAction}
+            onReviewed={closeReview}
+        />
+    ));
 
     return (
-        <AppLayout rapat>
+        <AppLayout rapat newActions={newActions}>
             <Head title={`${folder?.name ?? room.unit} · ${batch.name}`} />
             <PageHeader
                 breadcrumb={trail}
@@ -304,19 +359,34 @@ export default function Ruang({ batch, room, isUnitView, items, folder, breadcru
                 }
                 description={
                     <>
-                        {room.unit} · Tenggat{' '}
-                        <DueDate date={batch.due_date} isPastDue={batch.is_past_due} status={room.status}>
-                            {' '}
-                            pukul 23.59 WITA
-                        </DueDate>
+                        <span className="flex items-start gap-2">
+                            <UnitBadge unit={room.unit} hias />
+                            <span className="min-w-0">
+                                {room.unit} · Tenggat{' '}
+                                <DueDate date={batch.due_date} isPastDue={batch.is_past_due} status={room.status}>
+                                    {' '}
+                                    pukul 23.59 WITA
+                                </DueDate>
+                            </span>
+                        </span>
                         {!folder && batch.description && <span className="mt-1 block whitespace-pre-line">{batch.description}</span>}
                     </>
                 }
                 actions={
-                    room.can_complete && (
-                        <Button variant="secondary" onClick={() => openDialog('complete')}>
-                            Tandai unit selesai
-                        </Button>
+                    (room.can_complete || folder?.can.upload) && (
+                        <>
+                            {folder?.can.upload && (
+                                <Button onClick={pickFiles}>
+                                    <Ikon name="unggah" />
+                                    Unggah
+                                </Button>
+                            )}
+                            {room.can_complete && (
+                                <Button variant="secondary" onClick={() => openDialog('complete')}>
+                                    Tandai unit selesai
+                                </Button>
+                            )}
+                        </>
                     )
                 }
             />
@@ -327,44 +397,61 @@ export default function Ruang({ batch, room, isUnitView, items, folder, breadcru
                 </Alert>
             )}
 
-            {items.length > 0 && (
-                <RequestedItems items={items} isInFolder={folder !== null} roomUrl={roomUrl} maxSizeMb={uploadRules.max_size_mb} onAction={openDialog} />
-            )}
+            <div className="flex items-start gap-6">
+                {rooms.length > 1 && <RoomRail rooms={rooms} activeId={room.id} />}
 
-            <Card>
-                <CardHeader title={folder ? 'Isi folder' : 'Folder bidang'} actions={createButtons} />
-                {folder?.can.upload && (
-                    <div className="px-6 pb-5 max-md:px-4 max-md:pb-4">
-                        <Dropzone uploadUrl={`/folder/${folder.id}/berkas`} rules={uploadRules} inputId={UploadInputId} />
-                    </div>
-                )}
-                {isEmpty ? (
-                    <div className="border-t border-garis-dalam">
-                        <EmptyState inset icon="folder" description={folder?.can.upload ? 'Folder ini masih kosong. Unggah berkas atau buat folder untuk mulai.' : 'Folder ini masih kosong.'}>
-                            {createButtons && <div className="mt-2 flex flex-wrap justify-center gap-2 empty:hidden">{createButtons}</div>}
-                        </EmptyState>
-                    </div>
-                ) : (
-                    <ul className="divide-y divide-garis-dalam border-t border-garis-dalam">
-                        {subfolders.map((subfolder) => (
-                            <FolderRow
-                                key={`folder-${subfolder.id}`}
-                                folder={subfolder}
-                                href={`${roomUrl}/folder/${subfolder.id}`}
-                                count={`${subfolder.file_count} berkas`}
-                                actions={[
-                                    subfolder.can.rename && { label: 'Ubah nama', name: `folder ${subfolder.name}`, onClick: () => openDialog('rename-folder', subfolder) },
-                                    subfolder.can.move && { label: 'Pindahkan', name: `folder ${subfolder.name}`, onClick: () => openDialog('move-folder', subfolder) },
-                                    subfolder.can.archive && { label: 'Hapus', name: `folder ${subfolder.name}`, danger: true, onClick: () => openDialog('delete-folder', subfolder) },
-                                ]}
-                            />
-                        ))}
-                        {files.map((file) => (
-                            <FileRow key={file.id} file={file} onAction={openDialog} />
-                        ))}
-                    </ul>
-                )}
-            </Card>
+                <div className="flex min-w-0 flex-1 flex-col gap-7">
+                    {items.length > 0 && (
+                        <section aria-labelledby="dokumen-diminta" className="flex flex-col gap-3">
+                            <div className="flex flex-wrap items-baseline justify-between gap-2">
+                                <h2 id="dokumen-diminta" className="text-judul font-bold">
+                                    Dokumen yang diminta
+                                </h2>
+                                <span className="text-isi text-teks-2">
+                                    {acceptedCount} dari {items.length} diterima
+                                </span>
+                            </div>
+                            {isUnitView ? (
+                                <ul className="flex flex-col gap-4">{itemList}</ul>
+                            ) : (
+                                <Card as="ul" className="divide-y divide-garis-dalam">
+                                    {itemList}
+                                </Card>
+                            )}
+                        </section>
+                    )}
+
+                    <section aria-labelledby="isi-folder" className="flex flex-col gap-3">
+                        <h2 id="isi-folder" className="text-judul font-bold">
+                            {folder ? 'Isi folder' : isUnitView ? 'Kirim berkas lain' : 'Folder bidang'}
+                        </h2>
+                        {!folder && isUnitView && <p className="-mt-2 text-isi text-teks-2">Buka folder bidang untuk menambah berkas di luar daftar.</p>}
+                        {isEmpty ? (
+                            <EmptyState inset icon="folder" description={folder?.can.upload ? 'Folder ini masih kosong. Unggah berkas atau buat folder untuk mulai.' : 'Folder ini masih kosong.'} />
+                        ) : (
+                            <ContentList sourceLabel={folder ? 'Dari' : 'Isi'} dateLabel={folder ? 'Diunggah' : ''}>
+                                {subfolders.map((subfolder) => (
+                                    <FolderRow
+                                        key={`folder-${subfolder.id}`}
+                                        folder={subfolder}
+                                        href={`${roomUrl}/folder/${subfolder.id}`}
+                                        count={`${subfolder.file_count} berkas`}
+                                        actions={[
+                                            subfolder.can.rename && { label: 'Ubah nama', onClick: () => openDialog('rename-folder', subfolder) },
+                                            subfolder.can.move && { label: 'Pindahkan', icon: 'folder', onClick: () => openDialog('move-folder', subfolder) },
+                                            subfolder.can.archive && { label: 'Hapus', icon: 'sampah', danger: true, onClick: () => openDialog('delete-folder', subfolder) },
+                                        ]}
+                                    />
+                                ))}
+                                {files.map((file) => (
+                                    <FileRow key={file.id} file={file} onAction={openDialog} />
+                                ))}
+                            </ContentList>
+                        )}
+                        {folder?.can.upload && <Dropzone uploadUrl={`/folder/${folder.id}/berkas`} rules={uploadRules} inputId={UploadInputId} />}
+                    </section>
+                </div>
+            </div>
 
             <ActionDialog
                 dialog={dialog}

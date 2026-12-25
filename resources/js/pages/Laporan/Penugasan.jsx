@@ -5,6 +5,7 @@ import DataTable, { CardRow } from '../../components/DataTable';
 import EmptyState from '../../components/EmptyState';
 import { formatDate } from '../../components/fileFormat';
 import PageHeader from '../../components/PageHeader';
+import { UnitBadge } from '../../components/Penanda';
 import AppLayout from '../../layouts/AppLayout';
 
 const reportUrl = (assignment) => `/penugasan/${assignment.id}/laporan`;
@@ -46,7 +47,7 @@ export default function Penugasan({ assignments }) {
                                     </span>
                                 ),
                             },
-                            { header: 'Unit', cell: (assignment) => assignment.unit },
+                            { header: 'Unit', cell: (assignment) => <UnitBadge unit={assignment.unit} /> },
                             { header: 'Mulai', className: 'whitespace-nowrap', cell: (assignment) => formatDate(assignment.start_date) },
                             { header: 'Status', cell: (assignment) => <Status assignment={assignment} /> },
                         ]}

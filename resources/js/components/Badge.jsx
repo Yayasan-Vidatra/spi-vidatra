@@ -13,7 +13,7 @@ export default function Badge({ tone = 'netral', size = 'sm', title, className =
     const box = size === 'md' ? 'px-2.5 py-[3px] text-ket' : 'px-2 py-0.5 text-chip';
 
     return (
-        <span title={title} className={`inline-flex w-fit shrink-0 items-center rounded-full ${box} ${tones[tone] ?? tones.netral} ${className}`}>
+        <span title={title} className={`inline-flex w-fit shrink-0 items-center whitespace-nowrap rounded-full font-semibold ${box} ${tones[tone] ?? tones.netral} ${className}`}>
             {children}
         </span>
     );

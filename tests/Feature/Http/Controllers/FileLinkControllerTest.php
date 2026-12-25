@@ -4,6 +4,7 @@ namespace Tests\Feature\Http\Controllers;
 
 use App\Actions\LinkDocuments;
 use App\Actions\UpdateFileLink;
+use App\Enums\AssignmentStatus;
 use App\Enums\AuditAction;
 use App\Enums\Classification;
 use App\Enums\FolderPurpose;
@@ -130,7 +131,7 @@ class FileLinkControllerTest extends TestCase
 
         $this->store($this->auditor, [$smp, $sd])
             ->assertRedirect(route('penugasan.show', ['assignment' => $this->assignment, 'folder' => $this->workingPapers->id]))
-            ->assertInertiaFlash('success', '2 dokumen ditautkan ke 03 Kertas Kerja.');
+            ->assertInertiaFlash('success', '2 dokumen unit ditambahkan ke 03 Kertas Kerja.');
 
         $this->assertSame($fileCount, File::query()->count());
         $link = $this->workingPapers->fileLinks()->where('file_id', $smp->file_id)->sole();
@@ -152,6 +153,7 @@ class FileLinkControllerTest extends TestCase
             ->where('selectedFolder.links.0.version_number', 1)
             ->where('selectedFolder.links.0.is_reopened', false)
             ->where('selectedFolder.links.0.newer_version_number', null)
+            ->where('selectedFolder.links.0.extension', 'pdf')
             ->where('selectedFolder.links.0.can', ['update' => false, 'remove' => true])
             ->where('folders.0.link_count', 2));
     }
@@ -162,7 +164,7 @@ class FileLinkControllerTest extends TestCase
         $other = $this->acceptedDocument('Rekap gaji');
         $this->link($item);
 
-        $this->store($this->auditor, [$item, $other])->assertInertiaFlash('success', '1 dokumen ditautkan ke 03 Kertas Kerja. 1 lainnya sudah ditautkan sebelumnya.');
+        $this->store($this->auditor, [$item, $other])->assertInertiaFlash('success', '1 dokumen unit ditambahkan ke 03 Kertas Kerja. 1 lainnya sudah ada di folder itu.');
 
         $this->assertSame(2, $this->workingPapers->fileLinks()->count());
         $otherFolder = Folder::factory()->for($this->assignment)->create();
@@ -255,11 +257,39 @@ class FileLinkControllerTest extends TestCase
         $this->actingAsVerified($this->auditor)->patch($url)->assertSessionHasErrors(['link' => UpdateFileLink::UnavailableMessage]);
         $newVersion = $this->addVersion($item);
         $item->forceFill(['accepted_version_id' => $newVersion->id])->save();
-        $this->patch($url)->assertSessionHasNoErrors()->assertInertiaFlash('success', 'Tautan "Laporan kas" sekarang memakai versi 2.');
+        $this->patch($url)->assertSessionHasNoErrors()->assertInertiaFlash('success', '"Laporan kas" di folder ini sekarang memakai versi 2.');
 
         $this->assertSame($newVersion->id, $link->fresh()->file_version_id);
         $properties = $this->assertAuditLogged(AuditAction::FileLinkUpdated, $link)->properties;
         $this->assertSame([2, 1, $oldVersionId], [$properties['version'], $properties['previous_version'], $properties['previous_version_id']]);
+    }
+
+    public function test_dashboard_lists_linked_documents_that_have_a_newer_accepted_version(): void
+    {
+        $item = $this->acceptedDocument();
+        $link = $this->link($item);
+        $dashboard = fn (User $user, int $total): TestResponse => $this->actingAsVerified($user)->get(route('dasbor'))
+            ->assertInertia(fn (AssertableInertia $page) => $page->where('outdatedLinks.total', $total)->has('outdatedLinks.items', $total));
+
+        $dashboard($this->auditor, 0);
+        $item->forceFill(['accepted_version_id' => $this->addVersion($item)->id])->save();
+        $dashboard($this->auditor, 1)->assertInertia(fn (AssertableInertia $page) => $page->where('outdatedLinks.items.0', [
+            'id' => $link->id,
+            'name' => 'Laporan kas',
+            'unit' => 'SMP YPVDP',
+            'folder' => '03 Kertas Kerja',
+            'version_number' => 1,
+            'newer_version_number' => 2,
+            'url' => route('penugasan.show', ['assignment' => $this->assignment, 'folder' => $this->workingPapers->id]),
+        ]));
+
+        // Bukan anggota penugasannya, versi barunya sudah ada di folder yang sama, atau penugasannya ditutup.
+        $dashboard($this->userWithRole(RoleSlug::AuditorSpi), 0);
+        $newerLink = $this->link($item);
+        $dashboard($this->auditor, 0);
+        $newerLink->delete();
+        $this->assignment->forceFill(['status' => AssignmentStatus::Ditutup, 'closed_at' => now()])->save();
+        $dashboard($this->auditor, 0);
     }
 
     public function test_update_is_refused_when_the_folder_already_links_the_newer_version(): void
@@ -280,7 +310,7 @@ class FileLinkControllerTest extends TestCase
         $link = $this->link($item);
 
         $this->actingAsVerified($this->auditor)->delete(route('penugasan.tautan.destroy', [$this->assignment, $link]))
-            ->assertInertiaFlash('success', 'Tautan "Laporan kas" dilepas. Dokumen aslinya tetap ada di Permintaan Dokumen.');
+            ->assertInertiaFlash('success', '"Laporan kas" dilepas dari folder ini. Dokumen aslinya tetap ada di Permintaan Dokumen.');
 
         $this->assertModelMissing($link);
         $this->assertNotSoftDeleted($item->file);

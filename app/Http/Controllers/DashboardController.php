@@ -21,8 +21,9 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  * - Dewan Pengawas: eskalasi terbuka, pengajuan menunggu di H-09, penugasan aktif per unit, status rantai log dan
  *   salinan harian, berkas terbaru.
  * - Kepala SPI (termasuk peran ganda Kepala SPI + Auditor SPI): semua penugasan aktif dengan jumlah slot terlambat,
- *   tindak lanjut yang lewat atau mendekati tenggat, eskalasi terbuka, berkas terbaru.
- * - Auditor SPI: penugasan tempat ia ditunjuk, slot yang menunggu diperiksa, slot terlambat, berkas terbaru.
+ *   tindak lanjut yang lewat atau mendekati tenggat, eskalasi terbuka, permintaan yang berjalan, berkas terbaru.
+ * - Auditor SPI: penugasan tempat ia ditunjuk, slot yang menunggu diperiksa, slot terlambat, dokumen unit yang punya versi
+ *   baru, permintaan yang berjalan, berkas terbaru.
  * - PIC Unit: permintaan dokumen terbuka untuk unitnya dan yang dibagikan kepadanya.
  * - Pengurus Yayasan dan Peninjau Tamu: yang dibagikan kepadanya.
  *
@@ -72,12 +73,15 @@ class DashboardController extends Controller
                 'assignments' => $this->sections->activeAssignments($user, $today),
                 'followUps' => $this->sections->followUps($today),
                 'escalations' => $this->sections->escalations(),
+                'activeRequests' => $this->sections->activeRequests($user),
                 'latestFiles' => $this->sections->latestFiles($user),
             ],
             $user->hasRole(RoleSlug::AuditorSpi) => [
                 'assignments' => $this->sections->activeAssignments($user, $today),
                 'awaitingReview' => $this->sections->itemsAwaitingReview($user),
                 'overdueItems' => $this->sections->overdueItems($user, $today),
+                'outdatedLinks' => $this->sections->outdatedLinks($user),
+                'activeRequests' => $this->sections->activeRequests($user),
                 'latestFiles' => $this->sections->latestFiles($user),
             ],
             $user->hasRole(RoleSlug::PicUnit) => [

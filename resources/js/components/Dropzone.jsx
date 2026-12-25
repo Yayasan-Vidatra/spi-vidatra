@@ -1,6 +1,5 @@
 import { router } from '@inertiajs/react';
 import { useRef, useState } from 'react';
-import Ikon from './Ikon';
 
 const statusText = {
     antre: 'Menunggu giliran',
@@ -56,13 +55,15 @@ function flashSummary(total, failed) {
 }
 
 /**
- * `inputId` memberi id pada pemilih berkas agar tombol di luar area ini bisa membukanya.
+ * Area unggah di bawah daftar berkas. `inputId` memberi id pada pemilih berkas agar tombol di luar area ini bisa membukanya;
+ * begitu unggahan mulai, areanya digulir ke layar supaya progresnya terlihat.
  */
 export default function Dropzone({ uploadUrl, rules, inputId }) {
     const [items, setItems] = useState([]);
     const [isDragging, setIsDragging] = useState(false);
     const [isUploading, setIsUploading] = useState(false);
     const inputRef = useRef(null);
+    const areaRef = useRef(null);
 
     const updateItem = (key, changes) => setItems((current) => current.map((item) => (item.key === key ? { ...item, ...changes } : item)));
 
@@ -93,6 +94,7 @@ export default function Dropzone({ uploadUrl, rules, inputId }) {
 
         setItems(batch);
         setIsUploading(true);
+        areaRef.current?.scrollIntoView?.({ block: 'nearest' });
         let failed = batch.filter((entry) => entry.status === 'gagal').length;
 
         for (const item of batch.filter((entry) => entry.status === 'antre')) {
@@ -113,7 +115,7 @@ export default function Dropzone({ uploadUrl, rules, inputId }) {
     };
 
     return (
-        <div className="flex flex-col gap-3">
+        <div ref={areaRef} className="flex flex-col gap-3">
             <div
                 onDragOver={(event) => {
                     event.preventDefault();
@@ -125,15 +127,12 @@ export default function Dropzone({ uploadUrl, rules, inputId }) {
                     setIsDragging(false);
                     addFiles(event.dataTransfer.files);
                 }}
-                className={`flex flex-col items-center gap-2 rounded-kartu border-[1.5px] border-dashed px-4 py-6 text-center ${
+                className={`flex flex-col items-center gap-1.5 rounded-kartu border-2 border-dashed px-4 py-5 text-center ${
                     isDragging ? 'border-aksen bg-aksen-tint' : 'border-garis-putus bg-permukaan-redup'
                 }`}
             >
-                <span className="text-aksen">
-                    <Ikon name="unggah" size={24} />
-                </span>
                 <span className="text-isi">
-                    Tarik dan lepas berkas ke sini, atau{' '}
+                    <span className="pointer-coarse:hidden">Tarik dan lepas berkas ke sini, atau </span>
                     <label className="cursor-pointer font-semibold text-aksen-tua underline hover:text-aksen-gelap has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-aksen">
                         Pilih berkas
                         <input

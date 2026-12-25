@@ -81,7 +81,7 @@ class FileLinkController extends Controller
         $created = $linkDocuments->handle($request->user(), $folder, $itemIds);
         $skipped = count($itemIds) - $created;
 
-        Inertia::flash('success', "{$created} dokumen ditautkan ke {$folder->name}.".($skipped > 0 ? " {$skipped} lainnya sudah ditautkan sebelumnya." : ''));
+        Inertia::flash('success', "{$created} dokumen unit ditambahkan ke {$folder->name}.".($skipped > 0 ? " {$skipped} lainnya sudah ada di folder itu." : ''));
 
         return $this->toFolder($assignment, $folder->id);
     }
@@ -93,7 +93,7 @@ class FileLinkController extends Controller
 
         $link = $updateFileLink->handle($request->user(), $fileLink);
 
-        Inertia::flash('success', "Tautan \"{$link->file->requestItem->name}\" sekarang memakai versi {$link->version->version_number}.");
+        Inertia::flash('success', "\"{$link->file->requestItem->name}\" di folder ini sekarang memakai versi {$link->version->version_number}.");
 
         return $this->toFolder($assignment, $link->folder_id);
     }
@@ -109,7 +109,7 @@ class FileLinkController extends Controller
             $locked->delete();
         });
 
-        Inertia::flash('success', "Tautan \"{$fileLink->file->requestItem->name}\" dilepas. Dokumen aslinya tetap ada di Permintaan Dokumen.");
+        Inertia::flash('success', "\"{$fileLink->file->requestItem->name}\" dilepas dari folder ini. Dokumen aslinya tetap ada di Permintaan Dokumen.");
 
         return $this->toFolder($assignment, $fileLink->folder_id);
     }

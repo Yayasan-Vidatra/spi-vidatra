@@ -24,6 +24,7 @@ use App\Notifications\AssignmentStatusChanged;
 use App\Notifications\DocumentRequestReceived;
 use App\Notifications\RequestItemsEscalated;
 use App\Services\AuditLogger;
+use App\Services\DashboardSections;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\LazilyRefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -161,7 +162,7 @@ class DashboardControllerTest extends TestCase
         $older = $this->slot($assignment, '2027-04-05', name: 'Laporan kas');
         $uploaded = $this->slot($assignment, '2027-04-12', RequestItemStatus::Diunggah, 'Daftar aset');
         $this->slot($assignment, '2027-04-20');
-        $this->slot($otherAssignment, '2027-04-12');
+        $hidden = $this->slot($otherAssignment, '2027-04-01');
         $this->slot($otherAssignment, '2027-04-12', RequestItemStatus::Diunggah);
         $this->slot(Assignment::factory()->withAuditor($auditor)->closed()->create(), '2027-04-12');
         $completed = $this->slot($assignment, '2027-04-12');
@@ -176,6 +177,8 @@ class DashboardControllerTest extends TestCase
             ->where('assignments.0.overdue_count', 2)
             ->where('assignments.0.awaiting_review_count', 1)
             ->missing('assignments.0.title')
+            // Penanda di menu dan daftarnya selalu sama jumlahnya.
+            ->where('auth.user.awaiting_review_count', 1)
             ->where('awaitingReview.total', 1)
             ->where('awaitingReview.items.0.id', $uploaded->id)
             ->where('awaitingReview.items.0.name', 'Daftar aset')
@@ -191,6 +194,11 @@ class DashboardControllerTest extends TestCase
             ->where('overdueItems.items.1.due_date', '2027-04-12')
             ->where('overdueItems.items.1.days_late', 8)
             ->where('overdueItems.items.1.url', route('permintaan-dokumen.ruang.show', [$overdue->documentRequest->request_batch_id, $overdue->documentRequest]))
+            ->where('outdatedLinks.total', 0)
+            ->has('activeRequests', DashboardSections::ActiveRequestLimit)
+            ->where('activeRequests.0.id', $older->documentRequest->request_batch_id)
+            ->where('activeRequests.0.progress.overdue', 1)
+            ->where('activeRequests', fn ($requests): bool => ! collect($requests)->contains('id', $hidden->documentRequest->request_batch_id))
             ->has('latestFiles', 1)
             ->where('latestFiles.0.id', $visible->id)
             ->where('latestFiles.0.url', route('berkas.show', $visible))

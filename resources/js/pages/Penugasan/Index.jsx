@@ -7,6 +7,7 @@ import EmptyState from '../../components/EmptyState';
 import { formatDate } from '../../components/fileFormat';
 import Ikon from '../../components/Ikon';
 import PageHeader from '../../components/PageHeader';
+import { FolderIkon, UnitBadge } from '../../components/Penanda';
 import Tabs from '../../components/Tabs';
 import AppLayout from '../../layouts/AppLayout';
 
@@ -64,23 +65,32 @@ export default function Index({ tab, assignments, can }) {
                                 width: '40%',
                                 rowHeader: true,
                                 cell: (assignment) => (
-                                    <>
-                                        <Link href={`/penugasan/${assignment.id}`} className="tautan break-words">
-                                            {assignment.code}
-                                        </Link>
-                                        <div className="mt-0.5 text-ket font-normal text-teks-3">Mulai {formatDate(assignment.start_date)}</div>
-                                    </>
+                                    <span className="flex items-center gap-3.5">
+                                        <FolderIkon size={36} />
+                                        <span className="flex min-w-0 flex-col gap-0.5">
+                                            <Link href={`/penugasan/${assignment.id}`} className="text-isi-besar break-words text-teks hover:text-aksen-tua hover:underline">
+                                                {assignment.title}
+                                            </Link>
+                                            <span className="text-ket font-normal break-words text-teks-3">{assignment.code}</span>
+                                        </span>
+                                    </span>
                                 ),
                             },
-                            { header: 'Unit', width: '18%', cell: (assignment) => assignment.unit },
+                            { header: 'Unit', width: '10%', cell: (assignment) => <UnitBadge unit={assignment.unit} /> },
+                            { header: 'Mulai', width: '14%', className: 'whitespace-nowrap text-teks-2', cell: (assignment) => formatDate(assignment.start_date) },
                             { header: 'Ketua tim', width: '18%', cell: (assignment) => assignment.team_lead ?? <span className="text-teks-3">Belum ditentukan</span> },
-                            { header: 'Status', width: '24%', cell: (assignment) => <StatusBadge assignment={assignment} /> },
+                            { header: 'Status', width: '18%', cell: (assignment) => <StatusBadge assignment={assignment} /> },
                         ]}
                         card={(assignment) => (
                             <CardRow
                                 href={`/penugasan/${assignment.id}`}
-                                title={assignment.code}
-                                meta={[assignment.unit, assignment.team_lead && `ketua tim ${assignment.team_lead}`, `mulai ${formatDate(assignment.start_date)}`].filter(Boolean).join(' · ')}
+                                title={
+                                    <span className="flex items-center gap-2">
+                                        <UnitBadge unit={assignment.unit} />
+                                        <span className="min-w-0">{assignment.title}</span>
+                                    </span>
+                                }
+                                meta={[assignment.code, assignment.team_lead && `ketua tim ${assignment.team_lead}`, `mulai ${formatDate(assignment.start_date)}`].filter(Boolean).join(' · ')}
                             >
                                 <StatusBadge assignment={assignment} />
                             </CardRow>
@@ -88,7 +98,6 @@ export default function Index({ tab, assignments, can }) {
                     />
                 )}
 
-                <div className="border-t border-garis-dalam px-6 py-3.5 text-isi text-teks-2 max-md:px-4">Menampilkan {assignments.length} penugasan</div>
             </Card>
         </AppLayout>
     );

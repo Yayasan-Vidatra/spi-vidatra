@@ -6,6 +6,7 @@ use App\Enums\Classification;
 use App\Enums\DocumentRequestStatus;
 use App\Enums\RequestItemStatus;
 use App\Models\DocumentRequest;
+use App\Models\RequestBatch;
 use App\Models\RequestItem;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -60,6 +61,23 @@ class RequestProgress
     public function completedCount(Collection $documentRequests): int
     {
         return $documentRequests->where('status', DocumentRequestStatus::Selesai)->count();
+    }
+
+    /**
+     * Kartu semua unit di satu permintaan yang boleh dilihat pengguna, untuk daftar unit di H-17.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function cards(RequestBatch $batch, User $user, bool $isTeam): array
+    {
+        return $batch->documentRequests()
+            ->unless($isTeam, fn (Builder $visible) => $visible->visibleTo($user))
+            ->orderBy('unit_id')
+            ->with(['unit', 'divisions', 'folder', ...$this->itemsFor($user)])
+            ->get()
+            ->each(fn (DocumentRequest $documentRequest) => $documentRequest->setRelation('batch', $batch))
+            ->map(fn (DocumentRequest $documentRequest): array => $this->card($documentRequest, $user))
+            ->all();
     }
 
     /**

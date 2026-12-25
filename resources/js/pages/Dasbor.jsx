@@ -5,10 +5,13 @@ import { buttonClass } from '../components/Button';
 import Card, { CardHeader } from '../components/Card';
 import ClassificationBadge from '../components/ClassificationBadge';
 import DataTable, { CardRow } from '../components/DataTable';
+import DueDate from '../components/DueDate';
 import EmptyState from '../components/EmptyState';
 import { formatDate, formatDateTime } from '../components/fileFormat';
+import Ikon from '../components/Ikon';
 import PageHeader from '../components/PageHeader';
-import StatTile, { StatGrid } from '../components/StatTile';
+import { FileTile, UnitBadge } from '../components/Penanda';
+import RequestProgress from '../components/RequestProgress';
 import AppLayout from '../layouts/AppLayout';
 
 function ListFooter({ total, shown }) {
@@ -20,15 +23,18 @@ function ListFooter({ total, shown }) {
 }
 
 /**
- * Kartu daftar di kolom kiri: judul 17px, keterangan, lalu tabel (kartu bertumpuk di HP) atau keadaan kosong.
+ * Daftar di kolom kiri: judul, keterangan, lalu kartu berisi tabel (kartu bertumpuk di HP) atau keadaan kosong.
  */
-function ListCard({ title, description, action, isEmpty, emptyText, children }) {
+function ListCard({ title, description, action, isEmpty = false, emptyText, children }) {
     return (
-        <Card>
-            <CardHeader title={title} actions={action} />
-            {description && <p className="-mt-3 px-6 pb-4 text-ket leading-normal text-teks-3 max-md:px-4">{description}</p>}
-            {isEmpty ? <EmptyState inset description={emptyText} /> : children}
-        </Card>
+        <section aria-label={title} className="flex flex-col gap-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                <h2 className="text-judul font-bold">{title}</h2>
+                {action}
+                {description && <p className="w-full text-ket leading-normal text-teks-3">{description}</p>}
+            </div>
+            <Card className="overflow-hidden">{isEmpty ? <EmptyState inset description={emptyText} /> : children}</Card>
+        </section>
     );
 }
 
@@ -42,12 +48,9 @@ function Escalations({ escalations }) {
     return (
         <ListCard
             title={`Eskalasi tenggat Piagam (${escalations.total})`}
-            description="Slot permintaan yang belum diterima 10 hari kerja setelah tenggat (Piagam Pasal 17 ayat (2)), dan tindak lanjut yang melewati tenggat (Pasal 20 dan 22)."
-            isEmpty={escalations.items.length === 0}
-            emptyText="Tidak ada eskalasi yang terbuka."
+            description="Dokumen permintaan yang belum diterima 10 hari kerja setelah tenggat (Piagam Pasal 17 ayat (2)), dan tindak lanjut yang melewati tenggat (Pasal 20 dan 22)."
         >
             <DataTable
-                topBorder
                 rows={escalations.items}
                 columns={[
                     {
@@ -85,9 +88,9 @@ function Escalations({ escalations }) {
 }
 
 /**
- * Daftar slot permintaan: slot terlambat (KF-08) atau slot yang menunggu diperiksa.
+ * Daftar dokumen permintaan: yang terlambat (KF-08) atau yang menunggu diperiksa.
  */
-function RequestItems({ title, list, emptyText, status, isOverdue = false }) {
+function RequestItems({ title, list, status, isOverdue = false }) {
     const requestOf = (item) => [item.request, item.assignment_code, item.unit].filter(Boolean).join(' · ');
     const dueOf = (item) => (
         <>
@@ -97,9 +100,8 @@ function RequestItems({ title, list, emptyText, status, isOverdue = false }) {
     );
 
     return (
-        <ListCard title={`${title} (${list.total})`} isEmpty={list.items.length === 0} emptyText={emptyText}>
+        <ListCard title={`${title} (${list.total})`}>
             <DataTable
-                topBorder
                 rows={list.items}
                 columns={[
                     {
@@ -133,7 +135,6 @@ function AssignmentsByUnit({ units }) {
     return (
         <ListCard title="Penugasan aktif per unit" isEmpty={units.length === 0} emptyText="Belum ada penugasan aktif.">
             <DataTable
-                topBorder
                 rows={units}
                 rowKey={(unit) => unit.unit}
                 columns={[
@@ -174,18 +175,15 @@ function Assignments({ assignments }) {
     const overdueBadge = (assignment) =>
         assignment.overdue_count > 0 ? (
             <Badge tone="peringatan" size="md">
-                {assignment.overdue_count} slot terlambat
+                {assignment.overdue_count} terlambat
             </Badge>
         ) : (
-            <Badge tone="sukses" size="md">
-                Tidak ada slot terlambat
-            </Badge>
+            <span className="text-teks-2">0</span>
         );
 
     return (
-        <ListCard title={`Penugasan aktif (${assignments.length})`} isEmpty={assignments.length === 0} emptyText="Belum ada penugasan aktif." action={<Link href="/penugasan" className="tautan text-isi font-medium">Lihat semua</Link>}>
+        <ListCard title={`Penugasan aktif (${assignments.length})`} isEmpty={assignments.length === 0} emptyText="Belum ada penugasan aktif." action={<Link href="/penugasan" className="tautan text-isi font-semibold">Lihat semua</Link>}>
             <DataTable
-                topBorder
                 rows={assignments}
                 columns={[
                     {
@@ -198,13 +196,13 @@ function Assignments({ assignments }) {
                             </Link>
                         ),
                     },
-                    { header: 'Unit', cell: (assignment) => assignment.unit },
-                    { header: 'Slot terlambat', cell: overdueBadge },
+                    { header: 'Unit', cell: (assignment) => <UnitBadge unit={assignment.unit} /> },
+                    { header: 'Terlambat', cell: overdueBadge },
                     { header: 'Menunggu diperiksa', className: 'text-teks-2', cell: (assignment) => assignment.awaiting_review_count },
                 ]}
                 card={(assignment) => (
                     <CardRow href={assignment.url} title={assignment.code} meta={`${assignment.unit} · ${assignment.awaiting_review_count} menunggu diperiksa`}>
-                        {overdueBadge(assignment)}
+                        {assignment.overdue_count > 0 && overdueBadge(assignment)}
                     </CardRow>
                 )}
             />
@@ -215,7 +213,7 @@ function Assignments({ assignments }) {
 function FollowUpList({ title, followUps, isOverdue }) {
     return (
         <div className="flex flex-col">
-            <h3 className={`border-t border-garis-dalam px-6 pt-4 pb-2 text-isi font-semibold max-md:px-4 ${isOverdue ? 'text-bahaya' : ''}`}>{title}</h3>
+            <h3 className={`border-garis-dalam px-6 [div+div>&]:border-t pt-4 pb-2 text-isi font-semibold max-md:px-4 ${isOverdue ? 'text-bahaya' : ''}`}>{title}</h3>
             <ul className="divide-y divide-garis-dalam">
                 {followUps.map((followUp) => (
                     <li key={followUp.id}>
@@ -244,8 +242,6 @@ function FollowUps({ followUps }) {
         <ListCard
             title="Tindak lanjut"
             description="Belum selesai dan sudah lewat tenggat, atau tenggatnya dalam 5 hari kerja."
-            isEmpty={followUps.overdue.length === 0 && followUps.due_soon.length === 0}
-            emptyText="Tidak ada tindak lanjut yang lewat atau mendekati tenggat."
         >
             {followUps.overdue.length > 0 && <FollowUpList title={`Lewat tenggat (${followUps.overdue.length})`} followUps={followUps.overdue} isOverdue />}
             {followUps.due_soon.length > 0 && <FollowUpList title={`Mendekati tenggat (${followUps.due_soon.length})`} followUps={followUps.due_soon} isOverdue={false} />}
@@ -272,9 +268,8 @@ function UnitRequests({ requests }) {
     );
 
     return (
-        <ListCard title="Permintaan dokumen untuk unit Anda" isEmpty={requests.length === 0} emptyText="Tidak ada permintaan yang terbuka.">
+        <ListCard title="Permintaan dokumen untuk unit Anda">
             <DataTable
-                topBorder
                 rows={requests}
                 columns={[
                     {
@@ -320,7 +315,7 @@ function SharesReceived({ shares }) {
                 )
             }
         >
-            <ul className="divide-y divide-garis-dalam border-t border-garis-dalam">
+            <ul className="divide-y divide-garis-dalam">
                 {shares.map((share) => (
                     <li key={share.id}>
                         <CardRow
@@ -349,7 +344,7 @@ function Notifications({ notifications, unreadCount }) {
     const shown = isShowingAll ? notifications : notifications.slice(0, VisibleNotificationCount);
 
     return (
-        <div id="notifikasi" className="flex scroll-mt-6 flex-col gap-4">
+        <section id="notifikasi" aria-label="Notifikasi" className="flex scroll-mt-24 flex-col gap-4">
             <CardHeader
                 inset
                 title={
@@ -414,18 +409,21 @@ function Notifications({ notifications, unreadCount }) {
                     {isShowingAll ? 'Tampilkan 5 terbaru saja' : 'Lihat semua notifikasi'}
                 </button>
             )}
-        </div>
+        </section>
     );
 }
 
 function SideSection({ title, children }) {
     return (
-        <div className="flex flex-col gap-3 border-t border-garis-dalam pt-4 text-isi">
-            <h3 className="text-isi font-semibold">{title}</h3>
+        <section aria-label={title} className="flex flex-col gap-3 text-isi">
+            <h2 className="text-judul font-bold">{title}</h2>
             {children}
-        </div>
+        </section>
     );
 }
+
+/** Berkas terbaru yang tampil di Beranda. */
+const VisibleFileCount = 5;
 
 function LatestFiles({ files }) {
     return (
@@ -433,19 +431,19 @@ function LatestFiles({ files }) {
             {files.length === 0 ? (
                 <p className="text-teks-3">Belum ada berkas.</p>
             ) : (
-                <ul className="flex flex-col gap-3">
-                    {files.map((file) => (
-                        <li key={file.id} className="flex justify-between gap-3">
-                            <span className="flex min-w-0 flex-col gap-0.5">
-                                <Link href={file.url} className="tautan [overflow-wrap:anywhere]">
+                <ul className="flex flex-col divide-y divide-garis-dalam">
+                    {files.slice(0, VisibleFileCount).map((file) => (
+                        <li key={file.id} className="flex items-center gap-3.5 py-2.5 first:pt-0">
+                            <FileTile name={file.name} />
+                            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                                <Link href={file.url} className="truncate font-semibold text-teks hover:text-aksen-tua hover:underline" title={file.name}>
                                     {file.name}
                                 </Link>
-                                <span className="text-ket text-teks-3">
-                                    {file.assignment_code ? `${file.assignment_code} · ` : 'Folder umum · '}
-                                    {file.folder} · {formatDateTime(file.updated_at)}
+                                <span className="truncate text-ket text-teks-3">
+                                    {file.assignment_code ?? 'Regulasi dan Templat'}, {file.folder}
                                 </span>
                             </span>
-                            <ClassificationBadge value={file.classification} label={file.classification_label} />
+                            {file.classification === 'rahasia' && <ClassificationBadge value={file.classification} label={file.classification_label} />}
                         </li>
                     ))}
                 </ul>
@@ -509,133 +507,257 @@ function LogStatus({ logStatus }) {
     );
 }
 
+const taskTones = {
+    aksen: { box: 'bg-aksen text-white', soft: 'text-aksen-tint', button: 'bg-permukaan text-aksen-tua' },
+    peringatan: { box: 'bg-peringatan-latar text-peringatan', soft: 'text-peringatan', button: 'bg-peringatan text-white' },
+    bahaya: { box: 'bg-bahaya-latar text-bahaya', soft: 'text-bahaya', button: 'bg-bahaya text-white' },
+};
+
+/** Paling banyak kartu di "menunggu Anda"; sisanya tetap ada di daftar di bawahnya. */
+const VisibleTaskCount = 3;
+
 /**
- * Kartu ringkasan di atas dasbor, dihitung dari bagian yang dikirim server untuk peran pengguna.
+ * Hal yang menunggu pengguna, dari bagian yang dikirim server untuk perannya: satu kartu per jenis dengan yang paling
+ * mendesak sebagai judul, atau satu kartu per permintaan untuk PIC. `count` jumlah semua yang sejenis.
  */
-function summaryTiles({ escalations, pendingApprovals, assignmentsByUnit, logStatus, assignments, followUps, awaitingReview, overdueItems, unitRequests, sharesReceived }) {
-    const tiles = [];
+function tasksOf({ pendingApprovals, awaitingReview, outdatedLinks, overdueItems, escalations, followUps, unitRequests, logStatus }) {
+    const tasks = [];
+    const first = (list) => list?.items[0];
 
-    if (escalations) {
-        tiles.push({
-            label: 'Eskalasi terbuka',
-            value: escalations.total,
-            note: escalations.total === 0 ? 'Semua dalam batas Piagam' : 'Melewati batas Piagam',
-            noteTone: escalations.total === 0 ? 'sukses' : 'bahaya',
+    if (pendingApprovals && pendingApprovals.requests + pendingApprovals.shares > 0) {
+        const count = pendingApprovals.requests + pendingApprovals.shares;
+        tasks.push({
+            tone: 'aksen',
+            count,
+            eyebrow: 'Menunggu keputusan',
+            title: `${count} pengajuan perlu diputuskan`,
+            note: `${pendingApprovals.requests} pengajuan akun dan penugasan, ${pendingApprovals.shares} berbagi Rahasia`,
+            action: 'Buka Persetujuan',
+            href: pendingApprovals.url,
         });
     }
 
-    if (pendingApprovals) {
-        tiles.push({
-            label: 'Menunggu keputusan',
-            value: pendingApprovals.requests + pendingApprovals.shares,
-            note: `${pendingApprovals.requests} pengajuan · ${pendingApprovals.shares} berbagi Rahasia`,
+    if (first(awaitingReview)) {
+        const item = first(awaitingReview);
+        tasks.push({ tone: 'aksen', count: awaitingReview.total, eyebrow: 'Menunggu diperiksa', title: `${item.name} dari ${item.unit}`, note: `Untuk ${item.request}`, action: 'Periksa', href: item.url });
+    }
+
+    if (first(outdatedLinks)) {
+        const link = first(outdatedLinks);
+        tasks.push({
+            tone: 'peringatan',
+            count: outdatedLinks.total,
+            eyebrow: 'Versi baru dari unit',
+            title: `${link.name} di ${link.folder} masih versi ${link.version_number}`,
+            note: `Versi ${link.newer_version_number} dari ${link.unit} sudah diterima`,
+            action: 'Lihat berkas',
+            href: link.url,
         });
     }
 
-    if (assignmentsByUnit) {
-        tiles.push({
-            label: 'Penugasan aktif',
-            value: assignmentsByUnit.reduce((total, unit) => total + unit.assignments.length, 0),
-            note: assignmentsByUnit.map((unit) => unit.unit).join(', ') || 'Belum ada',
+    if (first(overdueItems)) {
+        const item = first(overdueItems);
+        tasks.push({
+            tone: 'bahaya',
+            count: overdueItems.total,
+            eyebrow: `Lewat tenggat ${item.days_late} hari`,
+            title: `${item.unit} belum mengirim ${item.name}`,
+            note: `Tenggat ${formatDate(item.due_date)}, ${item.request}`,
+            action: 'Buka permintaan',
+            href: item.url,
         });
     }
 
-    if (assignments) {
-        tiles.push({ label: 'Penugasan aktif', value: assignments.length, note: assignments.map((assignment) => assignment.unit).filter((unit, index, units) => units.indexOf(unit) === index).join(', ') || 'Belum ada' });
+    if (first(escalations)) {
+        const item = first(escalations);
+        tasks.push({ tone: 'bahaya', count: escalations.total, eyebrow: 'Eskalasi tenggat Piagam', title: `${item.name}, ${item.unit}`, note: `Batas Piagam ${formatDate(item.charter_deadline)}`, action: 'Buka', href: item.url });
     }
 
-    if (awaitingReview) {
-        tiles.push({ label: 'Menunggu diperiksa', value: awaitingReview.total, note: 'Unggahan unit' });
+    if (followUps?.overdue.length > 0) {
+        const [item] = followUps.overdue;
+        tasks.push({ tone: 'bahaya', count: followUps.overdue.length, eyebrow: 'Tindak lanjut lewat tenggat', title: `${item.name}, ${item.unit}`, note: `Tenggat ${formatDate(item.due_on)}`, action: 'Buka', href: `${item.url}?tab=tindak-lanjut` });
     }
 
-    if (overdueItems) {
-        tiles.push({ label: 'Slot terlambat', value: overdueItems.total, note: overdueItems.total === 0 ? 'Semua tepat waktu' : 'Lewat tenggat', noteTone: overdueItems.total === 0 ? 'sukses' : 'peringatan' });
-    }
-
-    if (followUps) {
-        tiles.push({
-            label: 'Tindak lanjut lewat tenggat',
-            value: followUps.overdue.length,
-            note: `${followUps.due_soon.length} mendekati tenggat`,
-            noteTone: followUps.overdue.length === 0 ? 'biasa' : 'bahaya',
+    if (followUps?.due_soon.length > 0) {
+        const [item] = followUps.due_soon;
+        tasks.push({
+            tone: 'peringatan',
+            count: followUps.due_soon.length,
+            eyebrow: 'Tindak lanjut mendekati tenggat',
+            title: `${item.name}, ${item.unit}`,
+            note: `Tenggat ${formatDate(item.due_on)}`,
+            action: 'Buka',
+            href: `${item.url}?tab=tindak-lanjut`,
         });
     }
 
-    if (unitRequests) {
-        const pending = unitRequests.reduce((total, request) => total + request.pending_count, 0);
-        const overdue = unitRequests.reduce((total, request) => total + request.overdue_count, 0);
-        tiles.push({ label: 'Permintaan terbuka', value: unitRequests.length, note: `${pending} dokumen belum diunggah` });
-        tiles.push({ label: 'Dokumen terlambat', value: overdue, note: overdue === 0 ? 'Semua dalam tenggat' : 'Lewat tenggat', noteTone: overdue === 0 ? 'sukses' : 'bahaya' });
+    for (const request of unitRequests ?? []) {
+        if (request.overdue_count > 0) {
+            tasks.push({ tone: 'bahaya', count: 1, eyebrow: 'Lewat tenggat', title: request.name, note: `${request.overdue_count} dokumen terlambat, tenggat ${formatDate(request.due_date)}`, action: 'Kirim dokumen', href: request.url });
+        } else if (request.pending_count > 0 || request.item_count === 0) {
+            tasks.push({
+                tone: 'aksen',
+                count: 1,
+                eyebrow: `Tenggat ${formatDate(request.due_date)}`,
+                title: request.name,
+                note: request.item_count > 0 ? `${request.pending_count} dokumen belum diunggah` : 'Tanpa daftar dokumen',
+                action: 'Kirim dokumen',
+                href: request.url,
+            });
+        }
     }
 
-    if (sharesReceived) {
-        tiles.push({ label: 'Dibagikan kepada Anda', value: sharesReceived.length, note: 'Masih berlaku' });
+    const logProblem = logStatus && logProblemOf(logStatus);
+
+    if (logProblem) {
+        tasks.push({ tone: logProblem.isBroken ? 'bahaya' : 'peringatan', count: 1, eyebrow: 'Log audit dan cadangan', title: logProblem.title, note: 'Rinciannya ada di Log Audit', action: 'Buka Log Audit', href: logStatus.url });
     }
 
-    if (logStatus) {
-        const { lastVerification, dailyCopy, backup } = logStatus;
-        const hasProblem = dailyCopy.last === null || dailyCopy.last.failed || backup.last === null || backup.last.failed;
-        tiles.push({
-            label: 'Integritas log',
-            value: lastVerification === null ? 'Belum' : lastVerification.is_valid ? 'Utuh' : 'Putus',
-            valueTone: lastVerification !== null && !lastVerification.is_valid ? 'bahaya' : undefined,
-            note: hasProblem ? 'Salinan harian atau cadangan perlu dicek' : 'Salinan dan cadangan berhasil',
-            noteTone: hasProblem ? 'peringatan' : 'sukses',
-        });
+    return tasks;
+}
+
+function logProblemOf({ lastVerification, dailyCopy, backup }) {
+    if (lastVerification && !lastVerification.is_valid) {
+        return { isBroken: true, title: `Rantai log putus di baris ${lastVerification.broken_at_id}` };
     }
 
-    return tiles.slice(0, 4);
+    const problems = [
+        lastVerification === null && 'rantai log belum diverifikasi',
+        (dailyCopy.last === null || dailyCopy.last.failed) && 'salinan harian belum berhasil',
+        (backup.last === null || backup.last.failed) && 'cadangan harian belum berhasil',
+    ].filter(Boolean);
+
+    return problems.length === 0 ? null : { isBroken: false, title: `Perlu dicek: ${problems.join(', ')}` };
+}
+
+function TaskCard({ task }) {
+    const tone = taskTones[task.tone];
+
+    return (
+        <li>
+            <Link href={task.href} className={`group flex h-full gap-4 rounded-kartu p-5 md:min-h-52 md:flex-col max-md:items-center max-md:p-4 ${tone.box}`}>
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                    <span className={`text-ket font-semibold ${tone.soft}`}>{task.eyebrow}</span>
+                    <strong className="text-judul leading-snug font-bold break-words line-clamp-3">{task.title}</strong>
+                    <span className={`text-isi leading-normal break-words ${tone.soft}`}>
+                        {task.note}
+                        {task.count > 1 && `. ${task.count - 1} lainnya di bawah`}
+                    </span>
+                </span>
+                <span className={`flex h-kontrol shrink-0 items-center self-start rounded-full px-5 text-isi font-bold group-hover:underline max-md:self-center max-md:px-4 ${tone.button}`}>{task.action}</span>
+            </Link>
+        </li>
+    );
 }
 
 /**
- * H-03 Dasbor per peran (US-28). Server hanya mengirim bagian untuk peran pengguna; bagian yang tidak dikirim tidak
- * ditampilkan.
+ * Hal yang menunggu pengguna, atau kabar bahwa tidak ada. `clear` menyebut bagian yang sudah dicek dan kosong.
+ */
+function Tasks({ tasks, clear }) {
+    if (tasks.length === 0 && clear.length === 0) {
+        return null;
+    }
+
+    return (
+        <section aria-label="Menunggu Anda" className="flex flex-col gap-3">
+            {tasks.length > 0 && (
+                <ul className="grid gap-4 max-md:gap-3 md:grid-cols-[repeat(auto-fill,minmax(280px,1fr))]">
+                    {tasks.slice(0, VisibleTaskCount).map((task) => (
+                        <TaskCard key={`${task.eyebrow}-${task.href}`} task={task} />
+                    ))}
+                </ul>
+            )}
+            {clear.length > 0 && (
+                <p className="flex items-start gap-2.5 text-isi leading-normal text-sukses">
+                    <Ikon name="centang" size={18} className="mt-0.5" />
+                    {clear.join(' ')}
+                </p>
+            )}
+        </section>
+    );
+}
+
+/**
+ * Permintaan yang masih terbuka dengan bilah kemajuannya.
+ */
+function ActiveRequests({ requests }) {
+    return (
+        <section aria-labelledby="permintaan-berjalan" className="flex flex-col gap-3">
+            <div className="flex items-baseline justify-between gap-3">
+                <h2 id="permintaan-berjalan" className="text-judul font-bold">
+                    Permintaan berjalan
+                </h2>
+                <Link href="/permintaan-dokumen" className="tautan text-isi font-semibold">
+                    Lihat semua
+                </Link>
+            </div>
+            {requests.length === 0 ? (
+                <EmptyState icon="masuk" description="Belum ada permintaan dokumen yang aktif." />
+            ) : (
+                <ul className="flex flex-col gap-3">
+                    {requests.map((request) => (
+                        <Card as="li" key={request.id}>
+                            <Link href={request.url} className="flex flex-col gap-3 rounded-kartu px-5 py-4 text-teks hover:bg-permukaan-redup">
+                                <span className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+                                    <strong className="min-w-0 text-isi-besar font-bold break-words">{request.name}</strong>
+                                    <span className="text-isi text-teks-3">
+                                        Tenggat <DueDate date={request.due_date} isPastDue={request.is_past_due} status={request.status} />
+                                    </span>
+                                </span>
+                                <RequestProgress progress={request.progress} />
+                            </Link>
+                        </Card>
+                    ))}
+                </ul>
+            )}
+        </section>
+    );
+}
+
+function greeting() {
+    const hour = Number(new Date().toLocaleTimeString('en-GB', { hour: '2-digit', timeZone: 'Asia/Makassar' }).slice(0, 2));
+
+    return hour < 11 ? 'Selamat pagi' : hour < 15 ? 'Selamat siang' : hour < 18 ? 'Selamat sore' : 'Selamat malam';
+}
+
+/**
+ * H-03 Beranda per peran (US-28). Yang menunggu pengguna tampil lebih dulu, lalu daftar lengkapnya. Server hanya mengirim
+ * bagian untuk peran pengguna; bagian yang tidak dikirim tidak ditampilkan.
  */
 export default function Dasbor(props) {
-    const { notifications, escalations, pendingApprovals, assignmentsByUnit, logStatus, latestFiles, assignments, followUps, awaitingReview, overdueItems, unitRequests, sharesReceived } =
-        props;
+    const { notifications, escalations, assignmentsByUnit, logStatus, latestFiles, assignments, followUps, awaitingReview, overdueItems, unitRequests, sharesReceived, activeRequests, pendingApprovals } = props;
     const { auth } = usePage().props;
     const today = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Makassar' });
-    const pendingTotal = pendingApprovals ? pendingApprovals.requests + pendingApprovals.shares : 0;
-    const tiles = summaryTiles(props);
+    const tasks = tasksOf(props);
+    const taskCount = tasks.reduce((total, task) => total + task.count, 0);
+    const clear = [
+        pendingApprovals && pendingApprovals.requests + pendingApprovals.shares === 0 && 'Tidak ada pengajuan yang menunggu keputusan.',
+        awaitingReview?.total === 0 && 'Tidak ada unggahan yang menunggu diperiksa.',
+        overdueItems?.total === 0 && 'Tidak ada dokumen yang lewat tenggat.',
+        escalations?.total === 0 && 'Tidak ada eskalasi yang terbuka.',
+        followUps && followUps.overdue.length + followUps.due_soon.length === 0 && 'Tidak ada tindak lanjut yang lewat atau mendekati tenggat.',
+        unitRequests && tasks.length === 0 && 'Tidak ada dokumen yang perlu dikirim sekarang.',
+    ].filter(Boolean);
 
     return (
         <AppLayout>
-            <Head title="Dasbor" />
-            <PageHeader
-                title="Dasbor"
-                description={`${auth.user.role} · ${today}`}
-                actions={
-                    pendingApprovals && (
-                        <Link href={pendingApprovals.url} className={buttonClass()}>
-                            Buka Persetujuan{pendingTotal > 0 && ` (${pendingTotal})`}
-                        </Link>
-                    )
-                }
-            />
+            <Head title="Beranda" />
+            <PageHeader title={`${greeting()}, ${auth.user.name}`} description={`${today}.${taskCount > 0 ? ` Ada ${taskCount} hal yang menunggu Anda.` : ''}`} />
 
-            {tiles.length > 0 && (
-                <StatGrid label="Ringkasan">
-                    {tiles.map((tile) => (
-                        <StatTile key={tile.label} {...tile} />
-                    ))}
-                </StatGrid>
-            )}
+            <Tasks tasks={tasks} clear={clear} />
 
-            <div className="flex flex-wrap items-start gap-6">
-                <div className="flex min-w-0 flex-[3_1_520px] flex-col gap-6">
-                    {escalations && <Escalations escalations={escalations} />}
-                    {followUps && <FollowUps followUps={followUps} />}
-                    {unitRequests && <UnitRequests requests={unitRequests} />}
-                    {awaitingReview && (
-                        <RequestItems title="Menunggu diperiksa" list={awaitingReview} emptyText="Tidak ada unggahan yang menunggu diperiksa." status={(item) => item.status_label} />
-                    )}
-                    {overdueItems && (
+            <div className="flex flex-wrap items-start gap-x-8 gap-y-7 pt-2">
+                <div className="flex min-w-0 flex-[3_1_520px] flex-col gap-7">
+                    {escalations?.total > 0 && <Escalations escalations={escalations} />}
+                    {followUps && followUps.overdue.length + followUps.due_soon.length > 0 && <FollowUps followUps={followUps} />}
+                    {unitRequests?.length > 0 && <UnitRequests requests={unitRequests} />}
+                    {/* Bila hanya satu, kartunya di atas sudah memuat semuanya. */}
+                    {awaitingReview?.total > 1 && <RequestItems title="Menunggu diperiksa" list={awaitingReview} status={(item) => item.status_label} />}
+                    {overdueItems?.total > 1 && (
                         <RequestItems
                             isOverdue
-                            title="Slot terlambat"
+                            title="Dokumen terlambat"
                             list={overdueItems}
-                            emptyText="Tidak ada slot yang lewat tenggat."
                             status={(item) => (
                                 <>
                                     <span className="text-bahaya">Terlambat</span> · {item.status_label}
@@ -643,16 +765,17 @@ export default function Dasbor(props) {
                             )}
                         />
                     )}
+                    {activeRequests && <ActiveRequests requests={activeRequests} />}
                     {assignments && <Assignments assignments={assignments} />}
                     {assignmentsByUnit && <AssignmentsByUnit units={assignmentsByUnit} />}
                     {sharesReceived && <SharesReceived shares={sharesReceived} />}
                 </div>
 
-                <Card padded className="flex-[2_1_320px]">
-                    <Notifications notifications={notifications} unreadCount={auth.user.unread_notification_count} />
+                <div className="flex min-w-0 flex-[1_1_300px] flex-col gap-7">
                     {latestFiles && <LatestFiles files={latestFiles} />}
+                    <Notifications notifications={notifications} unreadCount={auth.user.unread_notification_count} />
                     {logStatus && <LogStatus logStatus={logStatus} />}
-                </Card>
+                </div>
             </div>
         </AppLayout>
     );

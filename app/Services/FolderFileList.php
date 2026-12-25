@@ -97,6 +97,7 @@ class FolderFileList
                     'id' => $link->id,
                     'is_accessible' => true,
                     'name' => $link->file->requestItem->name,
+                    'extension' => pathinfo($link->file->original_name, PATHINFO_EXTENSION),
                     'unit' => $link->file->folder->documentRequest->unit->name,
                     'division' => $link->file->requestItem->division->name,
                     'classification' => $link->file->classification->value,

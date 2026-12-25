@@ -58,6 +58,22 @@ describe('Laporan', () => {
         expect(screen.queryByText(/Mode baca saja/)).toBeNull();
     });
 
+    it('laporan permintaan menampilkan kemajuannya dengan semua angka, termasuk yang nol', () => {
+        const progress = { requested: 6, accepted: 4, needs_fix: 0, overdue: 0, not_uploaded: 1, awaiting_review: 1, uploaded: 5 };
+        render(<Show report={{ ...report, progress, totals: [...report.totals, { label: 'Di luar daftar', value: '2' }] }} back={back} exportUrl={null} watermark={null} />);
+
+        const summary = within(screen.getByRole('region', { name: 'Ringkasan' }));
+        expect(summary.getByText('4 dari 6')).toBeTruthy();
+        expect(summary.getAllByRole('listitem').map((entry) => entry.textContent)).toEqual([
+            '4 diterima',
+            '1 menunggu diperiksa',
+            '0 perlu perbaikan',
+            '1 belum diunggah',
+            '0 terlambat',
+            '2 di luar daftar',
+        ]);
+    });
+
     it('Pengurus Yayasan membaca dengan watermark, tanpa ekspor, dan isinya tidak ikut tercetak', () => {
         const { container } = render(<Show report={report} back={back} exportUrl={null} watermark="Ketua · ketua@vidatra.sch.id · 01-03-2027 10:00 WITA" />);
         const watermark = container.querySelector('[data-tampilan="watermark"]');

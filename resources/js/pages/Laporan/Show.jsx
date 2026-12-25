@@ -1,12 +1,15 @@
 import { Head, Link } from '@inertiajs/react';
 import { useId } from 'react';
 import Alert from '../../components/Alert';
+import { initialsOf } from '../../components/BilahAtas';
 import { buttonClass } from '../../components/Button';
-import Card, { CardHeader } from '../../components/Card';
+import Card from '../../components/Card';
 import ClassificationBadge from '../../components/ClassificationBadge';
 import DataTable from '../../components/DataTable';
 import Ikon from '../../components/Ikon';
 import PageHeader from '../../components/PageHeader';
+import { UnitBadge } from '../../components/Penanda';
+import ProgressBar from '../../components/ProgressBar';
 import AppLayout from '../../layouts/AppLayout';
 
 const blockEvent = (event) => event.preventDefault();
@@ -19,7 +22,7 @@ const tones = {
 
 function Cell({ cell }) {
     return (
-        <span className="flex min-w-0 flex-col gap-0.5 [overflow-wrap:anywhere]">
+        <span className="flex min-w-0 flex-col gap-0.5 break-words">
             {cell.url ? (
                 <Link href={cell.url} className="tautan">
                     {cell.text}
@@ -59,12 +62,17 @@ function RowCard({ columns, cells }) {
     );
 }
 
-function ReportTable({ table, sectionTitle }) {
+function ReportTable({ table, sectionTitle, isUnit }) {
     return (
-        <div className="flex flex-col border-t border-garis-dalam">
+        <div className="flex flex-col border-garis-dalam not-first:border-t">
             {(table.title || table.notes.length > 0) && (
                 <div className="flex flex-col gap-1 px-6 py-4 max-md:px-4">
-                    {table.title && <h3 className="font-semibold [overflow-wrap:anywhere]">{table.title}</h3>}
+                    {table.title && (
+                        <h3 className="flex items-center gap-2.5 text-isi-besar font-bold [overflow-wrap:anywhere]">
+                            {isUnit && <UnitBadge unit={table.title} hias />}
+                            {table.title}
+                        </h3>
+                    )}
                     {table.notes.map((note) => (
                         <p key={note} className="text-isi leading-normal text-teks-2">
                             {note}
@@ -80,7 +88,7 @@ function ReportTable({ table, sectionTitle }) {
                     rows={table.rows.map((cells, index) => ({ id: index, cells }))}
                     columns={table.columns.map((column, index) => ({
                         header: column,
-                        width: index === 0 ? '34%' : undefined,
+                        width: index === 0 ? '26%' : undefined,
                         rowHeader: index === 0,
                         cell: (row) => <Cell cell={row.cells[index]} />,
                     }))}
@@ -89,6 +97,85 @@ function ReportTable({ table, sectionTitle }) {
             )}
             {table.rows.length === 0 && table.empty && <p className={`px-6 pb-4 text-isi text-teks-3 max-md:px-4 ${table.title || table.notes.length > 0 ? '' : 'pt-4'}`}>{table.empty}</p>}
         </div>
+    );
+}
+
+const toneClass = { accepted: 'bg-sukses', awaiting_review: 'bg-aksen-muda', needs_fix: 'bg-folder', overdue: 'bg-titik', not_uploaded: 'bg-sisa' };
+const progressLabels = { accepted: 'diterima', awaiting_review: 'menunggu diperiksa', needs_fix: 'perlu perbaikan', not_uploaded: 'belum diunggah', overdue: 'terlambat' };
+
+/**
+ * Kemajuan satu permintaan sebagai satu kalimat besar dan bilah; semua angkanya tetap tertulis, termasuk yang nol.
+ */
+function ProgressSummary({ progress, extra }) {
+    return (
+        <section aria-label="Ringkasan" className="flex flex-wrap items-center gap-x-9 gap-y-5 rounded-kartu bg-permukaan-redup px-7 py-6 max-md:px-5">
+            <p className="flex flex-col">
+                <span className="text-angka leading-none font-extrabold tracking-judul max-md:text-angka-hp">
+                    {progress.accepted} dari {progress.requested}
+                </span>
+                <span className="mt-1.5 text-isi-besar text-teks-2">dokumen sudah diterima</span>
+            </p>
+            <div className="flex min-w-0 flex-[1_1_320px] flex-col gap-3">
+                <ProgressBar progress={progress} besar />
+                <ul className="flex flex-wrap gap-x-5 gap-y-1.5 text-isi">
+                    {Object.entries(progressLabels).map(([key, label]) => (
+                        <li key={key} className="flex items-center gap-2">
+                            <span aria-hidden="true" className={`size-3 rounded-sm ${toneClass[key]}`} />
+                            {progress[key]} {label}
+                        </li>
+                    ))}
+                    {extra && (
+                        <li>
+                            {extra.value} di luar daftar
+                        </li>
+                    )}
+                </ul>
+            </div>
+        </section>
+    );
+}
+
+/**
+ * Bagian yang kosong atau hanya dua kolom, seperti orang yang terlibat, muat di kolom samping.
+ */
+const isCompact = (section) => section.tables.every((table) => !table.title && (table.rows.length === 0 || table.columns.length <= 2));
+
+function CompactSection({ section }) {
+    return (
+        <section aria-label={section.title} className="flex flex-col gap-3">
+            <h2 className="text-judul font-bold">{section.title}</h2>
+            {section.tables.map((table, index) => (
+                <div key={index} className="flex flex-col gap-3 text-isi">
+                    {table.notes.map((note) => (
+                        <p key={note} className="leading-normal text-teks-2">
+                            {note}
+                        </p>
+                    ))}
+                    {table.rows.length === 0 && table.empty && <p className="text-teks-2">{table.empty}</p>}
+                    {table.rows.length > 0 && (
+                        <ul className="flex flex-col gap-3.5">
+                            {table.rows.map((cells, row) => (
+                                <li key={row} className="flex items-start gap-3">
+                                    <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-aksen-tint text-ket font-bold text-aksen-tua">
+                                        {initialsOf(cells[0].text)}
+                                    </span>
+                                    <span className="flex min-w-0 flex-col gap-0.5">
+                                        <span className="font-semibold">
+                                            <Cell cell={cells[0]} />
+                                        </span>
+                                        {cells[1] && (
+                                            <span className="text-ket text-teks-2">
+                                                <Cell cell={cells[1]} />
+                                            </span>
+                                        )}
+                                    </span>
+                                </li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            ))}
+        </section>
     );
 }
 
@@ -137,6 +224,7 @@ export default function Show({ report, back, exportUrl, watermark }) {
                     exportUrl && (
                         // Unduhan, bukan kunjungan Inertia.
                         <a href={exportUrl} className={buttonClass()}>
+                            <Ikon name="unduh" />
                             Ekspor PDF
                         </a>
                     )
@@ -158,37 +246,53 @@ export default function Show({ report, back, exportUrl, watermark }) {
             <div className={`relative flex flex-col gap-6 ${watermark ? 'overflow-hidden select-none print:hidden' : ''}`} {...readOnlyProps}>
                 {watermark && <Watermark text={watermark} />}
 
-                <Card padded>
-                    <dl className="grid gap-x-8 gap-y-3 text-isi md:grid-cols-2">
-                        {report.facts.map((fact) => (
-                            <div key={fact.label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
-                                <dt className="text-teks-3">{fact.label}</dt>
-                                <dd className="whitespace-pre-line [overflow-wrap:anywhere]">{fact.value}</dd>
-                            </div>
-                        ))}
-                    </dl>
-                </Card>
-
-                <div className="flex flex-col gap-2">
-                    <section aria-label="Ringkasan" className="grid grid-cols-[repeat(auto-fit,minmax(130px,1fr))] gap-4 max-md:gap-3">
+                {report.progress ? (
+                    <ProgressSummary progress={report.progress} extra={report.totals.find((total) => total.label === 'Di luar daftar')} />
+                ) : (
+                    <section aria-label="Ringkasan" className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-6 rounded-kartu bg-permukaan-redup px-7 py-6 max-md:gap-4 max-md:px-5">
                         {report.totals.map((total) => (
-                            <div key={total.label} className="flex min-w-0 flex-col gap-1 rounded-kartu border border-garis bg-permukaan p-4">
-                                <span className="text-ket text-teks-2">{total.label}</span>
-                                <span className="text-status font-semibold">{total.value}</span>
+                            <div key={total.label} className="flex min-w-0 flex-col-reverse justify-end gap-1">
+                                <span className="text-isi text-teks-2">{total.label}</span>
+                                <span className="text-h1 leading-tight font-extrabold">{total.value}</span>
                             </div>
                         ))}
                     </section>
-                    {report.totals_note && <p className="text-ket text-teks-2">{report.totals_note}</p>}
-                </div>
+                )}
+                {report.totals_note && <p className="-mt-3 text-ket text-teks-2">{report.totals_note}</p>}
 
-                {report.sections.map((section) => (
-                    <Card key={section.title} aria-label={section.title}>
-                        <CardHeader title={section.title} />
-                        {section.tables.map((table, index) => (
-                            <ReportTable key={index} table={table} sectionTitle={section.title} />
+                <div className="flex flex-wrap items-start gap-x-8 gap-y-7">
+                    <div className="flex min-w-0 flex-[3_1_700px] flex-col gap-7">
+                        {report.sections
+                            .filter((section) => !isCompact(section))
+                            .map((section) => (
+                                <section key={section.title} aria-label={section.title} className="flex flex-col gap-3">
+                                    <h2 className="text-judul font-bold">{section.title}</h2>
+                                    <Card as="div" className="overflow-hidden">
+                                        {section.tables.map((table, index) => (
+                                            <ReportTable key={index} table={table} sectionTitle={section.title} isUnit={Boolean(report.progress)} />
+                                        ))}
+                                    </Card>
+                                </section>
+                            ))}
+                    </div>
+
+                    <div className="flex min-w-0 flex-[1_1_240px] flex-col gap-7">
+                        <section aria-label="Keterangan" className="flex flex-col gap-3">
+                            <h2 className="text-judul font-bold">Keterangan</h2>
+                            <dl className="flex flex-col gap-2.5 text-isi">
+                                {report.facts.map((fact) => (
+                                    <div key={fact.label} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
+                                        <dt className="text-teks-3">{fact.label}</dt>
+                                        <dd className="font-medium whitespace-pre-line [overflow-wrap:anywhere]">{fact.value}</dd>
+                                    </div>
+                                ))}
+                            </dl>
+                        </section>
+                        {report.sections.filter(isCompact).map((section) => (
+                            <CompactSection key={section.title} section={section} />
                         ))}
-                    </Card>
-                ))}
+                    </div>
+                </div>
             </div>
         </AppLayout>
     );

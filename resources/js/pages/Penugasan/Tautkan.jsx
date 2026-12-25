@@ -39,16 +39,16 @@ export default function Tautkan({ assignment, folder, items, units, filters, max
 
     return (
         <AppLayout rapat>
-            <Head title={`Tautkan dokumen · ${folder.name}`} />
+            <Head title={`Ambil dokumen unit · ${folder.name}`} />
             <PageHeader
                 breadcrumb={[
                     { label: 'Penugasan', href: '/penugasan' },
                     { label: assignment.code, href: `/penugasan/${assignment.id}` },
                     { label: folder.name, href: folderUrl },
-                    { label: 'Tautkan dokumen' },
+                    { label: 'Ambil dokumen unit' },
                 ]}
-                title="Tautkan dokumen"
-                description="Pilih dokumen unit yang sudah Diterima. Berkasnya tidak disalin, dan tautan tetap membuka versi yang Anda pilih sekarang."
+                title="Ambil dokumen unit"
+                description="Pilih dokumen unit yang sudah Diterima. Berkasnya tidak disalin, dan folder ini tetap memakai versi yang Anda pilih sekarang."
             />
 
             <Card>
@@ -115,7 +115,7 @@ export default function Tautkan({ assignment, folder, items, units, filters, max
                                         </span>
                                         <span className="text-ket break-words text-teks-3">
                                             {item.request} · diterima {formatDateTime(item.accepted_at)}
-                                            {item.is_linked && ' · sudah ditautkan di folder ini'}
+                                            {item.is_linked && ' · sudah ada di folder ini'}
                                         </span>
                                     </span>
                                 </label>
@@ -126,11 +126,11 @@ export default function Tautkan({ assignment, folder, items, units, filters, max
                 <Pagination paginator={items} preserveState />
             </Card>
 
-            <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-3 border-t border-garis bg-latar px-1 py-3">
+            <div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-3 border-t border-garis bg-permukaan px-1 py-3 max-lg:bottom-nav-hp">
                 {error && <Alert>{error}</Alert>}
                 <div className="flex flex-wrap items-center gap-3">
                     <Button disabled={selected.length === 0 || selected.length > maxItems || form.processing} onClick={submit}>
-                        {selected.length === 0 ? 'Tautkan' : `Tautkan ${selected.length} dokumen`}
+                        {selected.length === 0 ? 'Tambahkan' : `Tambahkan ${selected.length} dokumen`}
                     </Button>
                     <Link href={folderUrl} className={buttonClass({ variant: 'secondary' })}>
                         Batal

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Enums\RoleSlug;
 use App\Models\ActiveSession;
 use App\Models\Assignment;
 use App\Models\AuditLog;
@@ -11,11 +12,14 @@ use App\Models\RequestBatch;
 use App\Models\Role;
 use App\Models\Share;
 use App\Models\UnitDivision;
+use App\Services\DashboardSections;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    public function __construct(private DashboardSections $sections) {}
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -68,11 +72,16 @@ class HandleInertiaRequests extends Middleware
                         ? $user->orderedRoles()->map(fn (Role $role): array => ['slug' => $role->slug->value, 'name' => $role->name, 'is_active' => $user->hasRole($role->slug)])->all()
                         : [],
                     'unread_notification_count' => $user->unreadNotifications()->count(),
+                    // Penanda di menu Permintaan Dokumen: yang menunggu diperiksa auditor ini.
+                    'awaiting_review_count' => $user->hasRole(RoleSlug::AuditorSpi) ? $this->sections->awaitingReviewCount($user) : 0,
                 ],
                 'can' => [
                     'viewAssignments' => $user->can('viewAny', Assignment::class),
                     'viewGeneralFolders' => $user->can('viewAnyGeneral', Folder::class),
                     'searchFiles' => $user->can('viewAny', File::class),
+                    // Isi tombol "Baru".
+                    'createDocumentRequests' => $user->can('create', RequestBatch::class),
+                    'createAssignments' => $user->can('create', Assignment::class),
                     'viewDocumentRequests' => $user->can('viewAny', RequestBatch::class),
                     'viewAssignmentReports' => $user->can('viewReportList', Assignment::class),
                     'viewSharedWithMe' => $user->can('viewSharedWithMe', Share::class),

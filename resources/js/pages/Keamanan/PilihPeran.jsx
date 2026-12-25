@@ -64,7 +64,7 @@ export default function PilihPeran({ roles }) {
                 </ul>
                 {activeRole && (
                     <Link href="/dasbor" className={buttonClass({ variant: 'secondary' })}>
-                        Kembali ke Dasbor
+                        Kembali ke Beranda
                     </Link>
                 )}
             </SimpleCard>

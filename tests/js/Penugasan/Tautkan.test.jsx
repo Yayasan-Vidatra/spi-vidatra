@@ -41,16 +41,16 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-describe('Tautkan dokumen', () => {
+describe('Ambil dokumen unit', () => {
     it('mengirim beberapa dokumen sekaligus, dan yang sudah ditautkan tidak bisa dipilih', () => {
         render(page());
-        const submit = screen.getByRole('button', { name: 'Tautkan' });
+        const submit = screen.getByRole('button', { name: 'Tambahkan' });
         expect(submit.disabled).toBe(true);
         expect(screen.getByRole('checkbox', { name: /SK/ }).disabled).toBe(true);
 
         fireEvent.click(screen.getByRole('checkbox', { name: /Laporan kas/ }));
         fireEvent.click(screen.getByRole('checkbox', { name: /Rekap gaji/ }));
-        fireEvent.click(screen.getByRole('button', { name: 'Tautkan 2 dokumen' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Tambahkan 2 dokumen' }));
 
         expect(post).toHaveBeenCalledWith('/penugasan/7/folder/2/tautan', { items: [1, 2] });
     });

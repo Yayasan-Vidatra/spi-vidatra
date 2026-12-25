@@ -8,6 +8,7 @@ import DueDate from '../../components/DueDate';
 import DueDateWarning from '../../components/DueDateWarning';
 import Field, { Input, Textarea } from '../../components/Field';
 import PageHeader from '../../components/PageHeader';
+import { UnitBadge } from '../../components/Penanda';
 import RequestProgress from '../../components/RequestProgress';
 import AppLayout from '../../layouts/AppLayout';
 
@@ -51,13 +52,16 @@ function DueDateForm({ batch, today, holidays, maxReasonLength, onDone }) {
 function RoomCard({ room }) {
     const body = (
         <>
-            <span className="flex flex-wrap items-center justify-between gap-2">
-                <span className={`text-judul font-semibold break-words ${room.url ? 'text-aksen-tua' : ''}`}>{room.unit}</span>
+            <span className="flex items-center gap-3">
+                <UnitBadge unit={room.unit} besar hias />
+                <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-judul font-bold break-words">{room.unit}</span>
+                    <span className="text-ket text-teks-3">{room.divisions.join(', ')}</span>
+                </span>
                 <Badge tone={room.status === 'selesai' ? 'sukses' : 'netral'} size="md">
                     {room.status_label}
                 </Badge>
             </span>
-            <span className="text-ket text-teks-3">{room.divisions.join(', ')}</span>
             <RequestProgress progress={room.progress} />
             {!room.has_handler && <span className="text-ket text-peringatan">Belum ada PIC aktif untuk bidang yang diminta.</span>}
             {!room.url && <span className="text-ket text-teks-3">Isinya Rahasia. Anda hanya bisa melihat jumlahnya.</span>}
@@ -113,7 +117,7 @@ export default function Show({ batch, rooms, maxReasonLength, today, holidays, c
                     !isEditingDueDate && (
                         <>
                             {can.viewReport && (
-                                <Link href={`/permintaan-dokumen/${batch.id}/laporan`} className={buttonClass({ variant: 'secondary' })}>
+                                <Link href={`/permintaan-dokumen/${batch.id}/laporan`} className={buttonClass({ variant: 'tint' })}>
                                     Lihat laporan
                                 </Link>
                             )}

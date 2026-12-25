@@ -1,18 +1,21 @@
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
+import { RowMenu } from './ActionMenu';
+import Alert from './Alert';
 import Badge from './Badge';
 import Button, { buttonClass } from './Button';
-import Card, { CardHeader } from './Card';
+import Card from './Card';
 import ClassificationBadge from './ClassificationBadge';
 import Dropzone from './Dropzone';
 import EmptyState from './EmptyState';
 import EncryptionStatusBadge from './EncryptionStatusBadge';
 import Field, { Input, Select } from './Field';
-import { formatBytes, formatDate, formatDateTime } from './fileFormat';
-import { DialogForm, FileName, FolderRow, MoveField, RowActions } from './FolderContents';
+import { formatBytes, formatDate, formatDateTime, formatDay } from './fileFormat';
+import { ContentList, ContentRow, DetailPanel, DialogForm, FileDetails, FileName, FolderRow, hasRoomForPanel, MoveField } from './FolderContents';
 import { descendantIds, folderTree } from './folderTree';
 import Ikon from './Ikon';
 import Modal from './Modal';
+import { FileTile, UnitBadge } from './Penanda';
 import RequestBatchTable from './RequestBatchTable';
 import ScanStatusBadge from './ScanStatusBadge';
 import SharePanel from './SharePanel';
@@ -37,80 +40,170 @@ function LabelField({ options, value }) {
 /**
  * Tautan ke satu versi dokumen unit (US-51, US-52). Yang dokumen aslinya tidak boleh dibuka hanya terlihat ada.
  */
-function LinkRow({ link, onAction }) {
+function LinkRow({ item: link, isSelected, onAction, onSelect }) {
     if (!link.is_accessible) {
         return (
-            <li className="flex items-center gap-2.5 px-6 py-3.5 text-isi text-teks-3 max-md:px-4">
-                <Ikon name="gembok" />
+            <li className="flex min-h-15 items-center gap-3.5 px-3 text-isi text-teks-3 max-md:px-1">
+                <span className="flex w-[42px] justify-center">
+                    <Ikon name="gembok" size={20} />
+                </span>
                 Dokumen tidak dapat dibuka
             </li>
         );
     }
 
     return (
-        <li className="flex flex-col gap-2 px-6 py-3.5 max-md:px-4">
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
-                    <FileName file={link} className="text-isi" />
-                    <span className="text-ket text-teks-3">
-                        {link.unit} · {link.division} · versi {link.version_number} · {formatBytes(link.size)}
-                    </span>
-                    <span className="text-ket text-teks-3">
-                        Ditautkan {link.linked_by}, {formatDateTime(link.linked_at)}
-                    </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+        <ContentRow
+            icon={<FileTile name={link.extension} />}
+            title={<FileName file={link} className="text-isi-besar" />}
+            meta={`versi ${link.version_number} · ${formatBytes(link.size)}`}
+            badges={
+                <>
                     {link.classification === 'rahasia' && <ClassificationBadge value={link.classification} label={link.classification_label} />}
-                    <Badge tone="aksen">Tautan</Badge>
                     {link.is_reopened && <Badge tone="peringatan">Sedang diperbaiki unit</Badge>}
                     {link.newer_version_number && <Badge tone="peringatan">Ada versi {link.newer_version_number}</Badge>}
-                </div>
-            </div>
-            {link.is_reopened && <p className="text-ket text-teks-2">Dokumen ini dibuka lagi untuk diperbaiki. Tautan tetap membuka versi {link.version_number}.</p>}
-            <div className="flex flex-wrap gap-x-4 empty:hidden">
-                <RowActions
+                </>
+            }
+            source={
+                <>
+                    <UnitBadge unit={link.unit} />
+                    {link.division}
+                </>
+            }
+            date={formatDay(link.linked_at)}
+            menu={
+                <RowMenu
+                    name={link.name}
                     actions={[
-                        link.can.update && link.newer_version_number && { label: 'Perbarui tautan', name: link.name, onClick: () => onAction('update-link', link) },
-                        link.can.remove && { label: 'Lepas tautan', name: link.name, danger: true, onClick: () => onAction('remove-link', link) },
+                        { label: 'Rincian', icon: 'dokumen', onClick: onSelect },
+                        link.can.update && link.newer_version_number && { label: `Pakai versi ${link.newer_version_number}`, icon: 'centang', onClick: () => onAction('update-link', link) },
+                        link.can.remove && { label: 'Lepas', icon: 'tautan', danger: true, onClick: () => onAction('remove-link', link) },
                     ]}
                 />
-            </div>
-        </li>
+            }
+            isSelected={isSelected}
+            onSelect={onSelect}
+        />
     );
 }
 
-function FileRow({ file, onAction }) {
+function FileRow({ item: file, isSelected, onAction, onSelect }) {
     return (
-        <li className="flex flex-col gap-2 px-6 py-3.5 max-md:px-4">
-            <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                <div className="flex min-w-0 flex-[1_1_260px] flex-col gap-1">
-                    <FileName file={{ ...file, url: `/berkas/${file.id}` }} className="text-isi" />
-                    <span className="text-ket text-teks-3">
-                        v{file.version_number} · {formatBytes(file.size)} · {file.uploader} · {formatDateTime(file.uploaded_at)}
-                    </span>
-                    {file.provenance && <span className="text-ket text-teks-3">{file.provenance}</span>}
-                </div>
-                <div className="flex flex-wrap items-center gap-1.5">
+        <ContentRow
+            icon={<FileTile name={file.name} />}
+            title={<FileName file={{ ...file, url: `/berkas/${file.id}` }} className="text-isi-besar" />}
+            meta={`v${file.version_number} · ${formatBytes(file.size)}${file.provenance ? ` · ${file.provenance}` : ''}`}
+            badges={
+                <>
                     {file.classification === 'rahasia' && <ClassificationBadge value={file.classification} label={file.classification_label} />}
-                    <ScanStatusBadge value={file.scan_status} label={file.scan_status_label} />
+                    {file.scan_status !== 'bersih' && <ScanStatusBadge value={file.scan_status} label={file.scan_status_label} />}
                     <EncryptionStatusBadge value={file.encryption_status} label={file.encryption_status_label} />
-                </div>
-            </div>
-            <div className="flex flex-wrap gap-x-4 empty:hidden">
-                <RowActions actions={[file.can.delete && { label: 'Hapus', name: file.name, danger: true, onClick: () => onAction('delete-file', file) }]} />
-            </div>
-        </li>
+                </>
+            }
+            source={file.uploader}
+            date={formatDay(file.uploaded_at)}
+            menu={
+                <RowMenu
+                    name={file.name}
+                    actions={[
+                        { label: 'Rincian', icon: 'dokumen', onClick: onSelect },
+                        file.can.delete && { label: 'Hapus', icon: 'sampah', danger: true, onClick: () => onAction('delete-file', file) },
+                    ]}
+                />
+            }
+            isSelected={isSelected}
+            onSelect={onSelect}
+        />
+    );
+}
+
+/**
+ * Rincian dokumen unit atau berkas yang dipilih di daftar, dengan tindakan yang sama seperti menu barisnya.
+ */
+function EntryDetails({ entry, onAction }) {
+    const { kind, item } = entry;
+
+    if (kind === 'tautan') {
+        return (
+            <FileDetails
+                file={item}
+                facts={[
+                    ['Asal', `${item.unit}, ${item.division}`],
+                    ['Versi', `Versi ${item.version_number}`],
+                    ['Ukuran', formatBytes(item.size)],
+                    ['Label', item.classification_label],
+                    ['Ditambahkan', `${item.linked_by}, ${formatDateTime(item.linked_at)}`],
+                ]}
+                actions={
+                    <>
+                        <Link href={item.url} className={buttonClass()}>
+                            Buka
+                        </Link>
+                        {item.can.remove && (
+                            <Button variant="secondary" aria-label={`Lepas ${item.name}`} onClick={() => onAction('remove-link', item)}>
+                                Lepas
+                            </Button>
+                        )}
+                    </>
+                }
+            >
+                {item.newer_version_number && (
+                    <Alert tone="peringatan" role="note" className="flex flex-col items-start gap-3 py-4 text-isi">
+                        <span>
+                            Unit mengirim <strong>versi {item.newer_version_number}</strong> yang sudah diterima. Folder ini masih memakai versi {item.version_number}.
+                        </span>
+                        {item.can.update && (
+                            <Button size="sm" variant="peringatan" onClick={() => onAction('update-link', item)}>
+                                Pakai versi {item.newer_version_number}
+                            </Button>
+                        )}
+                    </Alert>
+                )}
+                {item.is_reopened && (
+                    <Alert tone="peringatan" role="note" className="text-isi">
+                        Dokumen ini dibuka lagi untuk diperbaiki unit. Folder ini tetap membuka versi {item.version_number}.
+                    </Alert>
+                )}
+            </FileDetails>
+        );
+    }
+
+    return (
+        <FileDetails
+            file={item}
+            facts={[
+                ['Diunggah', `${item.uploader}, ${formatDateTime(item.uploaded_at)}`],
+                ['Asal', item.provenance],
+                ['Versi', `Versi ${item.version_number}`],
+                ['Ukuran', formatBytes(item.size)],
+                ['Label', item.classification_label],
+                ['Antivirus', item.scan_status_label],
+            ]}
+            actions={
+                <>
+                    <Link href={`/berkas/${item.id}`} className={buttonClass()}>
+                        Buka
+                    </Link>
+                    {item.can.delete && (
+                        <Button variant="danger-outline" aria-label={`Hapus ${item.name}`} onClick={() => onAction('delete-file', item)}>
+                            Hapus
+                        </Button>
+                    )}
+                </>
+            }
+        />
     );
 }
 
 /**
  * Satu dialog untuk semua tindakan folder, berkas, dan tautan; `dialog` berisi `{ type, target }`.
  */
-function ActionDialog({ dialog, folder, assignmentUrl, tree, onDone }) {
+function ActionDialog({ dialog, folder, assignmentUrl, tree, onAction, onDone }) {
     const { type, target } = dialog ?? {};
     const folderUrl = (entry) => `${assignmentUrl}/folder/${entry.id}`;
 
     const dialogs = {
+        details: () => ({ title: 'Rincian', body: <EntryDetails entry={target} onAction={onAction} /> }),
         'new-folder': () => ({
             title: 'Folder baru',
             body: (
@@ -167,7 +260,7 @@ function ActionDialog({ dialog, folder, assignmentUrl, tree, onDone }) {
             ),
         }),
         'update-link': () => ({
-            title: 'Perbarui tautan?',
+            title: `Pakai versi ${target.newer_version_number}?`,
             body: (
                 <DialogForm action={`${assignmentUrl}/tautan/${target.id}`} method="patch" submitLabel={`Pakai versi ${target.newer_version_number}`} onDone={onDone}>
                     <p className="text-isi break-words text-teks-2">
@@ -177,7 +270,7 @@ function ActionDialog({ dialog, folder, assignmentUrl, tree, onDone }) {
             ),
         }),
         'remove-link': () => ({
-            title: 'Lepas tautan ini?',
+            title: 'Lepas dari folder ini?',
             body: (
                 <DialogForm action={`${assignmentUrl}/tautan/${target.id}`} method="delete" submitLabel="Ya, lepas" danger onDone={onDone}>
                     <p className="text-isi break-words text-teks-2">
@@ -205,7 +298,7 @@ function moveTargets(folder, { ordered, childrenByParent }) {
 /**
  * Jejak dari folder teratas sampai folder ini.
  */
-function trailOf(folder, folders) {
+export function trailOf(folder, folders) {
     const byId = new Map(folders.map((entry) => [entry.id, entry]));
     const trail = [];
 
@@ -216,14 +309,17 @@ function trailOf(folder, folders) {
     return trail;
 }
 
+export const pickFiles = () => document.getElementById(UploadInputId)?.click();
+
 /**
  * Tab Dokumen di H-05 (US-54): daftar folder, lalu isi satu folder, dengan tampilan dan tombol yang sama seperti Permintaan
- * Dokumen. `folder` adalah folder yang dibuka, atau null untuk daftar folder teratas.
+ * Dokumen. `folder` adalah folder yang dibuka, atau null untuk daftar folder teratas; judul dan tombol utamanya di kepala
+ * halaman. `dialog` dipegang halaman karena tombol "Baru" juga membukanya.
  */
-export default function AssignmentDocuments({ assignment, folders, folder: opened, requestsFolderId, requests, requestCount, archivedFolders, uploadRules, can }) {
-    const [dialog, setDialog] = useState(null);
+export default function AssignmentDocuments({ assignment, folders, folder: opened, requestsFolderId, requests, requestCount, archivedFolders, uploadRules, createRequest, dialog, onDialog }) {
+    const [selectedKey, setSelectedKey] = useState(null);
     const assignmentUrl = `/penugasan/${assignment.id}`;
-    const openDialog = (type, target = null) => setDialog({ type, target });
+    const openDialog = (type, target = null) => onDialog({ type, target });
     const tree = folderTree(folders);
     const folder = opened ? folders.find((entry) => entry.id === opened.id) : null;
     const isRequestsFolder = folder !== null && folder.id === requestsFolderId;
@@ -231,146 +327,87 @@ export default function AssignmentDocuments({ assignment, folders, folder: opene
     const files = opened?.files ?? [];
     const links = opened?.links ?? [];
     const isEmpty = subfolders.length === 0 && files.length === 0 && links.length === 0;
-    const folderHref = (entry) => `${assignmentUrl}?folder=${entry.id}`;
+
+    const entries = [...links.map((item) => ({ kind: 'tautan', item })), ...files.map((item) => ({ kind: 'berkas', item }))].map((entry) => ({ ...entry, key: `${entry.kind}-${entry.item.id}` }));
+    const selected = entries.find((entry) => entry.key === selectedKey && entry.item.is_accessible !== false);
+    const showDetails = (entry) => (hasRoomForPanel() ? setSelectedKey(entry.key) : openDialog('details', entry));
 
     const countOf = (entry) => {
         if (entry.id === requestsFolderId) {
             return `${requestCount} permintaan`;
         }
 
-        return entry.link_count > 0 ? `${entry.file_count} berkas · ${entry.link_count} tautan` : `${entry.file_count} berkas`;
+        return entry.link_count > 0 ? `${entry.file_count} berkas · ${entry.link_count} dokumen unit` : `${entry.file_count} berkas`;
     };
 
     const folderActions = (entry) => [
-        entry.can.rename && { label: 'Ubah nama', name: `folder ${entry.name}`, onClick: () => openDialog('rename-folder', entry) },
-        entry.can.move && moveTargets(entry, tree).length > 0 && { label: 'Pindahkan', name: `folder ${entry.name}`, onClick: () => openDialog('move-folder', entry) },
-        entry.can.changeLabel && entry.allowed_labels.length > 1 && { label: 'Ubah label', name: `folder ${entry.name}`, onClick: () => openDialog('label-folder', entry) },
-        entry.can.archive && { label: 'Arsipkan', name: `folder ${entry.name}`, danger: true, onClick: () => openDialog('archive-folder', entry) },
+        entry.can.rename && { label: 'Ubah nama', onClick: () => openDialog('rename-folder', entry) },
+        entry.can.move && moveTargets(entry, tree).length > 0 && { label: 'Pindahkan', onClick: () => openDialog('move-folder', entry) },
+        entry.can.changeLabel && entry.allowed_labels.length > 1 && { label: 'Ubah label', onClick: () => openDialog('label-folder', entry) },
+        entry.can.archive && { label: 'Arsipkan', danger: true, onClick: () => openDialog('archive-folder', entry) },
     ];
-
-    const createRequestButton = isRequestsFolder && can.createRequest && (
-        <Link href={`/permintaan-dokumen/buat?penugasan=${assignment.id}`} className={buttonClass({ size: 'sm' })}>
-            <Ikon name="tambah" />
-            Buat permintaan
-        </Link>
-    );
-
-    const buttons = folder && (
-        <>
-            {folder.can.createSubfolder && (
-                <Button size="sm" variant="secondary" onClick={() => openDialog('new-folder')}>
-                    <Ikon name="tambah" />
-                    Folder baru
-                </Button>
-            )}
-            {opened.can.link && (
-                <Link href={`${assignmentUrl}/folder/${folder.id}/tautkan`} className={buttonClass({ size: 'sm', variant: 'secondary' })}>
-                    <Ikon name="dokumen" />
-                    Tautkan dokumen
-                </Link>
-            )}
-            {opened.can.upload && (
-                <Button size="sm" variant={isRequestsFolder ? 'secondary' : 'primary'} onClick={() => document.getElementById(UploadInputId)?.click()}>
-                    <Ikon name="unggah" />
-                    Unggah berkas
-                </Button>
-            )}
-        </>
-    );
 
     const purpose = folder?.description ? ` Isinya: ${folder.description}.` : '';
     const emptyText = !folder ? 'Belum ada folder yang bisa Anda lihat.' : `Folder ini masih kosong.${purpose}`;
 
     return (
         <>
-            {folder && (
-                <nav aria-label="Jejak folder" className="flex flex-wrap items-center gap-x-1.5 text-isi text-teks-3">
-                    <Link href={assignmentUrl} className="tautan">
-                        Semua folder
-                    </Link>
-                    {trailOf(folder, folders).map((entry) => (
-                        <span key={entry.id} className="break-words">
-                            /{' '}
-                            {entry.id === folder.id ? (
-                                entry.name
-                            ) : (
-                                <Link href={folderHref(entry)} className="tautan">
-                                    {entry.name}
-                                </Link>
-                            )}
-                        </span>
-                    ))}
-                </nav>
-            )}
-
             {isRequestsFolder && (
-                <Card>
-                    <CardHeader title="Permintaan terkait" actions={createRequestButton} />
-                    {requests.length === 0 ? (
-                        <div className="border-t border-garis-dalam">
-                            <EmptyState inset icon="dokumen" description="Belum ada permintaan dokumen untuk penugasan ini. Buat permintaan untuk meminta dokumen dari unit.">
-                                {createRequestButton && <div className="mt-2">{createRequestButton}</div>}
+                <section className="flex flex-col gap-3">
+                    <h2 className="text-judul font-bold">Permintaan terkait</h2>
+                    <Card>
+                        {requests.length === 0 ? (
+                            <EmptyState inset icon="masuk" description="Belum ada permintaan dokumen untuk penugasan ini. Buat permintaan untuk meminta dokumen dari unit.">
+                                {createRequest && <div className="mt-2">{createRequest}</div>}
                             </EmptyState>
-                        </div>
-                    ) : (
-                        <RequestBatchTable batches={requests} showAssignment={false} topBorder />
-                    )}
-                </Card>
+                        ) : (
+                            <RequestBatchTable batches={requests} showAssignment={false} />
+                        )}
+                    </Card>
+                </section>
             )}
 
             {/* key: progres unggahan tidak ikut pindah ke folder lain. */}
-            <Card key={folder?.id ?? 'semua'}>
-                <CardHeader
-                    title={folder ? (isRequestsFolder ? 'Berkas lain di folder ini' : folder.name) : 'Folder'}
-                    badge={
-                        folder && (
-                            <>
-                                <ClassificationBadge value={folder.classification} label={folder.classification_label} />
-                                {opened.is_locked && <span className="text-ket text-teks-3">Terkunci, baca saja</span>}
-                            </>
-                        )
-                    }
-                    actions={buttons}
-                />
-                {folder && opened.can.upload && (
-                    <div className="px-6 pb-5 max-md:px-4 max-md:pb-4">
-                        <Dropzone uploadUrl={`/folder/${folder.id}/berkas`} rules={uploadRules} inputId={UploadInputId} />
-                    </div>
+            <div key={folder?.id ?? 'semua'} className="flex items-stretch gap-6">
+                <section aria-label={folder ? `Isi ${folder.name}` : 'Folder'} className="flex min-w-0 flex-1 flex-col gap-4">
+                    {isRequestsFolder && <h2 className="text-judul font-bold">Berkas lain di folder ini</h2>}
+                    {isEmpty ? (
+                        <EmptyState inset icon="folder" description={isRequestsFolder ? 'Belum ada berkas lain di folder ini.' : emptyText} />
+                    ) : (
+                        <ContentList sourceLabel={folder ? 'Dari' : 'Isi'} dateLabel={folder ? 'Ditambahkan' : ''}>
+                            {subfolders.map((entry) => (
+                                <FolderRow
+                                    key={`folder-${entry.id}`}
+                                    folder={entry}
+                                    href={`${assignmentUrl}?folder=${entry.id}`}
+                                    count={countOf(entry)}
+                                    note={folder ? undefined : entry.description}
+                                    actions={folderActions(entry)}
+                                />
+                            ))}
+                            {entries.map((entry) => {
+                                const Row = entry.kind === 'tautan' ? LinkRow : FileRow;
+
+                                return <Row key={entry.key} item={entry.item} isSelected={entry === selected} onAction={openDialog} onSelect={() => showDetails(entry)} />;
+                            })}
+                        </ContentList>
+                    )}
+                    {folder && opened.can.upload && <Dropzone uploadUrl={`/folder/${folder.id}/berkas`} rules={uploadRules} inputId={UploadInputId} />}
+                </section>
+
+                {selected && (
+                    <DetailPanel label="Rincian" onClose={() => setSelectedKey(null)}>
+                        <EntryDetails entry={selected} onAction={openDialog} />
+                    </DetailPanel>
                 )}
-                {isEmpty ? (
-                    <div className="border-t border-garis-dalam">
-                        <EmptyState inset icon="folder" description={isRequestsFolder ? 'Belum ada berkas lain di folder ini.' : emptyText}>
-                            {buttons && !isRequestsFolder && <div className="mt-2 flex flex-wrap justify-center gap-2 empty:hidden">{buttons}</div>}
-                        </EmptyState>
-                    </div>
-                ) : (
-                    <ul className="divide-y divide-garis-dalam border-t border-garis-dalam">
-                        {subfolders.map((entry) => (
-                            <FolderRow
-                                key={`folder-${entry.id}`}
-                                folder={entry}
-                                href={folderHref(entry)}
-                                count={countOf(entry)}
-                                note={folder ? undefined : entry.description}
-                                actions={folderActions(entry)}
-                            />
-                        ))}
-                        {links.map((link) => (
-                            <LinkRow key={`tautan-${link.id}`} link={link} onAction={openDialog} />
-                        ))}
-                        {files.map((file) => (
-                            <FileRow key={`berkas-${file.id}`} file={file} onAction={openDialog} />
-                        ))}
-                    </ul>
-                )}
-            </Card>
+            </div>
 
             {/* Di bawah isi folder, supaya berkasnya yang terlihat lebih dulu. */}
             {folder && <SharePanel key={`bagikan-${folder.id}`} sharing={opened.sharing} kartu />}
 
             {!folder && archivedFolders.length > 0 && (
                 <details className="rounded-kartu border border-garis bg-permukaan px-6 text-isi text-teks-2 max-md:px-4">
-                    <summary className="flex min-h-kontrol cursor-pointer items-center font-medium text-teks">Folder diarsipkan ({archivedFolders.length})</summary>
+                    <summary className="flex min-h-kontrol cursor-pointer items-center font-semibold text-teks">Folder diarsipkan ({archivedFolders.length})</summary>
                     <ul className="flex list-disc flex-col gap-1 pb-4 pl-5">
                         {archivedFolders.map((entry) => (
                             <li key={entry.id}>
@@ -381,7 +418,7 @@ export default function AssignmentDocuments({ assignment, folders, folder: opene
                 </details>
             )}
 
-            <ActionDialog dialog={dialog} folder={folder} assignmentUrl={assignmentUrl} tree={tree} onDone={() => setDialog(null)} />
+            <ActionDialog dialog={dialog} folder={folder} assignmentUrl={assignmentUrl} tree={tree} onAction={openDialog} onDone={() => onDialog(null)} />
         </>
     );
 }

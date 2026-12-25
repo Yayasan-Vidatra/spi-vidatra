@@ -7,7 +7,6 @@ use App\Enums\DocumentRequestStatus;
 use App\Http\Requests\StoreRequestBatchRequest;
 use App\Http\Requests\UpdateRequestBatchDueDateRequest;
 use App\Models\Assignment;
-use App\Models\DocumentRequest;
 use App\Models\Holiday;
 use App\Models\RequestBatch;
 use App\Models\User;
@@ -93,11 +92,7 @@ class RequestBatchController extends Controller
             return redirect()->route('permintaan-dokumen.ruang.show', [$batch, $batch->documentRequests()->visibleTo($user)->sole()]);
         }
 
-        $batch->load(['assignment', 'creator', 'documentRequests' => fn ($rooms) => $rooms
-            ->unless($rows->isTeam($user), fn (Builder $visible) => $visible->visibleTo($user))
-            ->orderBy('unit_id')
-            ->with(['unit', 'divisions', 'folder', ...$this->progress->itemsFor($user)])]);
-        $batch->documentRequests->each->setRelation('batch', $batch);
+        $batch->load(['assignment', 'creator']);
         $canConduct = $user->can('conduct', $batch);
 
         return Inertia::render('PermintaanDokumen/Show', [
@@ -117,7 +112,7 @@ class RequestBatchController extends Controller
                     'url' => $user->can('view', $batch->assignment) ? route('penugasan.show', $batch->assignment) : null,
                 ],
             ],
-            'rooms' => $batch->documentRequests->map(fn (DocumentRequest $documentRequest): array => $this->progress->card($documentRequest, $user)),
+            'rooms' => $this->progress->cards($batch, $user, $rows->isTeam($user)),
             'maxReasonLength' => UpdateRequestBatchDueDateRequest::MaxReasonLength,
             'today' => now(config('app.business_timezone'))->toDateString(),
             'holidays' => $canConduct ? Holiday::upcomingDescriptions() : [],

@@ -1,18 +1,18 @@
 import { Link } from '@inertiajs/react';
 
 /**
- * Tab tersegmentasi (latar abu, tab aktif putih) atau bergaris bawah (garis aksen 2px). Item dengan `href` adalah
+ * Tab tersegmentasi (latar abu, tab aktif putih) atau bergaris bawah (garis aksen 3px). Item dengan `href` adalah
  * tautan halaman; tanpa `href`, tombol yang memanggil `onSelect(key)`.
  */
 export default function Tabs({ items, active, onSelect, label, variant = 'segmented' }) {
     const isSegmented = variant === 'segmented';
     const itemClass = (isActive) =>
         isSegmented
-            ? `flex h-9 cursor-pointer items-center rounded-tab px-3.5 text-isi whitespace-nowrap ${isActive ? 'bg-permukaan font-medium text-teks' : 'text-teks-2 hover:text-teks'}`
-            : `-mb-px mr-5 flex max-md:mr-1.5 h-kontrol cursor-pointer items-center border-b-2 px-1 whitespace-nowrap ${isActive ? 'border-aksen text-teks' : 'border-transparent text-teks-2 hover:text-teks'}`;
+            ? `flex h-9 cursor-pointer items-center rounded-tab px-4 text-isi whitespace-nowrap ${isActive ? 'bg-permukaan font-bold text-aksen-tua' : 'text-teks-2 hover:text-teks'}`
+            : `-mb-px mr-4 flex max-md:mr-1.5 h-12 cursor-pointer items-center border-b-[3px] px-1.5 whitespace-nowrap ${isActive ? 'border-aksen font-bold text-aksen-tua' : 'border-transparent text-teks-2 hover:text-teks'}`;
     const containerClass = isSegmented
-        ? 'inline-flex max-w-full gap-1 overflow-x-auto rounded-kontrol bg-netral-latar p-1'
-        : 'flex gap-1 overflow-x-auto border-b border-garis text-isi font-medium';
+        ? 'inline-flex max-w-full gap-1 overflow-x-auto rounded-full bg-netral-latar p-1'
+        : 'flex gap-1 overflow-x-auto overflow-y-hidden border-b border-garis text-isi font-medium';
 
     if (items.every((item) => item.href)) {
         return (

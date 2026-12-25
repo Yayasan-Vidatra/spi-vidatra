@@ -16,6 +16,8 @@ use App\Models\RequestItem;
 use App\Models\UnitDivision;
 use App\Models\User;
 use App\Services\FolderFileList;
+use App\Services\RequestBatchRows;
+use App\Services\RequestProgress;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -29,7 +31,7 @@ use Inertia\Response;
  */
 class RequestRoomController extends Controller
 {
-    public function __construct(private FolderFileList $folderFileList) {}
+    public function __construct(private FolderFileList $folderFileList, private RequestProgress $progress, private RequestBatchRows $rows) {}
 
     public function show(Request $request, RequestBatch $batch, DocumentRequest $documentRequest): Response
     {
@@ -77,6 +79,8 @@ class RequestRoomController extends Controller
                 'can_complete' => $user->can('complete', $documentRequest),
             ],
             'isUnitView' => $user->isUnitPic(),
+            // Daftar unit di permintaan yang sama, untuk berpindah unit tanpa kembali ke halaman permintaannya.
+            'rooms' => $user->isUnitPic() ? [] : $this->progress->cards($batch, $user, $this->rows->isTeam($user)),
             'items' => $documentRequest->requestedItems()
                 ->whereIn('unit_division_id', $itemDivisionIds)
                 ->with(['division', 'file.currentVersion.uploader', 'file.links' => fn ($links) => $links->with(['version', 'folder.template', 'folder.assignment']), 'reviewer', 'evidenceFile'])

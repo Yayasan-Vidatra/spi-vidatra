@@ -30,7 +30,7 @@ describe('Pilih Peran', () => {
         render(<PilihPeran roles={roles()} />);
 
         expect(screen.getByRole('heading', { name: 'Pilih peran' })).toBeTruthy();
-        expect(screen.queryByRole('link', { name: 'Kembali ke Dasbor' })).toBeNull();
+        expect(screen.queryByRole('link', { name: 'Kembali ke Beranda' })).toBeNull();
 
         fireEvent.click(screen.getByRole('button', { name: /Auditor SPI/ }));
 
@@ -56,6 +56,6 @@ describe('Pilih Peran', () => {
 
         expect(screen.getByRole('heading', { name: 'Ganti peran' })).toBeTruthy();
         expect(screen.getByRole('button', { name: /Kepala SPI.*Dipakai sekarang/ })).toBeTruthy();
-        expect(screen.getByRole('link', { name: 'Kembali ke Dasbor' }).getAttribute('href')).toBe('/dasbor');
+        expect(screen.getByRole('link', { name: 'Kembali ke Beranda' }).getAttribute('href')).toBe('/dasbor');
     });
 });

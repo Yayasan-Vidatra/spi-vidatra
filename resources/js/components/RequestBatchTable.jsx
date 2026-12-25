@@ -16,11 +16,11 @@ export default function RequestBatchTable({ batches, isUnitView = false, showAss
             columns={[
                 {
                     header: 'Permintaan',
-                    width: '34%',
+                    width: '32%',
                     rowHeader: true,
                     cell: (batch) => (
                         <>
-                            <Link href={batch.url} className="tautan break-words">
+                            <Link href={batch.url} className="text-isi-besar font-semibold break-words text-teks hover:text-aksen-tua hover:underline">
                                 {batch.name}
                             </Link>
                             {showAssignment && batch.assignment_code && <div className="mt-0.5 text-ket font-normal break-words text-teks-3">{batch.assignment_code}</div>}
@@ -29,7 +29,7 @@ export default function RequestBatchTable({ batches, isUnitView = false, showAss
                 },
                 { header: 'Tenggat', className: 'whitespace-nowrap', cell: (batch) => <DueDate date={batch.due_date} isPastDue={batch.is_past_due} status={batch.status} /> },
                 { header: isUnitView ? 'Status' : 'Unit', className: 'text-teks-2', cell: units },
-                { header: 'Kemajuan', cell: (batch) => <RequestProgress progress={batch.progress} /> },
+                { header: 'Kemajuan', width: '34%', cell: (batch) => <RequestProgress progress={batch.progress} /> },
             ]}
             card={(batch) => (
                 <CardRow
