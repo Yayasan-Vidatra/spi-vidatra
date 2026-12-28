@@ -79,7 +79,7 @@ class LogHashRecipients extends Page
                         throw UsersTable::onFormFields($schema, $exception);
                     }
 
-                    Notification::make()->title('Pengajuan dikirim ke Dewan Pengawas')->body('Daftar penerima baru berlaku setelah disetujui di H-09.')->success()->send();
+                    Notification::make()->title('Pengajuan dikirim ke Dewan Pengawas')->body('Daftar penerima baru berlaku setelah disetujui di halaman Persetujuan.')->success()->send();
                 }),
         ];
     }

@@ -74,7 +74,7 @@ abstract class SettingChangePage extends Page
             Action::make('ajukanPerubahan')
                 ->label('Ajukan perubahan')
                 ->modalHeading('Ajukan perubahan '.static::settingType()->label())
-                ->modalDescription('Perubahan berlaku setelah disetujui Ketua Dewan Pengawas dengan kode 2FA di H-09. Pengajuan dicatat di log dan diperingatkan ke Dewan Pengawas dan tim SPI.')
+                ->modalDescription('Perubahan berlaku setelah disetujui Ketua Dewan Pengawas dengan kode 2FA di halaman Persetujuan. Pengajuan dicatat di log dan diperingatkan ke Dewan Pengawas dan tim SPI.')
                 ->modalSubmitActionLabel('Ajukan')
                 ->modalWidth('3xl')
                 ->hidden(fn (): bool => $this->pendingRequest() !== null)
@@ -101,7 +101,7 @@ abstract class SettingChangePage extends Page
                         throw UsersTable::onFormFields($schema, $exception);
                     }
 
-                    Notification::make()->title('Pengajuan dikirim ke Dewan Pengawas')->body('Perubahan berlaku setelah disetujui di H-09.')->success()->send();
+                    Notification::make()->title('Pengajuan dikirim ke Dewan Pengawas')->body('Perubahan berlaku setelah disetujui di halaman Persetujuan.')->success()->send();
                 }),
         ];
     }
