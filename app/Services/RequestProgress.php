@@ -20,7 +20,7 @@ class RequestProgress
 {
     /**
      * @param  Collection<int, DocumentRequest>  $documentRequests  butuh relasi batch dan items (lihat itemsFor)
-     * @return array{requested: int, accepted: int, needs_fix: int, overdue: int, not_uploaded: int, awaiting_review: int, uploaded: int}
+     * @return array{requested: int, accepted: int, needs_fix: int, overdue: int, not_uploaded: int, awaiting_review: int, uploaded: int, extra_awaiting_review: int}
      */
     public function of(Collection $documentRequests): array
     {
@@ -36,6 +36,8 @@ class RequestProgress
             'not_uploaded' => $requested->where('status', RequestItemStatus::Menunggu)->count(),
             'awaiting_review' => $items->where('status', RequestItemStatus::Diunggah)->count(),
             'uploaded' => $items->where('status', '!=', RequestItemStatus::Menunggu)->count(),
+            // Bagian dari awaiting_review yang diunggah unit di luar daftar dokumen.
+            'extra_awaiting_review' => $items->where('is_requested', false)->where('status', RequestItemStatus::Diunggah)->count(),
         ];
     }
 

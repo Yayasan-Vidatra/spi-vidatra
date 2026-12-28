@@ -31,6 +31,15 @@ function SharedFiles({ files }) {
 }
 
 /**
+ * Berkas yang dibagikan sendiri tampil sebagai satu baris: tautan dan keterangannya diambil dari berkas baca sajanya.
+ */
+function asRow(share) {
+    const [file] = share.files;
+
+    return share.type === 'folder' || !file ? share : { ...share, url: file.url ?? share.url, note: file.note, files: [] };
+}
+
+/**
  * H-10 Dibagikan kepada Saya (US-19, US-21): folder dan berkas yang sedang dibagikan, sampai tanggal kedaluwarsanya.
  * Penerima di luar tim SPI membuka berkasnya dalam mode baca saja ber-watermark.
  */
@@ -44,12 +53,12 @@ export default function Index({ shares }) {
                 <EmptyState inset icon="bagikan" description="Belum ada folder atau berkas yang dibagikan kepada Anda." />
             ) : (
                 <ContentList sourceLabel="Dibagikan oleh" dateLabel="Sampai">
-                    {shares.map((share) => (
+                    {shares.map(asRow).map((share) => (
                         <ContentRow
                             key={share.id}
                             icon={share.type === 'folder' ? <FolderIkon size={36} /> : <FileTile name={share.name} />}
                             title={<FileName file={share} className="text-isi-besar" />}
-                            meta={[share.type === 'folder' ? 'Folder' : 'Berkas', `Hak ${share.permission_label}`, share.assignment_code].filter(Boolean).join(' · ')}
+                            meta={[share.type === 'folder' ? 'Folder' : 'Berkas', `Hak ${share.permission_label}`, share.assignment_code, share.note].filter(Boolean).join(' · ')}
                             badges={share.classification === 'rahasia' && <ClassificationBadge value={share.classification} label={share.classification_label} />}
                             source={share.shared_by}
                             date={formatDate(share.expires_on)}
