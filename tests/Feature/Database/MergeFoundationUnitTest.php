@@ -88,6 +88,7 @@ class MergeFoundationUnitTest extends TestCase
         $decided = ApprovalRequest::factory()->roleChange([RoleSlug::PicUnit], unitId: $foundation->id)->create(['status' => ApprovalStatus::Disetujui]);
         $otherUnitId = Unit::query()->where('code', 'SMP')->value('id');
         $unrelated = ApprovalRequest::factory()->roleChange([RoleSlug::PicUnit], unitId: $otherUnitId)->create();
+        $withoutUnit = ApprovalRequest::factory()->roleChange([RoleSlug::AuditorSpi])->create();
         app(AuditLogger::class)->record(AuditAction::AssignmentCreated, $assignment, ['code' => $assignment->code, 'unit' => 'YYS']);
         $previousLogs = DB::table('audit_logs')->orderBy('id')->get()->toArray();
 
@@ -104,6 +105,7 @@ class MergeFoundationUnitTest extends TestCase
         $this->assertSame(ApprovalStatus::Menunggu, $pending->fresh()->status);
         $this->assertSame('PIC Unit, unit '.self::MergedName, $decided->fresh()->newRolesLabel());
         $this->assertSame($otherUnitId, $unrelated->fresh()->payload['unit_id']);
+        $this->assertNull($withoutUnit->fresh()->payload['unit_id']);
         $this->assertSame('2026-03-YYS-Kas', $assignment->fresh()->code);
         $this->assertSame('Permintaan 01 - YYS', $documentRequest->folder->fresh()->name);
         $this->assertEquals($previousLogs, DB::table('audit_logs')->orderBy('id')->limit(count($previousLogs))->get()->toArray());

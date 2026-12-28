@@ -62,7 +62,8 @@ return new class extends Migration
             'moved_shares' => DB::table('shares')->where('recipient_unit_id', $foundation->id)->update(['recipient_unit_id' => $target->id]),
             'moved_approval_requests' => DB::table('approval_requests')
                 ->where('type', ApprovalType::PerubahanPeran->value)
-                ->where('payload->unit_id', $foundation->id)
+                // Dibandingkan sebagai teks: MySQL menolak UPDATE yang membandingkan unit_id kosong (null) dengan angka.
+                ->where('payload->unit_id', (string) $foundation->id)
                 ->update(['payload->unit_id' => $target->id]),
         ];
 
