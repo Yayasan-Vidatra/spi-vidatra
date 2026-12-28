@@ -28,3 +28,17 @@ html:not(.dark) :is(.fi-section:not(.fi-section-not-contained), .fi-ta-ctn, .fi-
 html:not(.dark) .fi-sidebar-item.fi-active > .fi-sidebar-item-btn {
     background-color: #c9d9f8;
 }
+
+/* Filament memilih biru muda dari paletnya untuk tombol utama; di aplikasi tombol utama biru tua dengan teks putih. */
+html:not(.dark) .fi-btn.fi-color-primary:not(.fi-outlined) {
+    background-color: #003399;
+    color: #fff;
+}
+
+html:not(.dark) .fi-btn.fi-color-primary:not(.fi-outlined):not([disabled]):hover {
+    background-color: #002a80;
+}
+
+html:not(.dark) .fi-btn.fi-color-primary:not(.fi-outlined) > .fi-icon {
+    color: #fff;
+}
