@@ -69,3 +69,14 @@ export function toPayload(content, units, rooms = {}) {
         items: content.items.map(({ name, description, formats, division }) => ({ name, description, formats, division })),
     };
 }
+
+/**
+ * Isi permintaan dalam satu baris, misalnya "2 unit, 3 dokumen".
+ */
+export function contentSummary(content) {
+    if (content.unitIds.length === 0) {
+        return 'Belum ada unit yang dipilih';
+    }
+
+    return `${content.unitIds.length} unit, ${content.items.length > 0 ? `${content.items.length} dokumen` : 'tanpa daftar dokumen'}`;
+}

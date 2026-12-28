@@ -15,8 +15,8 @@ use Filament\Schemas\Components\Utilities\Get;
 use Filament\Support\Icons\Heroicon;
 
 /**
- * H-13 Templat subfolder penugasan (US-29, r2 9.1). Templat 02 Permintaan Dokumen dan 04 Bukti Unit ditandai untuk
- * modul permintaan dokumen: namanya boleh diubah, tetapi tidak bisa dihapus dan penandanya tidak bisa diubah.
+ * H-13 Templat subfolder penugasan (US-29, r2 9.1). Templat bertanda (FolderPurpose), misalnya 02 Permintaan Dokumen dan
+ * 04 Bukti Unit, dikenali aplikasi: namanya boleh diubah, tetapi tidak bisa dihapus dan penandanya tidak bisa diubah.
  */
 class FolderTemplateSetting extends SettingChangePage
 {
@@ -37,7 +37,7 @@ class FolderTemplateSetting extends SettingChangePage
 
     public function explanation(): string
     {
-        return 'Subfolder ini dibuat otomatis untuk setiap penugasan baru; penugasan yang sudah ada tidak berubah. Templat yang dipakai modul permintaan dokumen atau sudah dipakai penugasan tidak bisa dihapus.';
+        return 'Subfolder ini dibuat otomatis untuk setiap penugasan baru; penugasan yang sudah ada tidak berubah. Templat yang dipakai aplikasi atau sudah dipakai penugasan tidak bisa dihapus.';
     }
 
     protected function changeFields(): array
@@ -53,7 +53,7 @@ class FolderTemplateSetting extends SettingChangePage
                         ->label('Nama')
                         ->required()
                         ->maxLength(255)
-                        ->helperText(fn (Get $get): ?string => in_array((int) $get('id'), $markedIds, true) ? 'Dipakai modul permintaan dokumen; tidak bisa dihapus.' : null),
+                        ->helperText(fn (Get $get): ?string => in_array((int) $get('id'), $markedIds, true) ? 'Dipakai aplikasi; tidak bisa dihapus.' : null),
                     TextInput::make('description')->label('Keterangan')->maxLength(255),
                     Select::make('default_classification')
                         ->label('Klasifikasi bawaan')

@@ -87,7 +87,7 @@ class LogHashRecipientsTest extends TestCase
 
         $this->assertSame(['baru@contoh.org'], LogHashRecipient::query()->pluck('email')->all());
         $log = AuditLog::query()->where('action', AuditAction::LogHashRecipientsChanged)->sole();
-        $this->assertEquals(['from' => ['lama@contoh.org'], 'to' => ['baru@contoh.org']], $log->properties);
+        $this->assertEquals(['from' => ['lama@contoh.org'], 'to' => ['baru@contoh.org'], 'active_role' => 'dewan-pengawas'], $log->properties);
         $this->assertSame($chair->id, $log->user_id);
         Notification::assertSentOnDemand(LogHashRecipientsChangeNotice::class, fn (LogHashRecipientsChangeNotice $notice, array $channels, AnonymousNotifiable $notifiable): bool => $notice->stage === LogHashRecipientsChangeNotice::StageApplied
             && $notifiable->routes['mail'] === ['lama@contoh.org', 'baru@contoh.org']);

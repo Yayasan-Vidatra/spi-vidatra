@@ -1,9 +1,8 @@
 import { Head, useForm } from '@inertiajs/react';
-import Button from '../../components/Button';
-import Card from '../../components/Card';
 import { formatDate } from '../../components/fileFormat';
+import { FormFooter } from '../../components/FormSection';
 import PageHeader from '../../components/PageHeader';
-import { initialContent, toPayload } from '../../components/requestContent';
+import { contentSummary, initialContent, toPayload } from '../../components/requestContent';
 import RequestContentFields from '../../components/RequestContentFields';
 import AppLayout from '../../layouts/AppLayout';
 
@@ -33,22 +32,18 @@ export default function Tambah({ batch, rooms, units, formatGroups, maxItems }) 
                 description={`Pilih unit yang mendapat tambahan. Isi yang sudah ada tidak berubah, dan tenggatnya tetap ${formatDate(batch.due_date)}.`}
             />
 
-            <Card padded className="max-w-[760px]">
-                <form onSubmit={submit} className="flex flex-col gap-5">
-                    <RequestContentFields
-                        units={units}
-                        rooms={roomDivisions}
-                        formatGroups={formatGroups}
-                        maxItems={maxItems}
-                        content={data.content}
-                        onChange={(changes) => setData((current) => ({ content: { ...current.content, ...changes } }))}
-                        errors={errors}
-                    />
-                    <Button type="submit" full className="self-start" disabled={processing}>
-                        Simpan tambahan
-                    </Button>
-                </form>
-            </Card>
+            <form onSubmit={submit} className="flex max-w-[820px] flex-col gap-8">
+                <RequestContentFields
+                    units={units}
+                    rooms={roomDivisions}
+                    formatGroups={formatGroups}
+                    maxItems={maxItems}
+                    content={data.content}
+                    onChange={(changes) => setData((current) => ({ content: { ...current.content, ...changes } }))}
+                    errors={errors}
+                />
+                <FormFooter submitLabel="Simpan tambahan" cancelHref={`/permintaan-dokumen/${batch.id}`} processing={processing} summary={contentSummary(data.content)} />
+            </form>
         </AppLayout>
     );
 }

@@ -82,7 +82,7 @@ class ActiveSessionControllerTest extends TestCase
         $log = AuditLog::query()->where('action', AuditAction::SessionRevoked)->sole();
         $this->assertSame($dewanPengawas->id, $log->user_id);
         $this->assertSame($auditor->id, $log->subject_id);
-        $this->assertEquals(['scope' => 'satu', 'sessions' => 1, 'ip_addresses' => ['10.0.0.9'], 'reason' => 'Laptop hilang.'], $log->properties);
+        $this->assertEquals(['scope' => 'satu', 'sessions' => 1, 'ip_addresses' => ['10.0.0.9'], 'reason' => 'Laptop hilang.', 'active_role' => 'dewan-pengawas'], $log->properties);
         Notification::assertSentTo($kepalaSpi, SensitiveActionAlert::class, fn (SensitiveActionAlert $alert): bool => $alert->action === AuditAction::SessionRevoked
             && str_contains($alert->summary, $auditor->email));
     }

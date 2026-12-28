@@ -10,8 +10,8 @@ export default defineConfig({
             input: ['resources/css/app.css', 'resources/js/app.jsx', 'resources/css/filament/panel/theme.css'],
             refresh: true,
             fonts: [
-                bunny('Inter', {
-                    weights: [400, 500, 600, 700],
+                bunny('Plus Jakarta Sans', {
+                    weights: [400, 500, 600, 700, 800],
                 }),
             ],
         }),

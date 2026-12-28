@@ -7,10 +7,10 @@ use App\Enums\DocumentRequestStatus;
 use App\Http\Requests\StoreRequestBatchRequest;
 use App\Http\Requests\UpdateRequestBatchDueDateRequest;
 use App\Models\Assignment;
-use App\Models\DocumentRequest;
 use App\Models\Holiday;
 use App\Models\RequestBatch;
 use App\Models\User;
+use App\Services\RequestBatchRows;
 use App\Services\RequestFormOptions;
 use App\Services\RequestProgress;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,29 +27,23 @@ class RequestBatchController extends Controller
 {
     public function __construct(private RequestProgress $progress) {}
 
-    public function index(Request $request): Response
+    public function index(Request $request, RequestBatchRows $rows): Response
     {
         Gate::authorize('viewAny', RequestBatch::class);
 
         $user = $request->user();
         $isArchiveTab = $request->query('tab') === 'arsip';
         $isUnitView = $this->isUnitView($user);
-        $isTeam = $this->isTeam($user);
         $assignment = $isUnitView ? null : $this->filteredAssignment($request, $user);
 
-        $batches = RequestBatch::query()
-            ->visibleTo($user)
-            ->where('status', $isArchiveTab ? DocumentRequestStatus::Selesai : DocumentRequestStatus::Terbuka)
-            ->when($assignment, fn (Builder $query) => $query->where('assignment_id', $assignment->id))
-            ->with([
-                'assignment',
-                'documentRequests' => fn ($rooms) => $rooms
-                    ->unless($isTeam, fn (Builder $visible) => $visible->visibleTo($user))
-                    ->with($this->progress->itemsFor($user)),
-            ])
-            ->orderBy('due_date', $isArchiveTab ? 'desc' : 'asc')
-            ->orderByDesc('id')
-            ->get();
+        $batches = $rows->of(
+            RequestBatch::query()
+                ->where('status', $isArchiveTab ? DocumentRequestStatus::Selesai : DocumentRequestStatus::Terbuka)
+                ->when($assignment, fn (Builder $query) => $query->where('assignment_id', $assignment->id))
+                ->orderBy('due_date', $isArchiveTab ? 'desc' : 'asc')
+                ->orderByDesc('id'),
+            $user,
+        );
 
         return Inertia::render('PermintaanDokumen/Index', [
             'tab' => $isArchiveTab ? 'arsip' : 'aktif',
@@ -57,7 +51,7 @@ class RequestBatchController extends Controller
             // PIC tanpa bidang saat bidang sudah diatur Kepala SPI (PRD r3 A-7).
             'needsDivision' => $isUnitView && ! $user->representsWholeUnit() && $user->divisions->isEmpty(),
             'assignment' => $assignment?->only(['id', 'code']),
-            'batches' => $batches->map(fn (RequestBatch $batch): array => $this->rowData($batch, $user, $isUnitView)),
+            'batches' => $batches,
             'can' => ['create' => $user->can('create', RequestBatch::class)],
         ]);
     }
@@ -87,7 +81,7 @@ class RequestBatchController extends Controller
         return redirect()->route('permintaan-dokumen.show', $batch);
     }
 
-    public function show(Request $request, RequestBatch $batch): Response|RedirectResponse
+    public function show(Request $request, RequestBatch $batch, RequestBatchRows $rows): Response|RedirectResponse
     {
         Gate::authorize('view', $batch);
 
@@ -98,11 +92,7 @@ class RequestBatchController extends Controller
             return redirect()->route('permintaan-dokumen.ruang.show', [$batch, $batch->documentRequests()->visibleTo($user)->sole()]);
         }
 
-        $batch->load(['assignment', 'creator', 'documentRequests' => fn ($rooms) => $rooms
-            ->unless($this->isTeam($user), fn (Builder $visible) => $visible->visibleTo($user))
-            ->orderBy('unit_id')
-            ->with(['unit', 'divisions', 'folder', ...$this->progress->itemsFor($user)])]);
-        $batch->documentRequests->each->setRelation('batch', $batch);
+        $batch->load(['assignment', 'creator']);
         $canConduct = $user->can('conduct', $batch);
 
         return Inertia::render('PermintaanDokumen/Show', [
@@ -122,35 +112,12 @@ class RequestBatchController extends Controller
                     'url' => $user->can('view', $batch->assignment) ? route('penugasan.show', $batch->assignment) : null,
                 ],
             ],
-            'rooms' => $batch->documentRequests->map(fn (DocumentRequest $documentRequest): array => $this->progress->card($documentRequest, $user)),
+            'rooms' => $this->progress->cards($batch, $user, $rows->isTeam($user)),
             'maxReasonLength' => UpdateRequestBatchDueDateRequest::MaxReasonLength,
             'today' => now(config('app.business_timezone'))->toDateString(),
             'holidays' => $canConduct ? Holiday::upcomingDescriptions() : [],
-            'can' => ['conduct' => $canConduct],
+            'can' => ['conduct' => $canConduct, 'viewReport' => $user->can('viewReport', $batch)],
         ]);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function rowData(RequestBatch $batch, User $user, bool $isUnitView): array
-    {
-        $rooms = $batch->documentRequests->each->setRelation('batch', $batch);
-        $status = ($isUnitView ? $rooms->first() : $batch)->status;
-
-        return [
-            'id' => $batch->id,
-            'name' => $batch->nameFor($user),
-            'due_date' => $batch->due_date->toDateString(),
-            'is_past_due' => $batch->isPastDue(),
-            'status' => $status->value,
-            'status_label' => $status->label(),
-            'assignment_code' => $isUnitView ? null : $batch->assignment?->code,
-            'unit_count' => $rooms->count(),
-            'completed_unit_count' => $this->progress->completedCount($rooms),
-            'progress' => $this->progress->of($rooms),
-            'url' => route('permintaan-dokumen.show', $batch),
-        ];
     }
 
     private function filteredAssignment(Request $request, User $user): ?Assignment
@@ -158,14 +125,6 @@ class RequestBatchController extends Controller
         $assignment = Assignment::query()->find($request->integer('penugasan'));
 
         return $assignment !== null && $user->can('view', $assignment) ? $assignment : null;
-    }
-
-    /**
-     * Tim SPI dan Dewan Pengawas melihat kartu semua unit, termasuk jumlah di ruang Rahasia yang tidak bisa mereka buka.
-     */
-    private function isTeam(User $user): bool
-    {
-        return $user->isSpiTeamMember() || $user->seesAllAssignments();
     }
 
     private function isUnitView(User $user): bool

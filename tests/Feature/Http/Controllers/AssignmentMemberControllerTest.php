@@ -27,7 +27,7 @@ class AssignmentMemberControllerTest extends TestCase
             'can_access_confidential' => '1',
         ]);
 
-        $response->assertRedirect(route('penugasan.show', $assignment));
+        $response->assertRedirect(route('penugasan.show', ['assignment' => $assignment, 'tab' => 'tim']));
         $this->assertDatabaseHas('assignment_members', [
             'assignment_id' => $assignment->id,
             'user_id' => $auditor->id,
@@ -51,7 +51,7 @@ class AssignmentMemberControllerTest extends TestCase
 
         $response = $this->actingAsVerified($headOfSpi)->delete(route('penugasan.auditor.destroy', [$assignment, $member]));
 
-        $response->assertRedirect(route('penugasan.show', $assignment));
+        $response->assertRedirect(route('penugasan.show', ['assignment' => $assignment, 'tab' => 'tim']));
         $this->assertModelMissing($member);
         $this->assertNull($assignment->fresh()->team_lead_id);
         $this->assertAuditLogged(AuditAction::AuditorRevoked, $assignment, [
@@ -73,7 +73,7 @@ class AssignmentMemberControllerTest extends TestCase
             'can_access_confidential' => '1',
         ]);
 
-        $response->assertRedirect(route('penugasan.show', $assignment));
+        $response->assertRedirect(route('penugasan.show', ['assignment' => $assignment, 'tab' => 'tim']));
         $this->assertTrue($member->fresh()->can_access_confidential);
         $this->assertAuditLogged(AuditAction::ConfidentialAccessChanged, $assignment, [
             'user_id' => $auditor->id,

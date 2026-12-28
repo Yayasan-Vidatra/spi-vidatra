@@ -6,6 +6,7 @@ use App\Enums\AuditAction;
 use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Arr;
 
 trait AssertsAuditLog
 {
@@ -23,7 +24,8 @@ trait AssertsAuditLog
             ->sole();
 
         if ($properties !== null) {
-            $this->assertEquals($properties, $log->properties);
+            // Peran aktif ada di setiap log pengguna (US-57) dan diuji tersendiri, kecuali bila disebut di $properties.
+            $this->assertEquals($properties, array_key_exists(AuditLog::ActiveRoleProperty, $properties) ? $log->properties : Arr::except($log->properties ?? [], AuditLog::ActiveRoleProperty));
         }
 
         if ($user !== null) {

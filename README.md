@@ -1047,6 +1047,13 @@ Laporan yang dibagikan ke Pengurus Yayasan, PIC Unit, dan Peninjau Tamu dibaca p
 - Ghostscript dijalankan dengan `-dSAFER`, hanya untuk halaman yang diminta, 110 dpi, dan dihentikan setelah 20 detik (`config/berkas.php`, `read_only`). Isi berkas Rahasia didekripsi sementara ke `storage/app/baca-saja/` dan langsung dihapus setelah render; folder ini harus milik pengguna PHP-FPM aplikasi ini saja.
 - Bila Ghostscript tidak ada, halaman baca saja menampilkan pesan dan log aplikasi mencatat `Ghostscript tidak ditemukan di "..."`.
 
+### PDF laporan gabungan (US-60)
+
+- Laporan permintaan dan penugasan diekspor ke PDF dengan `barryvdh/laravel-dompdf`, langsung saat diminta dan tanpa menyimpan salinan di server. Tidak ada program tambahan yang perlu dipasang; ekstensi `php-xml` dan `php-mbstring` sudah ada di `deploy/install.sh`.
+- Metrik huruf disimpan di `storage/framework/cache/dompdf` dan dibuat ulang sendiri bila terhapus. PHP, JavaScript, dan alamat luar di dalam dokumen dimatikan (`config/dompdf.php`).
+- Satu PDF paling banyak 600 baris, karena seluruh dokumen disusun di memori dan `memory_limit` server 256M. Laporan yang lebih besar tetap bisa dibaca di layar. Batasnya di `App\Services\Reports\ReportPdf::MaxRows`.
+- Pengurus Yayasan membaca laporan di layar dengan watermark, tanpa ekspor, selama `PENGURUS_BACA_PERMINTAAN=true`.
+
 ### Queue worker
 
 Pemindaian antivirus berjalan lewat antrean. Tanpa worker, semua berkas tetap **Menunggu pindai**. `deploy/install.sh` memasang program Supervisor `spi-vidatra-worker` (log di `/var/log/supervisor/spi-vidatra-worker.log`) yang menjalankan:
@@ -1117,7 +1124,7 @@ Tugas terjadwal:
 - `persetujuan:batalkan-kedaluwarsa` setiap jam: pengajuan H-09 yang tidak diputuskan dalam 7 hari dibatalkan, dicatat, dan pengajunya diberi tahu (US-22).
 - `berbagi:akhiri-kedaluwarsa` setiap hari pukul 00.05 WITA: share yang lewat tanggal kedaluwarsanya ditandai Kedaluwarsa dan dicatat di log audit (US-19). Akses sendiri sudah berhenti saat tanggalnya lewat; perintah ini bisa dijalankan manual.
 - `berkas:periksa-enkripsi` setiap 5 menit: berkas yang isinya belum mengikuti label lebih dari 10 menit (misalnya karena worker mati atau masih kode lama) dijadwalkan ulang, dicatat di log audit (`berkas.enkripsi_dijadwalkan_ulang`) dan log aplikasi (US-12). Jika peringatan ini sering muncul, periksa queue worker.
-- `permintaan:periksa-salinan` setiap 15 menit: salinan slot Diterima ke "04 Bukti Unit" yang tertahan dijadwalkan ulang (US-17).
+- `permintaan:susulkan-tautan` setiap 15 menit: dokumen Diterima yang belum bisa ditautkan ke "04 Bukti Unit" (misalnya karena foldernya terkunci atau diarsipkan) ditautkan begitu foldernya bisa menerima (US-53). Dokumen yang ditautkan tidak bisa dihapus lewat jalur mana pun selama tautannya ada.
 - `permintaan:kirim-pengingat` setiap hari pukul 07.00 WITA: pengingat tenggat H-3 (3 hari kerja) dan hari-H ke PIC unit, di aplikasi dan lewat surel (US-18, US-30).
 - `permintaan:eskalasi` dan `tindak-lanjut:eskalasi` pada hari kerja pukul 07.00 WITA: slot dan tindak lanjut yang melewati tenggat Piagam diteruskan ke Dewan Pengawas (F-21).
 - `cadangan:jalankan` setiap hari pukul 01.30 WITA dan `cadangan:uji-pulihkan` pada 1 Januari, April, Juli, dan Oktober pukul 03.00 WITA, keduanya di latar (bagian Cadangan).
@@ -1190,7 +1197,7 @@ Laporan uji coba (sebelum) dan laporan akhir (sesudah) dicetak dan **ditandatang
 1. **Server:** `deploy/install.sh`, lengkapi `.env` (Google OAuth, surel, Redis, Drive, penerima hash), kunci enkripsi berkas (salinan ke Dewan Pengawas), service account dan Shared Drive salinan log, Shared Drive cadangan, rclone, dan `restic init` (sandi disegel Dewan Pengawas). Lalu `deploy/update.sh` (termasuk migrasi dan data referensi `db:seed --force`) dan `sistem:cek-produksi`.
 2. **UAT di staging** (`APP_ENV=staging`, 2 minggu) dengan akun uji dari DemoAccountSeeder. Jangan jalankan `akun:impor-awal` di staging bila instalasinya akan dipakai untuk produksi. Sebelum peluncuran, data dan akun uji dihapus atau dinonaktifkan (Rencana Langkah 7) dan `APP_ENV=production`. Saran: kosongkan basis data dan folder berkas UAT (`php artisan migrate:fresh --seed --force` dan isi `storage/app/berkas` dihapus; `--seed` mengisi ulang data referensi), sehingga log audit produksi dimulai dari baris genesis. Bila akun uji hanya dinonaktifkan, `akun:impor-awal` tetap bisa dijalankan karena hanya pengguna aktif yang dihitung.
 3. **Bootstrap:** `akun:tetapkan-peran <surel> super-admin`, lalu `akun:tetapkan-peran <surel> dewan-pengawas:ketua`. Keduanya login dan memasang 2FA.
-4. **Kepala SPI:** Kepala SPI login sekali; Super Admin mengajukan peran `kepala-spi` (atau `kepala-spi+auditor-spi` untuk Auditor Internal) di panel; Ketua Dewan Pengawas menyetujui di H-09 dengan kode 2FA. Kepala SPI login dan memasang 2FA.
+4. **Kepala SPI:** Kepala SPI login sekali; Super Admin mengajukan peran `kepala-spi` (atau `kepala-spi+auditor-spi` untuk Auditor Internal) di panel; Ketua Dewan Pengawas menyetujui di H-09 dengan kode 2FA. Kepala SPI login dan memasang 2FA. Pemegang `kepala-spi+auditor-spi` memilih satu peran setiap kali masuk dan bisa menggantinya di menu akun; hak aksesnya mengikuti peran itu saja, dan log audit mencatatnya (US-55 sampai US-57).
 5. **Akun awal:** Kepala SPI menyetujui daftar akun awal (surel, peran, unit) dalam dokumen bernomor. Admin IT menjalankan `akun:impor-awal ... --dry-run`, memperlihatkan tabelnya kepada Kepala SPI, lalu menjalankan tanpa `--dry-run`. Dewan Pengawas dan tim SPI menerima peringatan berisi daftar akun.
 6. **Anggota Dewan Pengawas lain** lewat pengajuan Super Admin dan persetujuan Ketua di H-09 (setelah impor akun awal, karena anggota Dewan Pengawas aktif menandai instalasi sudah diluncurkan).
 7. **Impor Shared Drive sementara:** Kepala SPI membuat penugasan dengan kode yang sama, menyerahkan folder ekspor dan manifest; `impor:shared-drive --dry-run`, lalu impor; laporan ditandatangani Kepala SPI dan Dewan Pengawas; Shared Drive dijadikan baca saja 3 bulan.

@@ -57,7 +57,7 @@ class ReopenRequestItem
             'reviewer_note' => $reason,
             'reviewed_by' => $user->id,
             'reviewed_at' => now(),
-            'evidence_copy_pending_since' => null,
+            'evidence_link_pending_since' => null,
             'correction_due_date' => $isPastDue ? $correctionDueDate : null,
             'correction_due_date_set_at' => $isPastDue ? now() : null,
             'correction_due_soon_reminded_at' => null,

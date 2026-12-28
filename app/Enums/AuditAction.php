@@ -22,6 +22,7 @@ enum AuditAction: string
     case DemoRoleAssigned = 'akun.peran_demo_ditetapkan';
     case DemoUnitAssigned = 'akun.unit_demo_ditetapkan';
     case UserLoggedIn = 'akun.masuk';
+    case ActiveRoleChosen = 'akun.peran_aktif_dipilih';
     case ConfidentialityStatementAccepted = 'akun.kerahasiaan_disetujui';
     case AccountRolesChanged = 'akun.peran_diubah';
     case InitialAccountsImported = 'akun.impor_awal';
@@ -60,11 +61,14 @@ enum AuditAction: string
     case FollowUpCompleted = 'penugasan.tindak_lanjut_selesai';
     case FollowUpEscalated = 'penugasan.tindak_lanjut_dieskalasi';
     case FollowUpEscalationResolved = 'penugasan.eskalasi_tindak_lanjut_selesai';
+    case AssignmentReportViewed = 'penugasan.laporan_dibuka';
+    case AssignmentReportExported = 'penugasan.laporan_diekspor';
     case FolderCreated = 'folder.dibuat';
     case FolderRenamed = 'folder.diubah_nama';
     case FolderMoved = 'folder.dipindah';
     case FolderArchived = 'folder.diarsipkan';
     case FolderLabelChanged = 'folder.label_diubah';
+    case StandardFoldersRearranged = 'folder.susunan_diperbarui';
     case FileUploaded = 'berkas.diunggah';
     case FileVersionAdded = 'berkas.versi_baru';
     case FileImported = 'berkas.diimpor';
@@ -72,6 +76,10 @@ enum AuditAction: string
     case FileLabelChanged = 'berkas.label_diubah';
     case FileRenamed = 'berkas.diubah_nama';
     case FileMoved = 'berkas.dipindah';
+    case FileLinked = 'berkas.ditautkan';
+    case FileLinkUpdated = 'berkas.tautan_diperbarui';
+    case FileLinkRemoved = 'berkas.tautan_dilepas';
+    case EvidenceCopiesReplaced = 'berkas.salinan_diganti_tautan';
     case FileViewed = 'berkas.dibuka';
     case FileDownloaded = 'berkas.diunduh';
     case FileReadOnlyViewed = 'berkas.dibaca_baca_saja';
@@ -96,6 +104,8 @@ enum AuditAction: string
     case RequestItemEscalated = 'permintaan.slot_dieskalasi';
     case DocumentRequestEscalated = 'permintaan.ruang_dieskalasi';
     case RequestItemEscalationResolved = 'permintaan.eskalasi_selesai';
+    case RequestReportViewed = 'permintaan.laporan_dibuka';
+    case RequestReportExported = 'permintaan.laporan_diekspor';
     case ShareCreated = 'berbagi.dibuat';
     case ShareApproved = 'berbagi.disetujui';
     case ShareRejected = 'berbagi.ditolak';
@@ -125,6 +135,7 @@ enum AuditAction: string
             self::DemoRoleAssigned => 'Menetapkan peran demo',
             self::DemoUnitAssigned => 'Menetapkan unit demo',
             self::UserLoggedIn => 'Masuk',
+            self::ActiveRoleChosen => 'Memilih peran aktif',
             self::ConfidentialityStatementAccepted => 'Menyetujui pernyataan kerahasiaan',
             self::AccountRolesChanged => 'Mengubah peran akun',
             self::InitialAccountsImported => 'Mengimpor akun awal peluncuran',
@@ -163,10 +174,13 @@ enum AuditAction: string
             self::FollowUpCompleted => 'Menandai tindak lanjut selesai',
             self::FollowUpEscalated => 'Mengeskalasi tindak lanjut',
             self::FollowUpEscalationResolved => 'Eskalasi tindak lanjut selesai',
+            self::AssignmentReportViewed => 'Membuka laporan penugasan',
+            self::AssignmentReportExported => 'Mengekspor laporan penugasan',
             self::FolderCreated => 'Membuat folder',
             self::FolderRenamed => 'Mengubah nama folder',
             self::FolderMoved => 'Memindah folder',
             self::FolderArchived => 'Mengarsipkan folder',
+            self::StandardFoldersRearranged => 'Menambah folder Daftar Keluaran Audit',
             self::FolderLabelChanged => 'Mengubah label folder',
             self::DocumentRequestCreated => 'Membuat permintaan dokumen',
             self::DocumentRequestExtended => 'Menambah isi permintaan dokumen',
@@ -181,6 +195,8 @@ enum AuditAction: string
             self::RequestItemEscalated => 'Mengeskalasi slot permintaan',
             self::DocumentRequestEscalated => 'Mengeskalasi unit yang belum selesai',
             self::RequestItemEscalationResolved => 'Eskalasi permintaan selesai',
+            self::RequestReportViewed => 'Membuka laporan permintaan',
+            self::RequestReportExported => 'Mengekspor laporan permintaan',
             self::ShareCreated => 'Membagikan',
             self::ShareApproved => 'Menyetujui berbagi',
             self::ShareRejected => 'Menolak berbagi',
@@ -194,6 +210,10 @@ enum AuditAction: string
             self::FileLabelChanged => 'Mengubah label',
             self::FileRenamed => 'Mengubah nama berkas',
             self::FileMoved => 'Memindahkan berkas',
+            self::FileLinked => 'Menautkan dokumen',
+            self::FileLinkUpdated => 'Memperbarui tautan dokumen',
+            self::FileLinkRemoved => 'Melepas tautan dokumen',
+            self::EvidenceCopiesReplaced => 'Mengganti penyalinan bukti dengan tautan',
             self::FileViewed => 'Membuka pratinjau',
             self::FileDownloaded => 'Mengunduh',
             self::FileReadOnlyViewed => 'Membaca (baca saja, ber-watermark)',

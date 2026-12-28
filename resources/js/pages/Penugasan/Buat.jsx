@@ -1,7 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
-import Button from '../../components/Button';
-import Card from '../../components/Card';
 import Field, { Input, Select } from '../../components/Field';
+import { FormFooter } from '../../components/FormSection';
 import PageHeader from '../../components/PageHeader';
 import AppLayout from '../../layouts/AppLayout';
 
@@ -12,10 +11,10 @@ export default function Buat({ units, auditors, today }) {
             <PageHeader
                 breadcrumb={[{ label: 'Penugasan', href: '/penugasan' }, { label: 'Buat penugasan' }]}
                 title="Buat penugasan"
-                description="Kode dibuat otomatis dengan format tahun-nomor urut-unit-topik, dan tujuh subfolder baku langsung terbentuk."
+                description="Kode dibuat otomatis dengan format tahun-nomor urut-unit-topik, dan folder bakunya langsung terbentuk."
             />
 
-            <Card padded className="max-w-[720px]">
+            <div className="max-w-[720px]">
                 <Form action="/penugasan" method="post" className="flex flex-col gap-5">
                     {({ errors, processing }) => (
                         <>
@@ -56,13 +55,11 @@ export default function Buat({ units, auditors, today }) {
                                 </Select>
                             </Field>
 
-                            <Button type="submit" full className="self-start" disabled={processing}>
-                                Buat penugasan
-                            </Button>
+                            <FormFooter submitLabel="Buat penugasan" cancelHref="/penugasan" processing={processing} />
                         </>
                     )}
                 </Form>
-            </Card>
+            </div>
         </AppLayout>
     );
 }

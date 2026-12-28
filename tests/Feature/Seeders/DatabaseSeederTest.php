@@ -35,7 +35,7 @@ class DatabaseSeederTest extends TestCase
 
         $this->assertSame('SD Vidatra', Unit::query()->where('code', 'SD')->value('name'));
         $this->assertFalse(Unit::query()->where('code', 'PH')->exists());
-        $this->assertSame(6, FolderTemplate::query()->count());
+        $this->assertSame(7, FolderTemplate::query()->count());
         $this->assertSame('01 Persiapan', FolderTemplate::query()->where('sort_order', 1)->value('name'));
         $this->assertFalse(Holiday::query()->whereDate('date', '2027-12-24')->exists());
         $this->assertSame('Tahun Baru', Holiday::query()->whereDate('date', '2027-01-01')->value('description'));

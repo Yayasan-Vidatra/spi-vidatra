@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\MorphOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
+use Illuminate\Support\Collection;
 
 /**
  * Pengguna yang masuk lewat Google. Peran disimpan di role_user dan tidak diubah lewat mass assignment:
@@ -42,6 +43,12 @@ class User extends Authenticatable implements FilamentUser
     protected $attributes = [
         'is_active' => true,
     ];
+
+    /**
+     * Peran yang dipilih pemegang dua peran untuk sesi ini (US-56). Hanya dipasang pada pengguna yang sedang masuk; null
+     * berarti semua peran yang dipegang berlaku, misalnya untuk penerima notifikasi, antrean, dan perintah terjadwal.
+     */
+    private ?RoleSlug $chosenRole = null;
 
     /**
      * Get the attributes that should be cast.
@@ -128,9 +135,71 @@ class User extends Authenticatable implements FilamentUser
         $query->where('is_active', true)->whereRelation('roles', 'slug', $roleSlug);
     }
 
+    /**
+     * Peran yang berlaku sekarang: peran aktif bila dipilih, atau semua peran yang dipegang. Dasar semua hak akses.
+     */
     public function hasRole(RoleSlug $roleSlug): bool
     {
+        return $this->chosenRole === null ? $this->holdsRole($roleSlug) : $this->chosenRole === $roleSlug;
+    }
+
+    /**
+     * Peran yang dipegang akun ini, apa pun peran aktifnya. Untuk urusan akun, 2FA, dan notifikasi, bukan hak akses.
+     */
+    public function holdsRole(RoleSlug $roleSlug): bool
+    {
         return $this->roles->contains('slug', $roleSlug);
+    }
+
+    public function holdsMultipleRoles(): bool
+    {
+        return $this->roles->count() > 1;
+    }
+
+    /**
+     * Memakai satu peran saja sampai diganti. Peran yang tidak dipegang diabaikan, dan akun satu peran tidak memerlukannya.
+     */
+    public function useRole(?RoleSlug $roleSlug): static
+    {
+        $this->chosenRole = $roleSlug !== null && $this->holdsMultipleRoles() && $this->holdsRole($roleSlug) ? $roleSlug : null;
+
+        return $this;
+    }
+
+    /**
+     * Pengguna yang sama dengan peran aktif lain, untuk memeriksa hak peran itu tanpa mengganti peran di sesi ini.
+     */
+    public function asRole(RoleSlug $roleSlug): static
+    {
+        return (clone $this)->useRole($roleSlug);
+    }
+
+    /**
+     * Peran yang sedang dipakai, atau null bila pemegang dua peran belum memilih.
+     */
+    public function activeRole(): ?RoleSlug
+    {
+        return $this->chosenRole ?? ($this->roles->count() === 1 ? $this->roles->first()->slug : null);
+    }
+
+    public function activeRoleName(): ?string
+    {
+        return $this->roles->firstWhere('slug', $this->activeRole())?->name;
+    }
+
+    public function mustChooseRole(): bool
+    {
+        return $this->holdsMultipleRoles() && $this->chosenRole === null;
+    }
+
+    /**
+     * Peran yang dipegang, berurutan seperti RoleSlug.
+     *
+     * @return Collection<int, Role>
+     */
+    public function orderedRoles(): Collection
+    {
+        return $this->roles->sortBy(fn (Role $role): int => array_search($role->slug, RoleSlug::cases(), true))->values()->toBase();
     }
 
     /**
@@ -214,7 +283,7 @@ class User extends Authenticatable implements FilamentUser
             return false;
         }
 
-        return ! $this->hasRole(RoleSlug::PicUnit) || $this->unit_id !== null;
+        return ! $this->holdsRole(RoleSlug::PicUnit) || $this->unit_id !== null;
     }
 
     public function requiresTwoFactor(): bool

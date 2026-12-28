@@ -28,7 +28,7 @@ class FolderArchiveControllerTest extends TestCase
 
         $response = $this->actingAsVerified($auditor)->post(route('penugasan.folder.arsip.store', [$assignment, $folder]));
 
-        $response->assertRedirect(route('penugasan.show', $assignment));
+        $response->assertRedirect(route('penugasan.show', ['assignment' => $assignment, 'folder' => $standardFolder->id]));
         $this->assertNotNull($folder->fresh()->archived_at);
         $this->assertNotNull($child->fresh()->archived_at);
         $this->assertNull($standardFolder->fresh()->archived_at);

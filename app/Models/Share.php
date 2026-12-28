@@ -124,7 +124,7 @@ class Share extends Model
     }
 
     /**
-     * Share yang diterima pengguna: untuknya sendiri, untuk salah satu perannya, atau untuk unitnya bila ia PIC.
+     * Share yang diterima pengguna: untuknya sendiri, untuk peran yang sedang dipakainya, atau untuk unitnya bila ia PIC.
      *
      * @param  Builder<self>  $query
      */
@@ -132,7 +132,7 @@ class Share extends Model
     {
         $query->where(function (Builder $query) use ($user): void {
             $query->where('recipient_user_id', $user->id)
-                ->orWhereIn('recipient_role', $user->roles->pluck('slug')->map->value);
+                ->orWhereIn('recipient_role', $user->roles->pluck('slug')->filter(fn (RoleSlug $roleSlug): bool => $user->hasRole($roleSlug))->map->value);
 
             if ($user->hasRole(RoleSlug::PicUnit) && $user->unit_id !== null) {
                 $query->orWhere('recipient_unit_id', $user->unit_id);

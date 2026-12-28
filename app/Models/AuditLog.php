@@ -16,6 +16,11 @@ use LogicException;
  */
 class AuditLog extends Model
 {
+    /**
+     * Kunci rincian yang berisi peran aktif pelaku (US-57). Log sebelum r3 tidak memilikinya.
+     */
+    public const string ActiveRoleProperty = 'active_role';
+
     public $timestamps = false;
 
     protected static function booted(): void
@@ -65,6 +70,7 @@ class AuditLog extends Model
             $subject instanceof Assignment => $subject->id,
             $subject instanceof RequestBatch, $subject instanceof FollowUp => $subject->assignment_id,
             $subject instanceof Folder => $subject->relatedAssignment()?->id,
+            $subject instanceof FileLink => $subject->folder->assignment_id,
             $subject instanceof File => self::assignmentIdOfFolder($subject->folder_id),
             $subject instanceof DocumentRequest => $subject->batch->assignment_id,
             $subject instanceof RequestItem => $subject->documentRequest?->batch->assignment_id,

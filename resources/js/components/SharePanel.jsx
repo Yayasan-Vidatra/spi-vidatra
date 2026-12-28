@@ -3,6 +3,7 @@ import { useState } from 'react';
 import Alert from './Alert';
 import Button from './Button';
 import Field, { Checkbox, Input, Select } from './Field';
+import { formatDate } from './fileFormat';
 
 function ShareForm({ sharing, onDone }) {
     const { recipients } = sharing;
@@ -75,7 +76,7 @@ function ShareForm({ sharing, onDone }) {
                         <Alert>{errors.recipient_type || errors.recipient_user_id || errors.recipient_role || errors.recipient_unit_id}</Alert>
                     )}
 
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
                         <Field label="Hak" error={errors.permission}>
                             <Select name="permission" defaultValue="baca">
                                 <option value="baca">Baca</option>
@@ -138,7 +139,7 @@ export default function SharePanel({ sharing, kartu = false }) {
                                 <span className="font-medium break-words">{share.recipient}</span>
                                 <span className="text-ket text-teks-3">
                                     {share.permission_label}
-                                    {share.allow_download && ' · boleh unduh'} · sampai {share.expires_on} · {share.status_label} · oleh {share.shared_by}
+                                    {share.allow_download && ' · boleh unduh'} · sampai {formatDate(share.expires_on)} · {share.status_label} · oleh {share.shared_by}
                                 </span>
                             </span>
                             {share.can_revoke && (

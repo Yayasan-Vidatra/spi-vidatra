@@ -136,7 +136,7 @@ class AccountChanges
      */
     public function roleLabel(User $user): string
     {
-        $roleSlugs = array_values(array_filter(RoleSlug::cases(), fn (RoleSlug $roleSlug): bool => $user->hasRole($roleSlug)));
+        $roleSlugs = array_values(array_filter(RoleSlug::cases(), fn (RoleSlug $roleSlug): bool => $user->holdsRole($roleSlug)));
 
         return RoleSlug::combinationLabel($roleSlugs).($user->isOversightChair() ? ':ketua' : '');
     }
@@ -144,7 +144,7 @@ class AccountChanges
     private function isLastActiveSuperAdmin(User $user): bool
     {
         return $user->is_active
-            && $user->hasRole(RoleSlug::SuperAdmin)
+            && $user->holdsRole(RoleSlug::SuperAdmin)
             && ! User::query()->activeWithRole(RoleSlug::SuperAdmin)->whereKeyNot($user->id)->exists();
     }
 

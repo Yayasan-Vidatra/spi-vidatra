@@ -18,8 +18,8 @@ use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 /**
  * Satu dokumen di ruang unit: dokumen yang diminta SPI (slot, is_requested) atau unggahan bebas unit (US-41). Setiap berkas
- * di ruang permintaan punya satu baris, sehingga bisa diperiksa. Status, berkas, hasil periksa, dan salinan di
- * "04 Bukti Unit" diisi oleh aplikasi, bukan dari input pengguna.
+ * di ruang permintaan punya satu baris, sehingga bisa diperiksa. Status, berkas, dan hasil periksa
+ * diisi oleh aplikasi, bukan dari input pengguna.
  */
 #[Fillable(['name', 'description', 'accepted_extensions'])]
 class RequestItem extends Model
@@ -50,7 +50,7 @@ class RequestItem extends Model
             'correction_due_date_set_at' => 'datetime',
             'correction_due_soon_reminded_at' => 'datetime',
             'correction_due_today_reminded_at' => 'datetime',
-            'evidence_copy_pending_since' => 'datetime',
+            'evidence_link_pending_since' => 'datetime',
         ];
     }
 
@@ -84,7 +84,7 @@ class RequestItem extends Model
     }
 
     /**
-     * Salinan versi yang diterima di "04 Bukti Unit".
+     * Salinan lama di "04 Bukti Unit", dari sebelum bukti ditautkan (US-53).
      *
      * @return BelongsTo<File, $this>
      */
@@ -94,7 +94,7 @@ class RequestItem extends Model
     }
 
     /**
-     * Versi berkas slot yang diterima auditor; hanya versi ini yang disalin ke "04 Bukti Unit" (US-17).
+     * Versi yang terakhir diterima auditor; versi ini yang ditautkan sebagai bukti (US-53).
      *
      * @return BelongsTo<FileVersion, $this>
      */
@@ -215,38 +215,40 @@ class RequestItem extends Model
     }
 
     /**
-     * The name of the copy in "04 Bukti Unit" before any " (2)" suffix: the unit code and the document name,
-     * with the extension of the accepted version's file.
+     * Versi yang isinya ada di salinan lama itu; bisa lebih lama dari versi yang terakhir diterima.
+     *
+     * @return BelongsTo<FileVersion, $this>
      */
-    public function evidenceFileName(): string
+    public function evidenceVersion(): BelongsTo
     {
-        return $this->documentRequest->unit->code.' - '.$this->name.'.'.strtolower(pathinfo($this->file->original_name, PATHINFO_EXTENSION));
+        return $this->belongsTo(FileVersion::class, 'evidence_version_id');
     }
 
     /**
-     * Origin of the copy in "04 Bukti Unit" for H-05 and H-06, e.g. "Disalin dari Permintaan 02 · diunggah
-     * <PIC> · diterima <auditor>". Needs documentRequest.batch, acceptedVersion.uploader, and reviewer loaded.
+     * Origin of an old copy in "04 Bukti Unit" for H-05 and H-06, e.g. "Disalin dari Permintaan 02 · diunggah
+     * <PIC> · diterima <auditor>". Needs File::EvidenceSourceRelations loaded.
      */
     public function evidenceProvenance(): string
     {
         return sprintf(
             'Disalin dari %s · diunggah %s · %s',
             $this->documentRequest->batch->unitFacingName(),
-            $this->acceptedVersion->uploader->name,
-            // Sesudah dibuka lagi, pemeriksa terakhir bukan lagi yang menerima.
-            $this->status === RequestItemStatus::Diterima ? "diterima {$this->reviewer->name}" : 'dibuka lagi untuk diperbaiki',
+            ($this->evidenceVersion ?? $this->acceptedVersion)->uploader->name,
+            match (true) {
+                // Sesudah dibuka lagi, pemeriksa terakhir bukan lagi yang menerima.
+                $this->status !== RequestItemStatus::Diterima => 'dibuka lagi untuk diperbaiki',
+                $this->evidence_version_id !== null && $this->evidence_version_id !== $this->accepted_version_id => 'versi yang lebih baru sudah diterima',
+                default => "diterima {$this->reviewer->name}",
+            },
         );
     }
 
     /**
-     * Diterima, but the copy job has not placed the accepted version in "04 Bukti Unit" yet ("salinan ke 04 tertunda").
-     * Requests without a related assignment have no folder 04, so nothing is copied.
+     * Diterima, but the related assignment could not take the link to the accepted version in "04 Bukti Unit" yet (US-53).
      */
-    public function isEvidenceCopyPending(): bool
+    public function isEvidenceLinkPending(): bool
     {
-        return $this->status === RequestItemStatus::Diterima
-            && $this->documentRequest->batch->assignment_id !== null
-            && $this->evidence_version_id !== $this->accepted_version_id;
+        return $this->status === RequestItemStatus::Diterima && $this->evidence_link_pending_since !== null;
     }
 
     /**

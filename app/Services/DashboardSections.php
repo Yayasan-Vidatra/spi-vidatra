@@ -14,8 +14,10 @@ use App\Models\Assignment;
 use App\Models\DocumentRequest;
 use App\Models\Escalation;
 use App\Models\File;
+use App\Models\FileLink;
 use App\Models\Folder;
 use App\Models\FollowUp;
+use App\Models\RequestBatch;
 use App\Models\RequestItem;
 use App\Models\Share;
 use App\Models\User;
@@ -37,6 +39,8 @@ class DashboardSections
 
     public const int LatestFileLimit = 10;
 
+    public const int ActiveRequestLimit = 5;
+
     /**
      * Tindak lanjut "mendekati tenggat" di dasbor Kepala SPI (keputusan Langkah 5b).
      */
@@ -47,18 +51,20 @@ class DashboardSections
         private ShareAccess $shareAccess,
         private WorkingCalendar $calendar,
         private RequestProgress $requestProgress,
+        private RequestBatchRows $requestRows,
     ) {}
 
     /**
      * Latest notifications. A notification with a page the user may open links through the open route, which
-     * marks it read before going there.
+     * marks it read before going there. `other_role` names the role to switch to when only that role may open the page (US-56).
      *
-     * @return list<array{id: string, message: string, created_at: string, is_read: bool, url: string|null}>
+     * @return list<array{id: string, message: string, created_at: string, is_read: bool, url: string|null, other_role: string|null}>
      */
     public function notifications(User $user): array
     {
         $notifications = $user->notifications()->latest()->limit(self::NotificationLimit)->get();
         $targets = $this->notificationLinks->targets($user, $notifications);
+        $otherRoles = $this->notificationLinks->otherRoles($user, $notifications->reject(fn (DatabaseNotification $notification): bool => isset($targets[$notification->id])));
 
         return $notifications->map(fn (DatabaseNotification $notification): array => [
             'id' => $notification->id,
@@ -66,6 +72,7 @@ class DashboardSections
             'created_at' => $notification->created_at->toIso8601String(),
             'is_read' => $notification->read_at !== null,
             'url' => isset($targets[$notification->id]) ? route('notifikasi.buka', $notification->id) : null,
+            'other_role' => $otherRoles[$notification->id] ?? null,
         ])->values()->all();
     }
 
@@ -161,6 +168,69 @@ class DashboardSections
         return $this->itemList($this->whereAwaitingReview($this->visibleItems($user)), fn (RequestItem $item): array => [
             'submitted_at' => $item->submitted_at?->toIso8601String(),
         ]);
+    }
+
+    /**
+     * Permintaan dokumen yang masih terbuka dengan kemajuannya, tenggat terdekat dulu; baris dan aksesnya sama dengan H-15.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function activeRequests(User $user): array
+    {
+        return $this->requestRows->of(
+            RequestBatch::query()->where('status', DocumentRequestStatus::Terbuka)->orderBy('due_date')->orderByDesc('id')->limit(self::ActiveRequestLimit),
+            $user,
+        )->values()->all();
+    }
+
+    /**
+     * Dokumen unit di folder penugasan aktif yang sudah punya versi Diterima yang lebih baru (US-52). Yang versi barunya sudah
+     * ada di folder yang sama tidak ikut, seperti di H-05.
+     *
+     * @return array{total: int, items: list<array{id: int, name: string, unit: string, folder: string, version_number: int, newer_version_number: int, url: string}>}
+     */
+    public function outdatedLinks(User $user): array
+    {
+        $links = FileLink::query()
+            ->whereHas('folder.assignment', fn (Builder $assignments) => $assignments
+                ->where('status', AssignmentStatus::Aktif)
+                ->unless($user->seesAllAssignments(), fn (Builder $own) => $own->whereMember($user)))
+            ->whereHas('file.requestItem', fn (Builder $items) => $items
+                ->where('status', RequestItemStatus::Diterima)
+                ->whereColumn('request_items.accepted_version_id', '!=', 'file_links.file_version_id'))
+            ->with([
+                'version',
+                'folder.assignment.members',
+                'folder.fileLinks',
+                'file.folder.parent.parent',
+                'file.folder.documentRequest' => fn ($rooms) => $rooms->with(['unit', 'folder', 'batch.assignment.members']),
+                'file.requestItem.acceptedVersion',
+            ])
+            ->orderBy('id')
+            ->get()
+            ->reject(fn (FileLink $link): bool => $link->folder->fileLinks->contains('file_version_id', $link->file->requestItem->accepted_version_id))
+            ->filter(fn (FileLink $link): bool => $user->can('update', $link));
+
+        return [
+            'total' => $links->count(),
+            'items' => $links->take(self::ListLimit)->map(fn (FileLink $link): array => [
+                'id' => $link->id,
+                'name' => $link->file->requestItem->name,
+                'unit' => $link->file->folder->documentRequest->unit->name,
+                'folder' => $link->folder->name,
+                'version_number' => $link->version->version_number,
+                'newer_version_number' => $link->file->requestItem->acceptedVersion->version_number,
+                'url' => route('penugasan.show', ['assignment' => $link->folder->assignment_id, 'folder' => $link->folder_id]),
+            ])->values()->all(),
+        ];
+    }
+
+    /**
+     * Jumlah dokumen yang menunggu diperiksa, untuk penanda di menu.
+     */
+    public function awaitingReviewCount(User $user): int
+    {
+        return $this->whereAwaitingReview($this->visibleItems($user))->count();
     }
 
     /**

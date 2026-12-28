@@ -4,12 +4,12 @@ namespace App\Actions;
 
 use App\Enums\AuditAction;
 use App\Enums\RequestItemStatus;
-use App\Jobs\CopyAcceptedRequestItem;
 use App\Models\FileVersion;
 use App\Models\RequestItem;
 use App\Models\User;
 use App\Notifications\RequestItemReviewed;
 use App\Services\AuditLogger;
+use App\Services\EvidenceLinks;
 use App\Services\RequestEscalations;
 use App\Services\RequestRooms;
 use Illuminate\Support\Facades\DB;
@@ -19,8 +19,8 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * Auditor menandai dokumen Diterima atau Perlu Perbaikan dengan catatan (US-44, UC-08). Diterima mengunci dokumennya untuk
- * unit sampai dibuka lagi (ReopenRequestItem), dan versi yang diterima disalin ke "04 Bukti Unit" oleh job antrean. Ruang unit
- * menjadi Selesai saat semua dokumen di daftarnya Diterima, dan eskalasi dokumen ke Dewan Pengawas, bila ada, selesai.
+ * unit sampai dibuka lagi (ReopenRequestItem), dan versi yang diterima ditautkan ke "04 Bukti Unit" penugasan terkait dalam
+ * transaksi yang sama (US-53). Ruang unit menjadi Selesai saat semua dokumen di daftarnya Diterima, dan eskalasi dokumen ke Dewan Pengawas, bila ada, selesai.
  * Pengunggah dan kepala unit diberi tahu hasilnya setelah commit.
  */
 class ReviewRequestItem
@@ -31,13 +31,17 @@ class ReviewRequestItem
 
     public const string WaitingForScanMessage = 'Berkas belum bisa diperiksa karena belum dinyatakan bersih oleh pemindai antivirus.';
 
-    public function __construct(private AuditLogger $auditLogger, private RequestEscalations $escalations, private RequestRooms $rooms) {}
+    public function __construct(private AuditLogger $auditLogger, private RequestEscalations $escalations, private RequestRooms $rooms, private EvidenceLinks $evidenceLinks) {}
 
     public function handle(User $reviewer, RequestItem $item, RequestItemStatus $result, string $note, int $versionId): RequestItem
     {
         $item = DB::transaction(fn (): RequestItem => $this->review($reviewer, $item, $result, $note, $versionId));
 
         Notification::send($item->reviewRecipients(), new RequestItemReviewed($item));
+
+        if ($item->status === RequestItemStatus::Diterima) {
+            $this->evidenceLinks->notifyNewerVersion($item, $reviewer);
+        }
 
         return $item;
     }
@@ -71,7 +75,7 @@ class ReviewRequestItem
             'reviewed_at' => now(),
             // Versi yang pernah diterima tetap tercatat walau versi berikutnya perlu diperbaiki (US-45).
             'accepted_version_id' => $isAccepted ? $version->id : $item->accepted_version_id,
-            'evidence_copy_pending_since' => $isAccepted ? now() : null,
+            'evidence_link_pending_since' => null,
         ])->save();
 
         $this->auditLogger->record(AuditAction::RequestItemReviewed, $item, [
@@ -86,7 +90,7 @@ class ReviewRequestItem
         ], $reviewer);
 
         if ($isAccepted) {
-            CopyAcceptedRequestItem::dispatch($item)->afterCommit();
+            $this->evidenceLinks->linkAccepted($item, $reviewer);
             $this->escalations->resolve($item, $reviewer);
             $this->rooms->completeWhenAllAccepted($documentRequest, $reviewer);
         }

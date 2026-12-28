@@ -2,6 +2,9 @@ import { useRef } from 'react';
 import Alert from './Alert';
 import Button from './Button';
 import Field, { Checkbox, Input, Select, Textarea } from './Field';
+import { FormSection } from './FormSection';
+import Ikon from './Ikon';
+import { UnitBadge } from './Penanda';
 import { availableDivisions, divisionNames, emptyItem, unmatchedDivisions } from './requestContent';
 
 /**
@@ -28,7 +31,7 @@ function UnitFields({ unit, content, rooms, onChange, errors, errorIndex }) {
                 onChange={(event) => onChange({ unitIds: toggled(content.unitIds, unit.id, event.target.checked) })}
                 label={
                     <>
-                        {unit.name}
+                        <UnitBadge unit={unit.name} hias /> <span className="pl-1">{unit.name}</span>
                         {existing && <span className="font-normal text-teks-3"> · sudah ada di permintaan ini</span>}
                     </>
                 }
@@ -84,10 +87,10 @@ function ItemFields({ index, item, names, formatGroups, onChange, onRemove, erro
     const error = (key) => listError(errors, `items.${index}.${key}`);
 
     return (
-        <fieldset className="flex min-w-0 flex-col gap-4 rounded-kontrol border border-garis p-4 max-md:p-3">
+        <fieldset className="flex min-w-0 flex-col gap-4 rounded-kartu border border-garis p-5 max-md:p-4">
             <legend className="sr-only">Dokumen {index + 1}</legend>
             <div className="flex items-center justify-between gap-3">
-                <span aria-hidden="true" className="text-isi font-semibold">
+                <span aria-hidden="true" className="text-isi-besar font-bold">
                     Dokumen {index + 1}
                 </span>
                 <button type="button" onClick={onRemove} aria-label={`Hapus dokumen ${index + 1}`} className="min-h-8 cursor-pointer text-isi font-medium text-bahaya hover:underline">
@@ -138,7 +141,7 @@ function ItemFields({ index, item, names, formatGroups, onChange, onRemove, erro
  * Unit, bidang per unit, dan daftar dokumen untuk H-16 dan tambahan isi permintaan (US-38, US-46). `rooms` berisi bidang
  * yang sudah ada per unit pada permintaan yang berjalan.
  */
-export default function RequestContentFields({ units, rooms = {}, formatGroups, maxItems, content, onChange, errors }) {
+export default function RequestContentFields({ firstNumber = 1, units, rooms = {}, formatGroups, maxItems, content, onChange, errors }) {
     const nextKey = useRef(content.items.length);
     const names = divisionNames(content, units, rooms);
     const isAllSelected = content.unitIds.length === units.length;
@@ -147,32 +150,26 @@ export default function RequestContentFields({ units, rooms = {}, formatGroups, 
 
     return (
         <>
-            <fieldset className="flex min-w-0 flex-col gap-2">
-                <legend className="mb-1.5 text-isi font-medium">Unit dan bidang</legend>
-                <ul className="divide-y divide-garis-dalam rounded-kontrol border border-garis">
-                    <li className="px-4 py-3 max-md:px-3">
-                        <Checkbox label="Pilih semua" checked={isAllSelected} onChange={(event) => onChange({ unitIds: event.target.checked ? units.map((unit) => unit.id) : [] })} />
-                    </li>
-                    {units.map((unit) => (
-                        <UnitFields
-                            key={unit.id}
-                            unit={unit}
-                            content={content}
-                            rooms={rooms}
-                            onChange={onChange}
-                            errors={errors}
-                            errorIndex={orderedIds.indexOf(unit.id)}
-                        />
-                    ))}
-                </ul>
-                {errors.units && <Alert>{errors.units}</Alert>}
-            </fieldset>
+            <FormSection number={firstNumber} title="Unit dan bidang" description="Setiap unit hanya melihat ruangnya sendiri.">
+                <fieldset className="flex min-w-0 flex-col gap-2">
+                    <legend className="sr-only">Unit dan bidang</legend>
+                    <ul className="divide-y divide-garis-dalam rounded-kartu border border-garis">
+                        <li className="px-4 py-3 max-md:px-3">
+                            <Checkbox label="Pilih semua" checked={isAllSelected} onChange={(event) => onChange({ unitIds: event.target.checked ? units.map((unit) => unit.id) : [] })} />
+                        </li>
+                        {units.map((unit) => (
+                            <UnitFields key={unit.id} unit={unit} content={content} rooms={rooms} onChange={onChange} errors={errors} errorIndex={orderedIds.indexOf(unit.id)} />
+                        ))}
+                    </ul>
+                    {errors.units && <Alert>{errors.units}</Alert>}
+                </fieldset>
+            </FormSection>
 
-            <div className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1">
-                    <p className="text-isi font-medium">Daftar dokumen (opsional)</p>
-                    <p className="text-ket leading-normal text-teks-3">Setiap dokumen diminta dari semua unit yang dipilih. Tanpa daftar, unit mengunggah berkas langsung ke folder bidangnya.</p>
-                </div>
+            <FormSection
+                number={firstNumber + 1}
+                title="Daftar dokumen (opsional)"
+                description="Setiap dokumen diminta dari semua unit yang dipilih. Tanpa daftar, unit mengunggah berkas langsung ke folder bidangnya."
+            >
                 {content.items.map((item, index) => (
                     <ItemFields
                         key={item.key}
@@ -187,11 +184,12 @@ export default function RequestContentFields({ units, rooms = {}, formatGroups, 
                 ))}
                 {errors.items && <Alert>{errors.items}</Alert>}
                 {content.items.length < maxItems && (
-                    <Button size="sm" variant="secondary" className="self-start" onClick={() => onChange({ items: [...content.items, emptyItem(nextKey.current++)] })}>
+                    <Button variant="tint" className="self-start" onClick={() => onChange({ items: [...content.items, emptyItem(nextKey.current++)] })}>
+                        <Ikon name="tambah" />
                         Tambah dokumen
                     </Button>
                 )}
-            </div>
+            </FormSection>
         </>
     );
 }

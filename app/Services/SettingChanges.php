@@ -131,7 +131,7 @@ class SettingChanges
     }
 
     /**
-     * Templat penanda modul permintaan dokumen (02 dan 04) tidak bisa dihapus, dan templat yang sudah dipakai penugasan
+     * Templat bertanda (FolderPurpose) tidak bisa dihapus, dan templat yang sudah dipakai penugasan
      * tidak bisa dihapus karena foldernya merujuk ke templat itu; keduanya tetap bisa diubah namanya.
      *
      * @param  list<array{id: int|null, name: string, description: string|null, default_classification: string}>  $templates
@@ -149,7 +149,7 @@ class SettingChanges
             count($names) !== count(array_unique($names)) => 'Nama templat tidak boleh sama.',
             collect($templates)->contains(fn (array $template): bool => Classification::tryFrom($template['default_classification']) === null) => 'Klasifikasi bawaan tidak dikenal.',
             array_diff($keptIds, $existing->modelKeys()) !== [] => 'Daftar templat sudah berubah sejak formulir dibuka. Muat ulang halaman dan ajukan lagi.',
-            ($marked = $removed->first(fn (FolderTemplate $template): bool => $template->purpose !== null)) !== null => "Templat \"{$marked->name}\" dipakai modul permintaan dokumen dan tidak bisa dihapus.",
+            ($marked = $removed->first(fn (FolderTemplate $template): bool => $template->purpose !== null)) !== null => "Templat \"{$marked->name}\" dipakai aplikasi dan tidak bisa dihapus.",
             ($used = $removed->first(fn (FolderTemplate $template): bool => Folder::query()->where('folder_template_id', $template->id)->exists())) !== null => "Templat \"{$used->name}\" sudah dipakai penugasan dan tidak bisa dihapus. Ubah namanya bila perlu.",
             $this->normalizedTemplates($templates) === $this->normalizedTemplates($this->current(SettingType::Templat)) => 'Templat tidak berubah.',
             default => null,

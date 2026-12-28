@@ -1,19 +1,22 @@
 import { Form, Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
 import Alert from '../../components/Alert';
+import AssignmentDocuments, { pickFiles, trailOf } from '../../components/AssignmentDocuments';
+import Avatar from '../../components/Avatar';
 import Badge from '../../components/Badge';
-import { initialsOf } from '../../components/BilahAtas';
 import Button, { buttonClass } from '../../components/Button';
 import Card, { CardHeader } from '../../components/Card';
 import ClassificationBadge from '../../components/ClassificationBadge';
+import EmptyState from '../../components/EmptyState';
 import Field, { Checkbox, Select, Textarea } from '../../components/Field';
-import { folderTree, useFolderActions } from '../../components/FolderActions';
-import FolderFiles from '../../components/FolderFiles';
 import { formatDate } from '../../components/fileFormat';
-import FolderNav from '../../components/FolderNav';
 import FollowUpPanel from '../../components/FollowUpPanel';
+import Ikon from '../../components/Ikon';
 import Modal from '../../components/Modal';
 import PageHeader from '../../components/PageHeader';
+import { UnitBadge } from '../../components/Penanda';
+import RequestBatchTable from '../../components/RequestBatchTable';
+import Tabs from '../../components/Tabs';
 import AppLayout from '../../layouts/AppLayout';
 
 function ClosureControls({ assignment, can }) {
@@ -93,7 +96,7 @@ function MemberPanel({ assignment, members, availableAuditors, canManage }) {
                 <ul className="flex flex-col gap-4">
                     {members.map((member) => (
                         <li key={member.id} className="flex gap-3 text-isi">
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-aksen-tint text-ket font-semibold text-aksen-tua">{initialsOf(member.name)}</span>
+                            <Avatar name={member.name} />
                             <span className="flex min-w-0 flex-col gap-0.5">
                                 <span className="font-medium break-words">
                                     {member.name}
@@ -156,48 +159,118 @@ function MemberPanel({ assignment, members, availableAuditors, canManage }) {
     );
 }
 
-export default function Show({ assignment, folders, requestsFolderId, selectedFolder, uploadRules, archivedFolders, members, availableAuditors, followUps, followUpTypes, can }) {
+/**
+ * H-05 Ruang Penugasan dengan empat tab (US-54) dan tab Laporan yang membuka H-19. Judul halaman mengikuti folder yang dibuka.
+ * Penerima share hanya melihat folder yang dibagikan, tanpa tab.
+ */
+export default function Show({
+    tab,
+    assignment,
+    folders,
+    requestsFolderId,
+    requests,
+    requestCount,
+    selectedFolder,
+    uploadRules,
+    archivedFolders,
+    members,
+    availableAuditors,
+    followUps,
+    followUpTypes,
+    can,
+}) {
+    const [dialog, setDialog] = useState(null);
     const isClosed = assignment.status === 'ditutup';
-    const { childrenByParent, ordered } = folderTree(folders);
-    const selectedTreeFolder = ordered.find((entry) => entry.folder.id === selectedFolder?.id)?.folder ?? null;
-    const folderActions = useFolderActions({ folder: selectedTreeFolder, assignmentId: assignment.id, ordered, childrenByParent });
-    const navItems = ordered.map(({ folder, depth }) => ({
-        id: folder.id,
-        label: folder.name,
-        href: `/penugasan/${assignment.id}?folder=${folder.id}`,
-        depth,
-        aside: folder.classification === 'rahasia' ? <span className="text-bahaya">{folder.classification_label}</span> : folder.is_locked ? <span className="text-teks-3">Terkunci</span> : null,
-        asideText: folder.classification === 'rahasia' ? folder.classification_label : folder.is_locked ? 'Terkunci' : null,
-    }));
+    const url = `/penugasan/${assignment.id}`;
+    const folderUrl = (folder) => `${url}?folder=${folder.id}`;
+    const tabs = [
+        { key: 'dokumen', label: 'Dokumen', href: url },
+        { key: 'permintaan', label: 'Permintaan', href: `${url}?tab=permintaan` },
+        { key: 'tim', label: 'Tim', href: `${url}?tab=tim` },
+        { key: 'tindak-lanjut', label: 'Tindak Lanjut', href: `${url}?tab=tindak-lanjut` },
+        { key: 'laporan', label: 'Laporan', href: `${url}/laporan` },
+    ];
+    const requestUrl = `/permintaan-dokumen/buat?penugasan=${assignment.id}`;
+    const createRequest = can.createRequest && (
+        <Link href={requestUrl} className={buttonClass({ size: 'sm' })}>
+            <Ikon name="tambah" />
+            Buat permintaan
+        </Link>
+    );
+
+    const folder = tab === 'dokumen' && selectedFolder ? folders.find((entry) => entry.id === selectedFolder.id) : null;
+    const trail = folder ? trailOf(folder, folders) : [];
+    const isRequestsFolder = folder !== null && folder.id === requestsFolderId;
+    const linkUrl = folder && selectedFolder.can.link ? `${url}/folder/${folder.id}/tautkan` : null;
+    const newActions = [
+        folder && selectedFolder.can.upload && { label: 'Unggah berkas', icon: 'unggah', onClick: pickFiles },
+        folder?.can.createSubfolder && { label: 'Folder baru', icon: 'folder', onClick: () => setDialog({ type: 'new-folder', target: null }) },
+        linkUrl && { label: 'Ambil dokumen unit', icon: 'tautan', href: linkUrl },
+        can.createRequest && { label: 'Minta dokumen', icon: 'masuk', href: requestUrl },
+    ];
+    const tree = {
+        title: assignment.title ?? assignment.code,
+        unit: assignment.unit,
+        href: url,
+        items: folders.filter((entry) => entry.parent_id === null).map((entry) => ({ id: entry.id, label: entry.name, href: folderUrl(entry), isActive: trail[0]?.id === entry.id })),
+    };
 
     return (
-        <AppLayout rapat>
-            <Head title={assignment.code} />
+        <AppLayout rapat newActions={newActions} tree={tree}>
+            <Head title={folder ? `${folder.name} · ${assignment.code}` : assignment.code} />
             <PageHeader
-                breadcrumb={[{ label: 'Penugasan', href: isClosed ? '/penugasan?tab=arsip' : '/penugasan' }, { label: assignment.code }]}
-                title={assignment.code}
+                breadcrumb={[
+                    { label: 'Penugasan', href: isClosed ? '/penugasan?tab=arsip' : '/penugasan' },
+                    { label: assignment.code, href: folder ? url : undefined },
+                    ...trail.slice(0, -1).map((entry) => ({ label: entry.name, href: folderUrl(entry) })),
+                ]}
+                title={folder ? folder.name : (assignment.title ?? assignment.code)}
                 badge={
-                    <Badge tone={isClosed ? 'netral' : 'sukses'} size="md">
-                        {assignment.status_label}
-                    </Badge>
+                    folder ? (
+                        <ClassificationBadge value={folder.classification} label={folder.classification_label} />
+                    ) : (
+                        <Badge tone={isClosed ? 'netral' : 'sukses'} size="md">
+                            {assignment.status_label}
+                        </Badge>
+                    )
                 }
                 description={
-                    <>
-                        {assignment.unit} · Mulai {formatDate(assignment.start_date)}
-                        {assignment.end_date && ` · Selesai ${formatDate(assignment.end_date)}`}
-                        {assignment.team_lead && ` · Ketua tim: ${assignment.team_lead}`}
-                    </>
-                }
-                actions={
-                    <>
-                        {can.viewDetails && (
-                            <Link href={`/permintaan-dokumen?penugasan=${assignment.id}`} className={buttonClass({ full: true })}>
-                                Permintaan dokumen
-                            </Link>
+                    <span className="flex items-start gap-2">
+                        <UnitBadge unit={assignment.unit} hias={!folder} />
+                        {folder ? (
+                            <span className="min-w-0">
+                                {[folder.description, selectedFolder.is_locked && 'Terkunci, baca saja'].filter(Boolean).join(' · ')}
+                            </span>
+                        ) : (
+                            <span className="min-w-0">
+                                {assignment.unit} · Mulai {formatDate(assignment.start_date)}
+                                {assignment.end_date && ` · Selesai ${formatDate(assignment.end_date)}`}
+                                {assignment.team_lead && ` · Ketua tim: ${assignment.team_lead}`}
+                            </span>
                         )}
-                        {/* key: pasang ulang saat status berubah agar konfirmasi tutup tidak tersisa setelah tutup atau buka kembali. */}
+                    </span>
+                }
+                // key: pasang ulang saat status berubah agar konfirmasi tutup tidak tersisa setelah tutup atau buka kembali.
+                actions={
+                    folder ? (
+                        <>
+                            {isRequestsFolder && createRequest}
+                            {linkUrl && (
+                                <Link href={linkUrl} className={buttonClass({ variant: 'tint' })}>
+                                    <Ikon name="tautan" />
+                                    Ambil dokumen unit
+                                </Link>
+                            )}
+                            {selectedFolder.can.upload && (
+                                <Button variant={isRequestsFolder ? 'secondary' : 'primary'} onClick={pickFiles}>
+                                    <Ikon name="unggah" />
+                                    Unggah
+                                </Button>
+                            )}
+                        </>
+                    ) : (
                         <ClosureControls key={assignment.status} assignment={assignment} can={can} />
-                    </>
+                    )
                 }
             />
 
@@ -207,54 +280,46 @@ export default function Show({ assignment, folders, requestsFolderId, selectedFo
                 </Alert>
             )}
 
-            <div className="flex flex-wrap items-start gap-6">
-                <FolderNav items={navItems} activeId={selectedFolder?.id} visit={{ only: ['selectedFolder'], preserveScroll: true, preserveState: true }} />
+            {can.viewDetails ? (
+                <Tabs variant="garis" label="Bagian penugasan" items={tabs} active={tab} />
+            ) : (
+                <p className="text-isi text-teks-2">Anda melihat folder yang dibagikan kepada Anda di penugasan ini.</p>
+            )}
 
-                <div className="flex min-w-0 flex-[999_1_560px] flex-col gap-6">
-                    <FolderFiles
-                        folder={selectedFolder}
-                        uploadRules={uploadRules}
-                        badge={selectedTreeFolder && <ClassificationBadge value={selectedTreeFolder.classification} label={selectedTreeFolder.classification_label} />}
-                        actions={folderActions.buttons}
-                        panel={
-                            <>
-                                {folderActions.panel}
-                                {selectedFolder && selectedFolder.id === requestsFolderId && (
-                                    <Alert tone="info" role="note" className="text-isi">
-                                        Dokumen yang diminta dari unit ada di{' '}
-                                        <Link href={`/permintaan-dokumen?penugasan=${assignment.id}`} className="tautan font-medium">
-                                            Permintaan Dokumen penugasan ini
-                                        </Link>
-                                        .
-                                    </Alert>
-                                )}
-                            </>
-                        }
-                    />
+            {tab === 'dokumen' && (
+                <AssignmentDocuments
+                    assignment={assignment}
+                    folders={folders}
+                    folder={selectedFolder}
+                    requestsFolderId={requestsFolderId}
+                    requests={requests}
+                    requestCount={requestCount}
+                    archivedFolders={archivedFolders}
+                    uploadRules={uploadRules}
+                    createRequest={createRequest}
+                    dialog={dialog}
+                    onDialog={setDialog}
+                />
+            )}
 
-                    {archivedFolders.length > 0 && (
-                        <details className="rounded-kartu border border-garis bg-permukaan px-6 text-isi text-teks-2 max-md:px-4">
-                            <summary className="flex min-h-kontrol cursor-pointer items-center font-medium text-teks">Folder diarsipkan ({archivedFolders.length})</summary>
-                            <ul className="flex list-disc flex-col gap-1 pb-4 pl-5">
-                                {archivedFolders.map((folder) => (
-                                    <li key={folder.id}>
-                                        {folder.name} · diarsipkan {formatDate(folder.archived_at)}
-                                    </li>
-                                ))}
-                            </ul>
-                        </details>
-                    )}
-
-                    {can.viewDetails ? (
-                        <div className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] items-start gap-6">
-                            <FollowUpPanel assignmentId={assignment.id} followUps={followUps} types={followUpTypes} canManage={can.manageFollowUps} />
-                            <MemberPanel assignment={assignment} members={members} availableAuditors={availableAuditors} canManage={can.manageMembers} />
+            {tab === 'permintaan' && (
+                <Card>
+                    <CardHeader title="Permintaan terkait" actions={createRequest} />
+                    {requests.length === 0 ? (
+                        <div className="border-t border-garis-dalam">
+                            <EmptyState inset icon="dokumen" description="Belum ada permintaan dokumen untuk penugasan ini. Buat permintaan untuk meminta dokumen dari unit.">
+                                {createRequest && <div className="mt-2">{createRequest}</div>}
+                            </EmptyState>
                         </div>
                     ) : (
-                        <p className="text-isi text-teks-2">Anda melihat folder yang dibagikan kepada Anda di penugasan ini.</p>
+                        <RequestBatchTable batches={requests} showAssignment={false} topBorder />
                     )}
-                </div>
-            </div>
+                </Card>
+            )}
+
+            {tab === 'tim' && <MemberPanel assignment={assignment} members={members} availableAuditors={availableAuditors} canManage={can.manageMembers} />}
+
+            {tab === 'tindak-lanjut' && <FollowUpPanel assignmentId={assignment.id} followUps={followUps} types={followUpTypes} canManage={can.manageFollowUps} />}
         </AppLayout>
     );
 }

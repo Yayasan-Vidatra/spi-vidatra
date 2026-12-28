@@ -20,6 +20,7 @@ use App\Models\FollowUp;
 use App\Models\Holiday;
 use App\Models\RequestBatch;
 use App\Models\RequestItem;
+use App\Models\Role;
 use App\Models\Share;
 use App\Models\Unit;
 use App\Models\UnitDivision;
@@ -63,6 +64,7 @@ class AuditLogController extends Controller
             ])])
             ->paginate(self::PerPage)
             ->withQueryString();
+        $roleNames = self::roleNames();
         $propertySubjectNames = self::propertySubjectNames($logs->getCollection());
 
         return Inertia::render('LogAudit/Index', [
@@ -71,6 +73,7 @@ class AuditLogController extends Controller
                     'id' => $log->id,
                     'occurred_at' => $log->occurred_at->toIso8601String(),
                     'user' => $log->user?->name ?? 'Sistem',
+                    'active_role' => self::activeRoleName($log, $roleNames),
                     'action' => $log->action->value,
                     'action_label' => $log->action->label(),
                     'subject' => $log->subject_type === null ? null : [
@@ -105,11 +108,12 @@ class AuditLogController extends Controller
         $logs = $request->logs();
         $auditLogger->record(AuditAction::LogExported, null, ['filters' => array_filter($request->filters()), 'rows' => (clone $logs)->count()]);
         $timezone = config('app.business_timezone');
+        $roleNames = self::roleNames();
 
-        return response()->streamDownload(function () use ($logs, $timezone): void {
+        return response()->streamDownload(function () use ($logs, $timezone, $roleNames): void {
             $output = fopen('php://output', 'wb');
             fwrite($output, "\xEF\xBB\xBF");
-            fputcsv($output, ['ID', 'Waktu (WITA)', 'Pengguna', 'Surel', 'Aksi', 'Objek', 'ID objek', 'ID penugasan', 'IP', 'User agent', 'Properti', 'Hash sebelumnya', 'Hash'], ';', '"', '');
+            fputcsv($output, ['ID', 'Waktu (WITA)', 'Pengguna', 'Surel', 'Aksi', 'Objek', 'ID objek', 'ID penugasan', 'IP', 'User agent', 'Peran aktif', 'Properti', 'Hash sebelumnya', 'Hash'], ';', '"', '');
 
             foreach ($logs->with('user:id,name,email')->lazyByIdDesc(500) as $log) {
                 fputcsv($output, array_map(self::safeCell(...), [
@@ -123,6 +127,7 @@ class AuditLogController extends Controller
                     $log->assignment_id,
                     $log->ip_address,
                     $log->user_agent,
+                    self::activeRoleName($log, $roleNames),
                     $log->properties === null ? null : json_encode($log->properties, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     $log->previous_hash,
                     $log->hash,
@@ -192,6 +197,24 @@ class AuditLogController extends Controller
             ],
             'is_overdue' => $reviewedOn === null || $reviewedOn < now(config('app.business_timezone'))->subMonthsNoOverflow(3)->toDateString(),
         ];
+    }
+
+    /**
+     * @return array<string, string> slug → nama peran
+     */
+    private static function roleNames(): array
+    {
+        return Role::query()->toBase()->pluck('name', 'slug')->all();
+    }
+
+    /**
+     * @param  array<string, string>  $roleNames
+     */
+    private static function activeRoleName(AuditLog $log, array $roleNames): ?string
+    {
+        $slug = $log->properties[AuditLog::ActiveRoleProperty] ?? null;
+
+        return $slug === null ? null : ($roleNames[$slug] ?? $slug);
     }
 
     /**

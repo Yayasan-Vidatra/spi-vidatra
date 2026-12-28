@@ -6,15 +6,16 @@ use App\Actions\ReviewRequestItem;
 use App\Enums\AuditAction;
 use App\Enums\DocumentRequestStatus;
 use App\Enums\EscalationStatus;
+use App\Enums\FolderPurpose;
 use App\Enums\RequestItemStatus;
 use App\Enums\RoleSlug;
 use App\Enums\ScanStatus;
-use App\Jobs\CopyAcceptedRequestItem;
 use App\Jobs\ScanFileVersion;
 use App\Models\Assignment;
 use App\Models\DocumentRequest;
 use App\Models\Escalation;
 use App\Models\FileVersion;
+use App\Models\Folder;
 use App\Models\RequestItem;
 use App\Models\Unit;
 use App\Models\User;
@@ -41,6 +42,8 @@ class RequestItemReviewControllerTest extends TestCase
 
     private Assignment $assignment;
 
+    private Folder $evidenceFolder;
+
     private DocumentRequest $documentRequest;
 
     protected function setUp(): void
@@ -48,11 +51,12 @@ class RequestItemReviewControllerTest extends TestCase
         parent::setUp();
 
         $this->fakeFileDisk();
-        Queue::fake([CopyAcceptedRequestItem::class, ScanFileVersion::class]);
+        Queue::fake([ScanFileVersion::class]);
         Notification::fake();
 
         $this->auditor = $this->userWithRole(RoleSlug::AuditorSpi);
         $this->assignment = Assignment::factory()->withAuditor($this->auditor)->create();
+        $this->evidenceFolder = Folder::factory()->for($this->assignment)->forPurpose(FolderPurpose::BuktiUnit)->create();
         $this->documentRequest = DocumentRequest::factory()->forAssignment($this->assignment)->create([
             'unit_id' => $this->unit('SMP')->id,
         ]);
@@ -88,7 +92,7 @@ class RequestItemReviewControllerTest extends TestCase
         return ['result' => $result->value, 'note' => $note, 'version_id' => $item->file->current_version_id];
     }
 
-    public function test_auditor_accepts_a_slot_which_locks_it_queues_the_copy_and_notifies_the_unit(): void
+    public function test_auditor_accepts_a_slot_which_locks_it_links_the_evidence_and_notifies_the_unit(): void
     {
         $this->freezeSecond();
         $item = $this->uploadedSlot();
@@ -99,16 +103,17 @@ class RequestItemReviewControllerTest extends TestCase
         $response = $this->actingAsVerified($this->auditor)->post($this->reviewUrl($item), $this->payload($item));
 
         $response->assertRedirect();
-        $response->assertInertiaFlash('success', '"Laporan kas Oktober" diterima dan sedang disalin ke 04 Bukti Unit.');
+        $response->assertInertiaFlash('success', '"Laporan kas Oktober" diterima dan ditautkan ke 04 Bukti Unit.');
         $item->refresh();
         $this->assertSame(RequestItemStatus::Diterima, $item->status);
         $this->assertSame('Lengkap dan bertanda tangan.', $item->reviewer_note);
         $this->assertSame($this->auditor->id, $item->reviewed_by);
         $this->assertEquals(now(), $item->reviewed_at);
         $this->assertSame($versionId, $item->accepted_version_id);
-        $this->assertEquals(now(), $item->evidence_copy_pending_since);
-        $this->assertTrue($item->isEvidenceCopyPending());
-        Queue::assertPushed(CopyAcceptedRequestItem::class, fn (CopyAcceptedRequestItem $job): bool => $job->item->is($item));
+        $this->assertFalse($item->isEvidenceLinkPending());
+        $link = $this->evidenceFolder->fileLinks()->sole();
+        $this->assertSame([$item->file_id, $versionId, $this->auditor->id], [$link->file_id, $link->file_version_id, $link->created_by]);
+        $this->assertSame(0, $this->evidenceFolder->files()->count());
         $this->assertAuditLogged(AuditAction::RequestItemReviewed, $item, [
             'document_request_id' => $this->documentRequest->id,
             'unit' => 'SMP',
@@ -125,7 +130,7 @@ class RequestItemReviewControllerTest extends TestCase
         $this->assertSame('SPI menerima "Laporan kas Oktober".', (new RequestItemReviewed($item))->toArray($pics->first())['message']);
     }
 
-    public function test_perlu_perbaikan_returns_the_slot_to_the_unit_without_a_copy(): void
+    public function test_perlu_perbaikan_returns_the_slot_to_the_unit_without_a_link(): void
     {
         $item = $this->uploadedSlot();
         $pic = User::factory()->picOf($this->unit('SMP'))->create();
@@ -140,9 +145,9 @@ class RequestItemReviewControllerTest extends TestCase
         $this->assertSame(RequestItemStatus::PerluPerbaikan, $item->status);
         $this->assertSame('Kurang tanda tangan kepala sekolah.', $item->reviewer_note);
         $this->assertNull($item->accepted_version_id);
-        $this->assertNull($item->evidence_copy_pending_since);
+        $this->assertNull($item->evidence_link_pending_since);
         $this->assertSame('perlu_perbaikan', $this->assertAuditLogged(AuditAction::RequestItemReviewed, $item)->properties['result']);
-        Queue::assertNotPushed(CopyAcceptedRequestItem::class);
+        $this->assertSame(0, $this->evidenceFolder->fileLinks()->count());
         $this->assertTrue($pic->can('upload', $item));
         Notification::assertSentTo($pic, RequestItemReviewed::class);
         $this->assertStringContainsString('meminta perbaikan untuk "Laporan kas Oktober"', (new RequestItemReviewed($item))->toArray($pic)['message']);
@@ -256,7 +261,7 @@ class RequestItemReviewControllerTest extends TestCase
         $response->assertSessionHasErrors(['result' => ReviewRequestItem::WaitingForScanMessage]);
         $this->assertSame(RequestItemStatus::Diunggah, $item->fresh()->status);
         $this->assertDatabaseMissing('audit_logs', ['action' => AuditAction::RequestItemReviewed->value]);
-        Queue::assertNotPushed(CopyAcceptedRequestItem::class);
+        $this->assertSame(0, $this->evidenceFolder->fileLinks()->count());
         Notification::assertNothingSent();
     }
 
@@ -386,7 +391,8 @@ class RequestItemReviewControllerTest extends TestCase
             ->where('items.1.review_waits_for_scan', true)
             ->where('items.2.can_review', false)
             ->where('items.2.reviewer', $this->auditor->name)
-            ->where('items.2.evidence_copy_pending', true)
+            ->where('items.2.evidence_link_pending', false)
+            ->where('items.2.evidence_link', null)
             ->where('items.2.evidence_file', null)
         );
     }

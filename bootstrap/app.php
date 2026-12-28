@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AddSecurityHeaders;
+use App\Http\Middleware\ApplyActiveRole;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Services\ErrorPages;
 use Illuminate\Foundation\Application;
@@ -19,6 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(AddSecurityHeaders::class);
 
         $middleware->web(append: [
+            ApplyActiveRole::class,
             HandleInertiaRequests::class,
         ]);
 

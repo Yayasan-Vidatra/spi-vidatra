@@ -1,4 +1,4 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, router } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import Alert from '../../components/Alert';
 import { CardHeader, InfoRow } from '../../components/Card';
@@ -95,8 +95,8 @@ export default function Baca({ file, pageUrls, unavailable, back, downloadUrl })
 
             <p className="hidden text-isi print:block">Laporan ini hanya bisa dibaca di aplikasi; mencetak tidak diizinkan.</p>
 
-            <div className="flex flex-wrap-reverse items-start gap-6 print:hidden">
-                <section aria-label="Halaman dokumen" className="flex min-w-0 flex-[999_1_560px] flex-col items-center gap-4">
+            <div className="flex items-start gap-6 max-lg:flex-col-reverse max-lg:items-stretch print:hidden">
+                <section aria-label="Halaman dokumen" className="flex min-w-0 flex-1 flex-col items-center gap-4">
                     <div className="flex w-full max-w-[760px] flex-wrap items-center justify-between gap-2 text-isi text-teks-2">
                         <span>{pageUrls.length > 0 ? `${pageUrls.length} halaman` : `Versi ${file.version_number}`}</span>
                         <span className="flex items-center gap-1.5">
@@ -135,7 +135,7 @@ export default function Baca({ file, pageUrls, unavailable, back, downloadUrl })
                     )}
                 </section>
 
-                <aside className="flex min-w-0 flex-[1_1_280px] flex-col gap-3.5 rounded-kartu border border-garis bg-permukaan px-6 py-5 text-isi max-md:p-4">
+                <aside className="flex min-w-0 flex-col gap-3.5 lg:w-72 lg:shrink-0 rounded-kartu border border-garis bg-permukaan px-6 py-5 text-isi max-md:p-4">
                     <CardHeader inset title="Tentang akses ini" />
                     <InfoRow label="Versi">
                         {file.version_number}

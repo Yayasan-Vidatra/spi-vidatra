@@ -21,7 +21,7 @@ class ErrorPages
      */
     public const array Messages = [
         403 => ['title' => 'Akses ditolak', 'description' => 'Anda tidak memiliki izin untuk membuka halaman ini. Bila menurut Anda ini keliru, hubungi Kepala SPI atau Super Admin.'],
-        404 => ['title' => 'Halaman tidak ditemukan', 'description' => 'Halaman yang Anda cari tidak ada atau sudah dipindahkan. Periksa alamatnya, atau kembali ke dasbor.'],
+        404 => ['title' => 'Halaman tidak ditemukan', 'description' => 'Halaman yang Anda cari tidak ada atau sudah dipindahkan. Periksa alamatnya, atau kembali ke beranda.'],
         419 => ['title' => 'Sesi berakhir', 'description' => 'Halaman ini terlalu lama dibuka sehingga sesinya berakhir. Muat ulang halaman, atau masuk lagi bila diminta.'],
         429 => ['title' => 'Terlalu banyak permintaan', 'description' => 'Anda mengirim terlalu banyak permintaan dalam waktu singkat. Tunggu sebentar, lalu coba lagi.'],
         500 => ['title' => 'Terjadi kesalahan', 'description' => 'Terjadi kesalahan di server. Coba lagi beberapa saat lagi; bila masih terjadi, hubungi Super Admin.'],
@@ -45,7 +45,7 @@ class ErrorPages
         }
 
         try {
-            $page = Inertia::render('Galat', ['status' => $status, ...self::Messages[$status]])->toResponse($request)->setStatusCode($status);
+            $page = Inertia::render('Galat', ['status' => $status, ...self::Messages[$status], 'activeRole' => $this->activeRole($status, $request)])->toResponse($request)->setStatusCode($status);
         } catch (Throwable) {
             // Misalnya manifest Vite belum ada saat deploy: view Blade tetap tampil.
             return $response;
@@ -56,5 +56,16 @@ class ErrorPages
         }
 
         return $page;
+    }
+
+    /**
+     * Peran yang sedang dipakai pemegang dua peran, untuk saran mengganti peran di 403 dan 404. Galat dari router terjadi
+     * sebelum sesi dibaca, jadi tanpa saran.
+     */
+    private function activeRole(int $status, Request $request): ?string
+    {
+        $user = in_array($status, [403, 404], true) && $request->hasSession() ? $request->user() : null;
+
+        return $user !== null && $user->holdsMultipleRoles() ? $user->activeRoleName() : null;
     }
 }

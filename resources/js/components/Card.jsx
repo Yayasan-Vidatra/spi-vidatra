@@ -1,5 +1,5 @@
 /**
- * Kartu: latar putih, garis, radius 12px, tanpa bayangan. `padded` memberi padding 20px 24px (16px di HP) dan jarak
+ * Kartu: latar putih, garis, radius 20px, tanpa bayangan. `padded` memberi padding 20px 24px (16px di HP) dan jarak
  * antarisi; tanpa `padded`, isi seperti CardHeader dan DataTable mengatur paddingnya sendiri.
  */
 export default function Card({ as: Tag = 'section', padded = false, className = '', children, ...props }) {
@@ -13,13 +13,13 @@ export default function Card({ as: Tag = 'section', padded = false, className = 
 }
 
 /**
- * Judul kartu (17px) dengan aksi di kanan. Di dalam kartu `padded`, pakai `inset` agar padding tidak dobel.
+ * Judul kartu (18px) dengan aksi di kanan. Di dalam kartu `padded`, pakai `inset` agar padding tidak dobel.
  */
 export function CardHeader({ title, badge, actions, as: Heading = 'h2', inset = false, id, className = '' }) {
     return (
         <div className={`flex flex-wrap items-center justify-between gap-3 ${inset ? '' : 'px-6 py-5 max-md:p-4'} ${className}`}>
             <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                <Heading id={id} className="text-judul font-semibold break-words">
+                <Heading id={id} className="text-judul font-bold break-words">
                     {title}
                 </Heading>
                 {badge}

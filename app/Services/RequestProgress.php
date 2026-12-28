@@ -6,6 +6,7 @@ use App\Enums\Classification;
 use App\Enums\DocumentRequestStatus;
 use App\Enums\RequestItemStatus;
 use App\Models\DocumentRequest;
+use App\Models\RequestBatch;
 use App\Models\RequestItem;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
@@ -19,7 +20,7 @@ class RequestProgress
 {
     /**
      * @param  Collection<int, DocumentRequest>  $documentRequests  butuh relasi batch dan items (lihat itemsFor)
-     * @return array{requested: int, accepted: int, needs_fix: int, overdue: int, not_uploaded: int, awaiting_review: int, uploaded: int}
+     * @return array{requested: int, accepted: int, needs_fix: int, overdue: int, not_uploaded: int, awaiting_review: int, uploaded: int, extra_awaiting_review: int}
      */
     public function of(Collection $documentRequests): array
     {
@@ -35,6 +36,8 @@ class RequestProgress
             'not_uploaded' => $requested->where('status', RequestItemStatus::Menunggu)->count(),
             'awaiting_review' => $items->where('status', RequestItemStatus::Diunggah)->count(),
             'uploaded' => $items->where('status', '!=', RequestItemStatus::Menunggu)->count(),
+            // Bagian dari awaiting_review yang diunggah unit di luar daftar dokumen.
+            'extra_awaiting_review' => $items->where('is_requested', false)->where('status', RequestItemStatus::Diunggah)->count(),
         ];
     }
 
@@ -60,6 +63,23 @@ class RequestProgress
     public function completedCount(Collection $documentRequests): int
     {
         return $documentRequests->where('status', DocumentRequestStatus::Selesai)->count();
+    }
+
+    /**
+     * Kartu semua unit di satu permintaan yang boleh dilihat pengguna, untuk daftar unit di H-17.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function cards(RequestBatch $batch, User $user, bool $isTeam): array
+    {
+        return $batch->documentRequests()
+            ->unless($isTeam, fn (Builder $visible) => $visible->visibleTo($user))
+            ->orderBy('unit_id')
+            ->with(['unit', 'divisions', 'folder', ...$this->itemsFor($user)])
+            ->get()
+            ->each(fn (DocumentRequest $documentRequest) => $documentRequest->setRelation('batch', $batch))
+            ->map(fn (DocumentRequest $documentRequest): array => $this->card($documentRequest, $user))
+            ->all();
     }
 
     /**

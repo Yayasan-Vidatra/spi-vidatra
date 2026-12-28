@@ -19,6 +19,7 @@ use App\Notifications\DocumentRequestReceived;
 use App\Notifications\FollowUpEscalated;
 use App\Notifications\FollowUpEscalationResolved;
 use App\Notifications\GoogleAdminLogReviewDue;
+use App\Notifications\LinkedDocumentHasNewerVersion;
 use App\Notifications\LogHashRecipientsChangeNotice;
 use App\Notifications\PicWithoutDivision;
 use App\Notifications\RequestItemCorrectionDue;
@@ -58,6 +59,7 @@ class StaleNotifications
         FollowUpEscalated::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi],
         FollowUpEscalationResolved::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi, RoleSlug::AuditorSpi],
         GoogleAdminLogReviewDue::class => [RoleSlug::DewanPengawas],
+        LinkedDocumentHasNewerVersion::class => [RoleSlug::DewanPengawas, RoleSlug::KepalaSpi, RoleSlug::AuditorSpi],
         LogHashRecipientsChangeNotice::class => null,
         PicWithoutDivision::class => [RoleSlug::KepalaSpi],
         RequestItemCorrectionDue::class => [RoleSlug::PicUnit],
@@ -154,7 +156,7 @@ class StaleNotifications
      */
     private function isShareParty(User $user, ?int $shareId): bool
     {
-        if ($user->hasRole(RoleSlug::DewanPengawas)) {
+        if ($user->holdsRole(RoleSlug::DewanPengawas)) {
             return true;
         }
 
@@ -168,6 +170,6 @@ class StaleNotifications
      */
     private function hasAnyRole(User $user, ?array $roles): bool
     {
-        return collect($roles ?? [])->contains(fn (RoleSlug $role): bool => $user->hasRole($role));
+        return collect($roles ?? [])->contains(fn (RoleSlug $role): bool => $user->holdsRole($role));
     }
 }

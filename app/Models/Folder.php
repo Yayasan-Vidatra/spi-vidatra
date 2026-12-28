@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\Classification;
+use App\Enums\FolderPurpose;
 use Database\Factories\FolderFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -96,6 +97,16 @@ class Folder extends Model
     }
 
     /**
+     * Tautan bukti ke dokumen unit di folder penugasan ini (US-51).
+     *
+     * @return HasMany<FileLink, $this>
+     */
+    public function fileLinks(): HasMany
+    {
+        return $this->hasMany(FileLink::class);
+    }
+
+    /**
      * Folder umum (Regulasi dan Templat): di luar penugasan dan bukan bagian ruang permintaan dokumen.
      */
     public function isGeneral(): bool
@@ -130,6 +141,20 @@ class Folder extends Model
         return $this->folder_template_id !== null
             || ($this->parent_id === null && $this->assignment_id === null)
             || ($this->isRequestFolder() && $this->parent->parent_id === null);
+    }
+
+    /**
+     * Folder "02 Permintaan Dokumen" sebuah penugasan, atau folder di dalamnya.
+     */
+    public function isWithinRequestsFolder(): bool
+    {
+        for ($folder = $this; $folder !== null; $folder = $folder->parent) {
+            if ($folder->template?->purpose === FolderPurpose::PermintaanDokumen) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

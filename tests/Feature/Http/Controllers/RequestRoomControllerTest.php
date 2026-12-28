@@ -92,6 +92,28 @@ class RequestRoomControllerTest extends TestCase
             ->assertInertia(fn (AssertableInertia $page) => $page->where('isUnitView', false)->has('items', 2)->has('subfolders', 2));
     }
 
+    public function test_only_the_spi_team_can_switch_between_the_units_of_the_request(): void
+    {
+        $batch = $this->requestBatch($this->auditor, ['SD' => ['Bendahara'], 'SMP' => ['Bendahara']], ['Laporan kas' => 'Bendahara']);
+        [$elementary, $middle] = [$this->room($batch, 'SD'), $this->room($batch, 'SMP')];
+        $url = route('permintaan-dokumen.ruang.show', [$batch, $middle]);
+
+        $this->actingAsVerified($this->auditor)->get($url)->assertInertia(fn (AssertableInertia $page) => $page
+            ->has('rooms', 2)
+            ->where('rooms.0.id', $elementary->id)
+            ->where('rooms.0.unit', 'SD YPVDP')
+            ->where('rooms.0.progress.not_uploaded', 1)
+            ->where('rooms.0.url', route('permintaan-dokumen.ruang.show', [$batch, $elementary]))
+            ->where('rooms.1.id', $middle->id)
+            ->where('auth.can.createDocumentRequests', true)
+            ->where('auth.can.createAssignments', false));
+
+        $this->actingAsVerified($this->treasurer)->get($url)->assertInertia(fn (AssertableInertia $page) => $page
+            ->where('rooms', [])
+            ->where('auth.can.createDocumentRequests', false)
+            ->where('auth.user.awaiting_review_count', 0));
+    }
+
     public function test_folder_page_shows_its_path_contents_and_what_the_user_may_do(): void
     {
         $this->upload($this->treasurer, $this->treasury, 'Nota.pdf');

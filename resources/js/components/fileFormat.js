@@ -20,6 +20,13 @@ export function formatDateTime(isoString) {
 }
 
 /**
+ * Tanggal saja dari waktu server, untuk daftar; waktunya ada di rincian.
+ */
+export function formatDay(isoString) {
+    return new Date(isoString).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+/**
  * Tanggal Y-m-d dari server sebagai "30 Nov 2026".
  */
 export function formatDate(dateString) {

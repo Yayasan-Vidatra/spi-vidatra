@@ -188,11 +188,14 @@ class FilePolicy
      * Siapa pun yang boleh mengunggah ke foldernya hanya menghapus berkas yang semua versinya ia unggah
      * ("berkas miliknya", Rancangan r2 Bagian 4), agar pekerjaan orang lain tidak ikut terhapus. Menghapus berkas
      * milik orang lain lewat pengajuan (requestDeletion). Ditolak di folder terkunci atau
-     * terarsip dan di penugasan yang ditutup (US-13, KF-13). Dokumen permintaan yang pernah Diterima tidak dihapus.
+     * terarsip dan di penugasan yang ditutup (US-13, KF-13). Dokumen permintaan yang pernah Diterima dan berkas
+     * yang ditautkan sebagai bukti tidak dihapus (US-52).
      */
     public function delete(User $user, File $file): bool
     {
-        return $this->uploadVersion($user, $file) && $file->isUntouchedUploadOf($user);
+        return $this->uploadVersion($user, $file)
+            && $file->isUntouchedUploadOf($user)
+            && ! $file->links()->exists();
     }
 
     /**

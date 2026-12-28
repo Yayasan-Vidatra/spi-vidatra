@@ -12,11 +12,14 @@ use App\Models\RequestBatch;
 use App\Models\Role;
 use App\Models\Share;
 use App\Models\UnitDivision;
+use App\Services\DashboardSections;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
 {
+    public function __construct(private DashboardSections $sections) {}
+
     /**
      * The root template that's loaded on the first page visit.
      *
@@ -47,9 +50,9 @@ class HandleInertiaRequests extends Middleware
     {
         $user = $request->user();
 
-        // Sebelum 2FA terverifikasi dan pernyataan kerahasiaan disetujui, halaman hanya menampilkan nama aplikasi dan
-        // tombol Keluar: tanpa navigasi, identitas, atau jumlah notifikasi.
-        if ($user === null || ! EnsureTwoFactorIsVerified::isSatisfied($request) || ! $user->hasAcceptedConfidentialityStatement()) {
+        // Sebelum 2FA terverifikasi, pernyataan kerahasiaan disetujui, dan pemegang dua peran memilih perannya, halaman hanya
+        // menampilkan nama aplikasi dan tombol Keluar: tanpa navigasi, identitas, atau jumlah notifikasi.
+        if ($user === null || ! EnsureTwoFactorIsVerified::isSatisfied($request) || ! $user->hasAcceptedConfidentialityStatement() || $user->mustChooseRole()) {
             return [
                 ...parent::share($request),
                 'auth' => ['user' => null, 'isSignedIn' => $user !== null, 'can' => []],
@@ -63,14 +66,24 @@ class HandleInertiaRequests extends Middleware
                 'user' => [
                     'name' => $user->name,
                     'email' => $user->email,
-                    'role' => $user->roles->sortBy(fn (Role $role): int => array_search($role->slug, RoleSlug::cases(), true))->pluck('name')->implode(', '),
+                    'role' => $user->activeRoleName(),
+                    // Hanya untuk pemegang dua peran: pilihan di menu akun dan penanda peran aktif di bilah atas (US-56).
+                    'roles' => $user->holdsMultipleRoles()
+                        ? $user->orderedRoles()->map(fn (Role $role): array => ['slug' => $role->slug->value, 'name' => $role->name, 'is_active' => $user->hasRole($role->slug)])->all()
+                        : [],
                     'unread_notification_count' => $user->unreadNotifications()->count(),
+                    // Penanda di menu Permintaan Dokumen: yang menunggu diperiksa auditor ini.
+                    'awaiting_review_count' => $user->hasRole(RoleSlug::AuditorSpi) ? $this->sections->awaitingReviewCount($user) : 0,
                 ],
                 'can' => [
                     'viewAssignments' => $user->can('viewAny', Assignment::class),
                     'viewGeneralFolders' => $user->can('viewAnyGeneral', Folder::class),
                     'searchFiles' => $user->can('viewAny', File::class),
+                    // Isi tombol "Baru".
+                    'createDocumentRequests' => $user->can('create', RequestBatch::class),
+                    'createAssignments' => $user->can('create', Assignment::class),
                     'viewDocumentRequests' => $user->can('viewAny', RequestBatch::class),
+                    'viewAssignmentReports' => $user->can('viewReportList', Assignment::class),
                     'viewSharedWithMe' => $user->can('viewSharedWithMe', Share::class),
                     'viewApprovals' => $user->can('viewApprovals', Share::class),
                     'viewAuditLog' => $user->can('viewAny', AuditLog::class),

@@ -36,7 +36,7 @@ class AuditHeadHashReport extends Notification
         return (new MailMessage)
             ->subject("Folder Kerja SPI: hash ujung log audit {$report['date']}")
             ->line("Hash ujung rantai: {$report['head_hash']} (baris {$report['head_id']})")
-            ->line('Rantai: '.($report['chain_valid'] ? 'utuh' : 'PUTUS, periksa H-11 Log Audit'))
+            ->line('Rantai: '.($report['chain_valid'] ? 'utuh' : 'PUTUS, periksa halaman Log Audit'))
             ->line("Log tanggal {$report['date']}: {$report['rows']} baris, SHA-256 berkas salinan {$report['file_sha256']}")
             ->line("Salinan ke Shared Drive: {$report['upload']}")
             ->line('Penerima surel ini: '.implode(', ', $report['recipients']))

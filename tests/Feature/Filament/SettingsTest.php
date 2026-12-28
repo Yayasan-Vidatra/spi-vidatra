@@ -76,7 +76,7 @@ class SettingsTest extends TestCase
         $this->assertSame('TK Vidatra', $unit->fresh()->name);
         $this->assertSame(['Kepala Unit'], $unit->divisions()->where('is_head', true)->pluck('name')->all());
         $this->assertDatabaseHas('audit_logs', ['action' => AuditAction::UnitCreated->value, 'subject_type' => 'unit', 'subject_id' => $unit->id]);
-        $this->assertEquals(['code' => 'TK', 'from' => 'TK YPVDP', 'to' => 'TK Vidatra'], AuditLog::query()->where('action', AuditAction::UnitUpdated)->sole()->properties);
+        $this->assertEquals(['code' => 'TK', 'from' => 'TK YPVDP', 'to' => 'TK Vidatra', 'active_role' => 'super-admin'], AuditLog::query()->where('action', AuditAction::UnitUpdated)->sole()->properties);
     }
 
     public function test_a_unit_in_use_cannot_be_deleted_but_an_unused_one_can(): void
@@ -184,7 +184,7 @@ class SettingsTest extends TestCase
                 'templates' => $templates->reject(fn (array $template): bool => $template['id'] === $requestsTemplate->id)->values()->all(),
                 'reason' => 'Ringkas.',
             ])
-            ->assertHasFormErrors(['templates' => "Templat \"{$requestsTemplate->name}\" dipakai modul permintaan dokumen dan tidak bisa dihapus."]);
+            ->assertHasFormErrors(['templates' => "Templat \"{$requestsTemplate->name}\" dipakai aplikasi dan tidak bisa dihapus."]);
 
         $usedTemplate = Folder::factory()->standard()->create()->template;
 

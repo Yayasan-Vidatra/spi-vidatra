@@ -3,10 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Enums\Classification;
+use App\Enums\FolderPurpose;
 use App\Enums\RequestItemStatus;
 use App\Http\Requests\ReviewRequestItemRequest;
 use App\Models\DocumentRequest;
 use App\Models\File;
+use App\Models\FileLink;
 use App\Models\Folder;
 use App\Models\Holiday;
 use App\Models\RequestBatch;
@@ -14,6 +16,8 @@ use App\Models\RequestItem;
 use App\Models\UnitDivision;
 use App\Models\User;
 use App\Services\FolderFileList;
+use App\Services\RequestBatchRows;
+use App\Services\RequestProgress;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -27,7 +31,7 @@ use Inertia\Response;
  */
 class RequestRoomController extends Controller
 {
-    public function __construct(private FolderFileList $folderFileList) {}
+    public function __construct(private FolderFileList $folderFileList, private RequestProgress $progress, private RequestBatchRows $rows) {}
 
     public function show(Request $request, RequestBatch $batch, DocumentRequest $documentRequest): Response
     {
@@ -75,9 +79,11 @@ class RequestRoomController extends Controller
                 'can_complete' => $user->can('complete', $documentRequest),
             ],
             'isUnitView' => $user->isUnitPic(),
+            // Daftar unit di permintaan yang sama, untuk berpindah unit tanpa kembali ke halaman permintaannya.
+            'rooms' => $user->isUnitPic() ? [] : $this->progress->cards($batch, $user, $this->rows->isTeam($user)),
             'items' => $documentRequest->requestedItems()
                 ->whereIn('unit_division_id', $itemDivisionIds)
-                ->with(['division', 'file.currentVersion.uploader', 'reviewer', 'evidenceFile'])
+                ->with(['division', 'file.currentVersion.uploader', 'file.links' => fn ($links) => $links->with(['version', 'folder.template', 'folder.assignment']), 'reviewer', 'evidenceFile'])
                 ->orderBy('sort_order')
                 ->orderBy('id')
                 ->get()
@@ -241,10 +247,30 @@ class RequestRoomController extends Controller
                 'scan_status' => $file->currentVersion->scan_status->value,
                 'scan_status_label' => $file->currentVersion->scan_status->label(),
             ],
-            'evidence_copy_pending' => $isTeam && $item->isEvidenceCopyPending(),
+            'evidence_link_pending' => $isTeam && $item->isEvidenceLinkPending(),
+            'evidence_link' => $isTeam ? $this->evidenceLink($item, $user) : null,
+            // Salinan dari sebelum bukti ditautkan.
             'evidence_file' => $isTeam && $item->evidenceFile !== null && $user->can('view', $item->evidenceFile)
                 ? ['id' => $item->evidenceFile->id, 'name' => $item->evidenceFile->original_name]
                 : null,
+        ];
+    }
+
+    /**
+     * Tautan dokumen ini di 04 Bukti Unit penugasan terkait (US-53).
+     *
+     * @return array{folder: string, version_number: int, url: string}|null
+     */
+    private function evidenceLink(RequestItem $item, User $user): ?array
+    {
+        $assignment = $item->documentRequest->batch->assignment;
+        $link = $assignment === null ? null : $item->file?->links->first(fn (FileLink $link): bool => $link->folder->assignment_id === $assignment->id
+            && $link->folder->template?->purpose === FolderPurpose::BuktiUnit);
+
+        return $link === null || $user->cannot('view', $assignment) ? null : [
+            'folder' => $link->folder->name,
+            'version_number' => $link->version->version_number,
+            'url' => $this->folderFileList->folderUrl($link->folder),
         ];
     }
 

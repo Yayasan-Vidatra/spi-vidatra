@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Services\AccountChanges;
 use Closure;
 use Filament\Actions\Action;
+use Filament\Actions\ActionGroup;
 use Filament\Forms\Components\CheckboxList;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -41,8 +42,7 @@ class UsersTable
             ->modifyQueryUsing(fn (Builder $query) => $query->with(['roles', 'unit', 'latestApprovalRequest']))
             ->defaultSort('name')
             ->columns([
-                TextColumn::make('name')->label('Nama')->searchable()->sortable(),
-                TextColumn::make('email')->label('Surel')->searchable(),
+                TextColumn::make('name')->label('Nama')->description(fn (User $record): string => $record->email)->searchable(['name', 'email'])->sortable(),
                 TextColumn::make('roles_label')
                     ->label('Peran')
                     ->state(fn (User $record): string => self::rolesLabel($record))
@@ -70,9 +70,11 @@ class UsersTable
                 TernaryFilter::make('is_active')->label('Aktif'),
             ])
             ->recordActions([
-                self::roleChangeAction(),
-                self::twoFactorResetAction(),
-                self::deactivationAction(),
+                ActionGroup::make([
+                    self::roleChangeAction(),
+                    self::twoFactorResetAction(),
+                    self::deactivationAction(),
+                ])->label(fn (User $record): string => "Tindakan untuk {$record->name}"),
             ]);
     }
 
@@ -201,7 +203,7 @@ class UsersTable
 
         Notification::make()
             ->title('Pengajuan dikirim ke Dewan Pengawas')
-            ->body("{$type->label()} untuk {$record->name} berlaku setelah disetujui di H-09.")
+            ->body("{$type->label()} untuk {$record->name} berlaku setelah disetujui di halaman Persetujuan.")
             ->success()
             ->send();
     }

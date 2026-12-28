@@ -73,6 +73,16 @@ class Assignment extends Model
     }
 
     /**
+     * Tautan bukti di semua folder penugasan ini (US-51).
+     *
+     * @return HasManyThrough<FileLink, Folder, $this>
+     */
+    public function fileLinks(): HasManyThrough
+    {
+        return $this->hasManyThrough(FileLink::class, Folder::class);
+    }
+
+    /**
      * Permintaan dokumen yang terkait dengan penugasan ini (US-38).
      *
      * @return HasMany<RequestBatch, $this>

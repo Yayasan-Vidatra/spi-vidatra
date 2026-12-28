@@ -305,7 +305,8 @@ class RequestBatchControllerTest extends TestCase
             ->where('batches.0.progress.requested', 4)
             ->where('batches.0.progress.accepted', 1)
             ->where('batches.0.progress.overdue', 3)
-            ->where('batches.0.progress.uploaded', 2));
+            ->where('batches.0.progress.uploaded', 2)
+            ->where('batches.0.progress.extra_awaiting_review', 1));
         $this->actingAsVerified($auditor)->get(route('permintaan-dokumen.index', ['tab' => 'arsip']))
             ->assertInertia(fn (AssertableInertia $page) => $page->has('batches', 1)
                 ->where('batches.0.id', $finished->id)

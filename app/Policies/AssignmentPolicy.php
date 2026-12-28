@@ -39,6 +39,30 @@ class AssignmentPolicy
         return $user->isSpiTeamMember() && $this->shareAccess->hasFolderShareInAssignment($user, $assignment->id);
     }
 
+    /**
+     * Laporan gabungan (US-59): yang melihat penugasannya, dan Pengurus Yayasan yang membacanya di layar (PRD r3 A-5).
+     */
+    public function viewReport(User $user, Assignment $assignment): bool
+    {
+        return $this->view($user, $assignment) || $user->isRequestReader();
+    }
+
+    /**
+     * Ekspor PDF (US-60) tidak untuk Pengurus Yayasan.
+     */
+    public function exportReport(User $user, Assignment $assignment): bool
+    {
+        return $this->view($user, $assignment);
+    }
+
+    /**
+     * Daftar laporan penugasan bagi Pengurus Yayasan; yang lain membuka laporan dari penugasannya.
+     */
+    public function viewReportList(User $user): bool
+    {
+        return $user->isRequestReader();
+    }
+
     public function create(User $user): bool
     {
         return $user->hasRole(RoleSlug::KepalaSpi);

@@ -15,7 +15,7 @@ export default function SimpleLayout({ children, headerEnd, lebar = false }) {
         <div className="flex min-h-screen flex-col">
             <header className="border-b border-garis bg-permukaan">
                 <div className="wadah flex min-h-16 items-center justify-between gap-4">
-                    <Link href="/" className="flex items-center gap-2.5 text-isi-besar font-semibold text-teks">
+                    <Link href="/" className="flex items-center gap-2.5 text-isi-besar font-bold text-teks">
                         <Logo />
                         Folder Kerja SPI
                     </Link>
@@ -55,7 +55,7 @@ export function SimpleCard({ as: Tag = 'section', icon, eyebrow, title, descript
             {icon && <span className="flex size-12 items-center justify-center rounded-kartu bg-aksen-tint text-aksen">{icon}</span>}
             <div className="flex flex-col gap-1.5">
                 {eyebrow && <span className="text-ket text-teks-3">{eyebrow}</span>}
-                <h1 className="text-h2 font-semibold">{title}</h1>
+                <h1 className="text-h2 font-bold">{title}</h1>
                 {description && <div className="text-isi leading-normal text-teks-2">{description}</div>}
             </div>
             {children}
