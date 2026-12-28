@@ -122,7 +122,7 @@ class AssignmentReportControllerTest extends TestCase
             $this->rows($report, 'Berkas dan tautan per folder', '03 Kertas Kerja'),
         );
         $this->assertSame([['KKA-01.xlsx', 'Berkas', '1', "1 Maret 2027 | {$this->auditor->name}"]], $this->rows($report, 'Berkas dan tautan per folder', '03 Kertas Kerja / KKA Kas'));
-        $this->assertStringContainsString('Folder yang masih kosong: 01', $this->text($report));
+        $this->assertStringContainsString('Folder yang masih kosong: 01 Perencanaan; 04 Bukti Unit;', $this->text($report));
 
         $this->assertSame(['06 Daftar Keluaran Audit', '07 Laporan', '07 Laporan / Final'], $this->tableTitles($report, 'Keluaran audit dan laporan'));
         $this->assertSame('LHA final.pdf', $this->rows($report, 'Keluaran audit dan laporan', '07 Laporan / Final')[0][0]);

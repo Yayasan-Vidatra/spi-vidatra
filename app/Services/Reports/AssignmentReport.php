@@ -165,7 +165,8 @@ class AssignmentReport
     }
 
     /**
-     * Satu tabel per folder yang berisi; folder kosong cukup disebut namanya di akhir.
+     * Satu tabel per folder yang berisi; folder kosong cukup disebut namanya di akhir. 02 Permintaan Dokumen tidak ikut
+     * disebut kosong, karena isinya permintaan dan punya bagiannya sendiri di laporan.
      *
      * @param  Collection<int, Folder>  $folders
      * @param  Collection<int, array{files: Collection<int, File>, links: Collection<int, FileLink>, hidden_files: int, hidden_links: int}>  $contents
@@ -174,6 +175,7 @@ class AssignmentReport
     private function folderTables(Collection $folders, Collection $contents): array
     {
         [$filled, $empty] = $folders->partition(fn (Folder $folder): bool => $folder->files->isNotEmpty() || $folder->fileLinks->isNotEmpty());
+        $empty = $empty->reject(fn (Folder $folder): bool => $folder->template?->purpose === FolderPurpose::PermintaanDokumen);
         $tables = $filled->map(fn (Folder $folder): array => $this->folderTable($folder, $contents->get($folder->id)))->values()->all();
 
         if ($empty->isNotEmpty()) {

@@ -28,22 +28,22 @@ export default function FilterForm({ action, activeCount, resetHref, children })
                 action={action}
                 method="get"
                 onSuccess={() => setIsOpen(false)}
-                className={`grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] items-end gap-3 rounded-kartu bg-permukaan-redup p-4 ${isOpen ? '' : 'max-md:hidden'}`}
+                className={`flex flex-col gap-3 rounded-kartu bg-permukaan-redup p-4 ${isOpen ? '' : 'max-md:hidden'}`}
             >
                 {({ errors, processing }) => (
                     <>
-                        {children}
-                        <div className="flex flex-wrap items-center gap-2">
-                            <Button type="submit" variant="tint" disabled={processing} className="flex-1">
+                        <div className="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] items-end gap-3">
+                            {children}
+                            <Button type="submit" variant="tint" disabled={processing}>
                                 Terapkan
                             </Button>
-                            {activeCount > 0 && (
-                                <Link href={resetHref} className={buttonClass({ variant: 'ghost', className: 'px-2' })}>
-                                    Hapus saringan
-                                </Link>
-                            )}
                         </div>
-                        {Object.values(errors).length > 0 && <Alert className="col-span-full">{Object.values(errors)[0]}</Alert>}
+                        {activeCount > 0 && (
+                            <Link href={resetHref} className={buttonClass({ variant: 'ghost', className: 'self-start px-2' })}>
+                                Hapus saringan
+                            </Link>
+                        )}
+                        {Object.values(errors).length > 0 && <Alert>{Object.values(errors)[0]}</Alert>}
                     </>
                 )}
             </Form>

@@ -74,7 +74,7 @@ export default function BilahSamping({ tree, pageActions }) {
     const items = navigationFor(props.auth);
 
     return (
-        <aside className="sticky top-0 flex h-dvh w-samping shrink-0 flex-col gap-5 overflow-y-auto px-3 pt-4 pb-6 max-lg:hidden print:hidden">
+        <aside className="sticky top-0 flex h-dvh w-samping shrink-0 flex-col gap-5 overflow-y-auto [scrollbar-color:var(--color-garis-kontrol)_transparent] [scrollbar-width:thin] px-3 pt-4 pb-6 max-lg:hidden print:hidden">
             <Link href="/dasbor" className="flex items-center gap-3 rounded-kontrol px-2 py-1 text-teks">
                 <Logo />
                 <span className="flex flex-col">

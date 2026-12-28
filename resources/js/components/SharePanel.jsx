@@ -76,7 +76,7 @@ function ShareForm({ sharing, onDone }) {
                         <Alert>{errors.recipient_type || errors.recipient_user_id || errors.recipient_role || errors.recipient_unit_id}</Alert>
                     )}
 
-                    <div className="grid gap-3 md:grid-cols-2">
+                    <div className="grid grid-cols-[repeat(auto-fit,minmax(170px,1fr))] gap-3">
                         <Field label="Hak" error={errors.permission}>
                             <Select name="permission" defaultValue="baca">
                                 <option value="baca">Baca</option>
