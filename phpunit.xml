@@ -35,6 +35,7 @@
         <env name="KEPALA_SPI_ATUR_BIDANG" value="false"/>
         <env name="AUDITOR_LIHAT_SEMUA_PERMINTAAN" value="false"/>
         <env name="PENGURUS_BACA_PERMINTAAN" value="false"/>
+        <env name="LOG_CHANNEL" value="'null'"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>
