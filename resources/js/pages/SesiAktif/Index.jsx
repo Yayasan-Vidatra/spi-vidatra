@@ -16,7 +16,7 @@ import AppLayout from '../../layouts/AppLayout';
 /**
  * Satu sesi pengguna: perangkat, alamat IP, dan kapan terakhir dipakai.
  */
-function SessionRow({ session, onRevoke }) {
+function SessionRow({ session, userName, onRevoke }) {
     return (
         <li className="flex items-center gap-3.5 px-5 py-3.5 max-md:px-4">
             <span className="text-teks-3">
@@ -32,7 +32,7 @@ function SessionRow({ session, onRevoke }) {
                 </span>
             </span>
             {!session.is_current && (
-                <Button size="sm" variant="ghost" className="px-3 text-bahaya" aria-label={`Cabut sesi ${session.device}`} onClick={onRevoke}>
+                <Button size="sm" variant="ghost" className="px-3 text-bahaya" aria-label={`Cabut sesi ${userName}, ${session.device}`} onClick={onRevoke}>
                     Cabut
                 </Button>
             )}
@@ -76,7 +76,7 @@ export default function Index({ users }) {
                             </div>
                             <ul className="divide-y divide-garis-dalam border-t border-garis-dalam">
                                 {user.sessions.map((session) => (
-                                    <SessionRow key={session.key} session={session} onRevoke={() => setRevoked({ user, session })} />
+                                    <SessionRow key={session.key} session={session} userName={user.name} onRevoke={() => setRevoked({ user, session })} />
                                 ))}
                             </ul>
                         </Card>

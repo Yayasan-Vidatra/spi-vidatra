@@ -340,7 +340,7 @@ function DailyCopy({ dailyCopy }) {
             title="Salinan harian ke luar server"
             tone={last === null ? 'peringatan' : last.failed ? 'bahaya' : 'sukses'}
             summary={last === null ? 'Belum ada salinan' : last.failed ? `Bermasalah untuk log ${last.date}` : `Berhasil untuk log ${last.date}`}
-            detail={last && `${formatDateTime(last.occurred_at)}: ${last.failed ? last.problems.join(' ') : `unggah ${last.upload}`}.`}
+            detail={last && `${formatDateTime(last.occurred_at)}: ${last.failed ? last.problems.join(' ').replace(/\.$/, '') : `unggah ${last.upload}`}.`}
             about={
                 <>
                     <p>
