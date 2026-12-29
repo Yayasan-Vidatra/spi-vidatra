@@ -27,7 +27,7 @@ export default function Login() {
             <Head title="Masuk" />
             <section className="flex min-w-0 flex-[999_1_460px] flex-col gap-7">
                 <Logo besar />
-                <span className="self-start rounded-full bg-aksen-tint px-3 py-1 text-ket font-medium text-aksen-tua">Satuan Pengawasan Internal</span>
+                <span className="self-start rounded-full bg-aksen-tint px-3 py-1 text-ket font-medium text-aksen-tua">Satuan Pengawas Internal</span>
                 <h1 className="max-w-[620px] text-hero leading-[1.15] font-extrabold tracking-judul max-lg:text-hero-tablet max-md:text-h1">
                     Ruang kerja dokumen audit internal Yayasan Vidatra
                 </h1>
